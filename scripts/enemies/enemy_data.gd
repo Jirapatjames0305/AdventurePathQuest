@@ -14,6 +14,10 @@ extends Resource
 @export_multiline var description: String = ""
 
 
+func hit_damage() -> int:
+	return maxi(1, roundi(power * PlayerData.DAMAGE_FACTOR))
+
+
 ## README rule: default Power reward = Enemy Power × 50%
 func power_reward() -> int:
 	return int(power * 0.5)

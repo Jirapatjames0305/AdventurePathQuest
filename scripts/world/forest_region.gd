@@ -51,7 +51,7 @@ const MUSHROOM := [Color(0.55, 0.85, 1.0), Color(0.85, 0.6, 1.0), Color(1.0, 0.7
 
 ## Every tree: [world position, TreeFactory.Kind] — read by the minimap.
 var trees: Array = []
-## Every camp: {"enemy": EnemyData, "center": Vector3, "monsters": Array[CreatureModel]}
+## Every camp: {"enemy": EnemyData, "center": Vector3, "monsters": Array[Monster]}
 var camps: Array = []
 ## Trail segments [from, to] in world XZ — read by the minimap.
 var trails: Array = []
@@ -157,28 +157,21 @@ func _build_camps() -> void:
 		var enemy: EnemyData = load("res://data/enemies/%s.tres" % camp[0])
 		var center := Vector3(camp[1].x, 0, camp[1].y)
 		var boss: bool = camp[0] == "alpha_wolf"
-		var monsters: Array[CreatureModel] = []
+		var monsters: Array[Monster] = []
 		var spots := _camp_spots(camp[2], 4.5 if not boss else 0.0)
 		for i in camp[2]:
-			var creature := CreatureModel.new()
-			creature.kind = enemy.model
-			creature.position = center + spots[i]
-			creature.rotation.y = _rng.randf() * TAU
-			creature.scale = Vector3.ONE * (1.4 if boss else 1.0)
-			creature.add_to_group("monster")
-			add_child(creature)
-			monsters.append(creature)
-			_collider_cylinder(creature.position, 0.7 * (1.6 if boss else 1.0))
+			var monster := Monster.create(enemy, boss)
+			monster.position = center + spots[i]
+			monster.rotation.y = _rng.randf() * TAU
+			add_child(monster)
+			monsters.append(monster)
 		if boss:
 			# Guards and a ring of standing stones round the lair.
 			for g in 2:
-				var guard := CreatureModel.new()
-				guard.kind = "wolf"
+				var guard := Monster.create(load("res://data/enemies/forest_wolf.tres"))
 				guard.position = center + Vector3(-4.0, 0, (g * 2 - 1) * 5.0)
 				guard.rotation.y = -PI / 2.0
-				guard.add_to_group("monster")
 				add_child(guard)
-				_collider_cylinder(guard.position, 0.7)
 			for i in 12:
 				var a := TAU * i / 12.0
 				var rock := BoxMesh.new()

@@ -52,7 +52,7 @@ stand** — no separate combat screen, no clicking an enemy card.
 
 `scripts/world/forest_region.gd`, placed in `scenes/main.tscn`. The forest starts at the south gate and covers x 70–295, z −115–115 (about twice the town). It has about 1,500 MultiMesh trees, dirt trails from the road to every clearing, rocks and glowing mushrooms, and invisible walls round town + forest. Trees between the camera and the hero dither away (`shaders/forest_foliage.gdshader`). The minimap shows the town while you're inside and switches to the forest view outside the gate, with red camp dots and a purple lair dot.
 
-Monsters stand in camps, one type per camp, weaker near town and stronger deeper in. They are idle for now; AI comes in OW3.
+Monsters live in camps, one type per camp, weaker near town and stronger deeper in.
 
 | Tier | Monster | Model | Power | HP | Gold | EXP | Camps (count) |
 |---|---|---|---|---|---|---|---|
@@ -75,8 +75,8 @@ The old gate trigger that opened the world map is gone; walking out of the gate 
 |---|---|---|
 | ✅ OW1 | **Seamless world:** extend the ground beyond the gate, road into a Blackwood region built in the same scene (reuse the 3D forest from V8) | Walk from the fountain to Blackwood without a loading screen |
 | ✅ OW2 | **Hero combat:** attack (click / J) with swing animation + hitbox, dodge roll, hero HP in HUD, potion hotkey | Hero can swing and dodge anywhere |
-| ⬜ OW3 | **Monster AI:** wander, aggro, chase, telegraphed attack, leash, HP bars, hit reactions, death | A wolf notices you, attacks, and can be killed |
-| ⬜ OW4 | **Rewards & death:** gold / EXP / Power / quest progress on kill, level-up burst, faint → wake in town, respawn timers | A full hunt loop works with the guild quests |
+| ✅ OW3 | **Monster AI:** wander, aggro, chase, telegraphed attack, leash, HP bars, hit reactions, death | A wolf notices you, attacks, and can be killed |
+| ⬜ OW4 | **Rewards & death:** gold / EXP / Power / quest progress on kill, level-up burst, respawn timers (faint → wake in town was built in OW3) | A full hunt loop works with the guild quests |
 | ⬜ OW5 | **Boss & treasure:** Alpha Wolf lair with its unlock rule, boss attack pattern, world chests opened with F | Boss fight works; chests give their rewards once |
 | ⬜ OW6 | **Clean-up:** remove the combat scene, node map logic and world-map travel that no longer apply; update tests to the new loop | Old turn-based code is gone; tests cover the real-time loop |
 
@@ -145,9 +145,20 @@ All numbers are starting values to tune by playtesting.
 `scripts/player/player.gd` (attack, dodge), `scripts/ui/hero_hud.gd` (level, HP, potion count), test `tests/hero_combat_test.tscn`.
 
 - **Attack:** reach 2.4 m, 150° arc, turns to the nearest monster within 3.5 m. One swing takes 35 / Speed seconds (0.7 s at Speed 50, limited to 0.35–1.0 s). The hero moves at 40% speed while swinging.
-- **Dodge:** about 4 m in 0.35 s, 0.9 s between rolls, cancels a swing. `Player.invulnerable` is true during the roll, for OW3 to check.
+- **Dodge:** about 4 m in 0.35 s, 0.9 s between rolls, cancels a swing. Monster strikes miss during the roll (`Player.invulnerable`).
 - **Potion (1):** drinks the weakest potion that heals fully, otherwise the strongest one owned.
-- **Not yet:** monsters flash and show damage numbers, but have no HP and don't fight back until OW3.
+
+### Monster AI (OW3, built 2026-12-28)
+
+`scripts/enemies/monster.gd`, spawned by `forest_region.gd`, test `tests/monster_test.tscn`.
+
+- **Wander** within 3 m of its spot → **notice** the hero within 7 m, or when hit → **chase** → **wind up** 0.6 s (leans back, red "!") → **strike** → pause. More than 18 m from home it gives up, walks back and heals fully.
+- **Dodging:** the strike's direction is locked when the wind-up starts, so stepping aside, backing off or rolling all work.
+- **Speed stat:** moves at 2.5 + Speed × 0.05 m/s (at most 5.5, always slower than the hero's walk of 6). Pause between strikes is 60 / Speed seconds, limited to 1.0–2.5.
+- **Hits** knock monsters back, except the boss and any monster winding up. Being hit doesn't cancel a wind-up.
+- **The hero can push through monsters**, so a pack can't box them in.
+- **Fainting:** at 0 HP the hero falls, then wakes by the fountain with 1 HP.
+- **Not yet (OW4):** kills give no gold, EXP or quest progress, and dead monsters stay gone until the world is reloaded.
 
 ### Open questions
 

@@ -28,6 +28,7 @@ var _materials: Array[StandardMaterial3D] = []
 var _time := 0.0
 var _dead := false
 var _wings: Array[Node3D] = []
+var _lunge: Tween
 
 
 func _ready() -> void:
@@ -67,18 +68,31 @@ func _process(delta: float) -> void:
 		_head.rotation.x = sin(_time * 1.3) * 0.08
 
 
+## Leans back before a lunge, as a warning.
+func wind_up(duration: float) -> void:
+	_new_lunge().tween_property(_body, "position:z", -0.45, duration).set_ease(Tween.EASE_OUT)
+
+
+func _new_lunge() -> Tween:
+	if _lunge:
+		_lunge.kill()
+	_lunge = create_tween()
+	return _lunge
+
+
 ## Lunge toward +Z and back.
 func attack() -> void:
-	var tween := create_tween()
+	var tween := _new_lunge()
 	tween.tween_property(_body, "position:z", 0.9, 0.14).set_ease(Tween.EASE_OUT)
 	tween.tween_property(_body, "position:z", 0.0, 0.22).set_ease(Tween.EASE_IN_OUT)
 
 
-## Recoil and flash red.
-func hit() -> void:
-	var tween := create_tween()
-	tween.tween_property(_body, "position:z", -0.35, 0.08)
-	tween.tween_property(_body, "position:z", 0.0, 0.2)
+## Flash red and, unless `recoil` is off, jerk back.
+func hit(recoil := true) -> void:
+	if recoil:
+		var tween := _new_lunge()
+		tween.tween_property(_body, "position:z", -0.35, 0.08)
+		tween.tween_property(_body, "position:z", 0.0, 0.2)
 	for material in _materials:
 		material.emission_enabled = true
 		material.emission = Color(1.0, 0.15, 0.1)

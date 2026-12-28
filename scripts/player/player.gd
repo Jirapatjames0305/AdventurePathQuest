@@ -21,11 +21,17 @@ const DODGE_SPEED := 12.0
 const DODGE_TIME := 0.35
 const DODGE_COOLDOWN := 0.9
 
+const FAINT_TIME := 2.0
+## By the fountain, where a fainted hero wakes up.
+const WAKE_SPAWN := Vector3(4.5, 1.0, 0.0)
+
 ## Set while a shop / quest window is open so the hero stands still.
 static var input_locked := false
 
-## True during a dodge roll; attacks should not hurt the hero (used from OW3).
+## True during a dodge roll: monster attacks miss.
 var invulnerable := false
+## True from 0 HP until the hero wakes in town.
+var fainted := false
 
 var _attack_held := false
 var _attack_buffered := false
@@ -59,7 +65,7 @@ func _enter_tree() -> void:
 
 ## Unhandled, so clicks on buttons and panels don't swing the weapon.
 func _unhandled_input(event: InputEvent) -> void:
-	if input_locked:
+	if input_locked or fainted:
 		return
 	if event.is_action_pressed("attack"):
 		_attack_held = true
@@ -69,6 +75,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if fainted:
+		return
 	var input_dir := Vector2.ZERO if input_locked else Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var direction := Vector3(input_dir.x, 0.0, input_dir.y).rotated(
 		Vector3.UP, deg_to_rad(CAMERA_YAW_DEGREES)
@@ -151,24 +159,51 @@ func _start_swing(direction: Vector3) -> void:
 	model.play_timed("1H_Melee_Attack_Slice_Horizontal", _swing_left)
 
 
-## Hit reaction only: monsters get HP and can die in OW3.
 func _land_blow() -> void:
 	var facing := Vector3(sin(_swing_yaw), 0.0, cos(_swing_yaw))
 	var damage := GameManager.player_data.hit_damage()
-	for monster: CreatureModel in get_tree().get_nodes_in_group("monster"):
+	for monster: Monster in get_tree().get_nodes_in_group("monster"):
 		var offset := _flat_to(monster)
-		if offset.length() > SWING_REACH or facing.angle_to(offset) > SWING_HALF_ARC:
+		if offset.length() > SWING_REACH or offset.length() > 0.5 and facing.angle_to(offset) > SWING_HALF_ARC:
 			continue
-		monster.hit()
+		monster.take_hit(damage, global_position)
 		var at := monster.global_position + Vector3.UP
 		Vfx.hit_spark(get_parent(), at)
 		Vfx.damage_number(get_parent(), at + Vector3.UP * 0.8, "-%d" % damage)
 
 
-func _nearest_monster() -> CreatureModel:
-	var best: CreatureModel = null
+## A monster's strike connects.
+func take_hit(damage: int) -> void:
+	if invulnerable or fainted:
+		return
+	var data := GameManager.player_data
+	data.take_damage(damage)
+	var at := global_position + Vector3.UP * 0.4
+	Vfx.hit_spark(get_parent(), at, Color(1.0, 0.45, 0.35))
+	Vfx.damage_number(get_parent(), at + Vector3.UP * 0.9, "-%d" % damage, Color(1.0, 0.35, 0.3))
+	if not data.is_alive():
+		_faint()
+
+
+## Falls over, then wakes by the fountain with 1 HP.
+func _faint() -> void:
+	fainted = true
+	_attack_held = false
+	_attack_buffered = false
+	_dodge_buffered = false
+	_swing_left = 0.0
+	_impact_left = 0.0
+	GameManager.player_data.hp = 1
+	model.play("Death_A")
+	await get_tree().create_timer(FAINT_TIME).timeout
+	global_position = WAKE_SPAWN
+	fainted = false
+
+
+func _nearest_monster() -> Monster:
+	var best: Monster = null
 	var best_distance := TARGET_RANGE
-	for monster: CreatureModel in get_tree().get_nodes_in_group("monster"):
+	for monster: Monster in get_tree().get_nodes_in_group("monster"):
 		var distance := _flat_to(monster).length()
 		if distance < best_distance:
 			best_distance = distance
