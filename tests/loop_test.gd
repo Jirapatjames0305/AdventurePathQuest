@@ -11,6 +11,11 @@ func _ready() -> void:
 	if p.power != 115 or p.gold != 18 or p.experience != 40:
 		printerr("[TEST] FAIL: a wolf should give 15 Power, 8 gold and 40 EXP, got Power %d, gold %d, EXP %d" % [p.power, p.gold, p.experience])
 		ok = false
+	# EXP by level gap (wolf is Lv.4): full up to 5 apart, then -10% per level.
+	for case in [[1, 1.0], [9, 1.0], [10, 0.9], [12, 0.7], [40, 0.1]]:
+		if not is_equal_approx(wolf.exp_factor(case[0]), case[1]):
+			printerr("[TEST] FAIL: a Lv.%d hero should get %.1f of a wolf's EXP, not %.2f" % [case[0], case[1], wolf.exp_factor(case[0])])
+			ok = false
 	p.gold = 68
 	p.take_damage(9)
 

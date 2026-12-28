@@ -48,6 +48,7 @@ func _ready() -> void:
 	_build_online()
 	Net.joined.connect(_on_joined)
 	Net.failed.connect(_on_join_failed)
+	_online_status.text = Net.last_error
 	_select(ids.find(save.get("character", GameManager.player_data.character_id)))
 
 
@@ -124,6 +125,7 @@ func _on_online_pressed() -> void:
 	_online_button.disabled = true
 	_online_status.text = "Connecting…"
 	if not SaveManager.load_game():
+		_reset_progress()
 		GameManager.player_data.character_id = _models[_index].character_id
 	Net.join_server(_address_field.text, _name_field.text)
 
@@ -151,7 +153,14 @@ func _on_start_pressed() -> void:
 		_start_new_game()
 
 
+## Coming back here after an online game leaves the old hero in memory.
+func _reset_progress() -> void:
+	GameManager.player_data = PlayerData.new()
+	QuestManager.reset()
+
+
 func _start_new_game() -> void:
+	_reset_progress()
 	GameManager.player_data.character_id = _models[_index].character_id
 	SaveManager.start_new_game()
 	GameManager.goto_ravenfall()

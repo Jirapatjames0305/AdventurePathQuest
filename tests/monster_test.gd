@@ -37,7 +37,7 @@ func _ready() -> void:
 	hero.invulnerable = false
 
 	# Led too far away it goes home and heals.
-	wolf.take_hit(10, hero.global_position)
+	wolf.take_hit(10, hero)
 	_check(wolf.hp == 30, "a hit should cost the wolf 10 HP")
 	wolf.global_position = home + Vector3(19, 0, 0)
 	hero.global_position = home + Vector3(35, 0.8, 0)
@@ -70,7 +70,7 @@ func _ready() -> void:
 	boss.respawn_time = 0.0
 	world.add_child(boss)
 	await _wait(0.1)
-	boss.take_hit(999, hero.global_position)
+	boss.take_hit(999, hero)
 	_check(data.level == 2, "the boss's EXP should level the hero up")
 	await _wait(3.0)
 	_check(get_tree().get_nodes_in_group("monster").is_empty(), "the boss should not respawn")

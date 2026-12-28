@@ -2,16 +2,26 @@ class_name EnemyData
 extends Resource
 ## Data for one enemy type (Phase 1 / Phase 3 data-driven content).
 
+## Levels apart before EXP drops and the name tag changes colour.
+const LEVEL_GAP := 5
+
 @export var display_name: String = "Enemy"
 @export var emoji: String = "👾"
 ## CreatureModel kind.
 @export_enum("wolf", "alpha", "boar", "slime", "shroom", "spider", "bear", "treant", "bat", "beetle") var model: String = "wolf"
+@export var level: int = 1
 @export var power: int = 10
 @export var max_hp: int = 30
 @export var speed: int = 20
 @export var gold_reward: int = 5
 @export var exp_reward: int = 20
 @export_multiline var description: String = ""
+
+
+## Share of the EXP a hero of `hero_level` gets: all of it up to 5 levels apart
+## (either way), then 10% less per level, never below 10%.
+func exp_factor(hero_level: int) -> float:
+	return clampf(1.0 - 0.1 * (absi(level - hero_level) - LEVEL_GAP), 0.1, 1.0)
 
 
 func hit_damage() -> int:

@@ -4,6 +4,8 @@ extends CharacterBody3D
 ## notices the hero, chases, winds up (red "!") and strikes, and walks home
 ## when led too far away. Stats come from EnemyData; Speed sets how fast it
 ## moves and attacks.
+## Online, only the server simulates monsters; clients show puppets that follow
+## the server. Everything visible goes through show_event(), so both look alike.
 
 enum State { WANDER, CHASE, WINDUP, CHARGE, RETURN, DEAD }
 
@@ -16,6 +18,7 @@ const WINDUP_TIME := 0.6
 const STRIKE_HALF_ARC := deg_to_rad(60.0)
 ## Monsters idle while the hero is further away than this.
 const SLEEP_RANGE := 45.0
+const BOSS_RESPAWN := 300.0
 const KNOCKBACK := 5.0
 ## Monsters have their own physics layer: they bump into the world, the hero
 ## and each other, but the hero can push past, so a pack can't box them in.
@@ -25,8 +28,12 @@ var data: EnemyData
 var boss := false
 var hp := 0
 var state := State.WANDER
-## Seconds from death until a new one appears; the boss never comes back.
+## Seconds from death until a new one appears. Offline the boss never comes back.
 var respawn_time := randf_range(20.0, 30.0)
+## Online: the server's id for this monster, and on clients its entry in
+## Net.monsters (empty for a simulated monster).
+var net_id := 0
+var puppet := {}
 
 var _model: CreatureModel
 var _radius := 0.55
@@ -36,9 +43,12 @@ var _wait := 0.0
 var _windup_left := 0.0
 var _attack_wait := 0.0
 var _knockback := Vector3.ZERO
-var _hero: Player
+var _target: Node3D
+## Hero -> damage dealt since the monster was last at full HP.
+var _damage_by := {}
 var _bar: MeshInstance3D
 var _alert: Label3D
+var _tag: MonsterTag
 
 
 static func create(enemy: EnemyData, is_boss := false) -> Monster:
@@ -53,7 +63,7 @@ func _ready() -> void:
 	motion_mode = MOTION_MODE_FLOATING
 	collision_layer = LAYER
 	collision_mask = 1 | LAYER
-	hp = data.max_hp
+	hp = puppet.hp if puppet else data.max_hp
 	_home = global_position
 	_goal = _home
 	_wait = randf_range(0.5, 4.0)
@@ -71,25 +81,38 @@ func _ready() -> void:
 	shape.position.y = 1.0
 	add_child(shape)
 	_build_overhead(1.6 * size * CreatureModel.KINDS[data.model].scale + 0.3)
+	if puppet:
+		_refresh_bar()
+	if Net.is_server:
+		if boss:
+			respawn_time = BOSS_RESPAWN
+		Net.add_monster(self)
+
+
+func _process(delta: float) -> void:
+	if puppet and state != State.DEAD:
+		var weight := 1.0 - exp(-12.0 * delta)
+		if global_position.distance_to(puppet.position) > 8.0:
+			weight = 1.0
+		global_position = global_position.lerp(puppet.position, weight)
+		rotation.y = lerp_angle(rotation.y, puppet.yaw, weight)
 
 
 func _physics_process(delta: float) -> void:
-	if state == State.DEAD:
+	if state == State.DEAD or puppet:
 		return
-	if not is_instance_valid(_hero):
-		_hero = get_tree().get_first_node_in_group("player")
-		if not _hero:
-			return
-	var to_hero := _flat(_hero.global_position - global_position)
-	if state == State.WANDER and to_hero.length() > SLEEP_RANGE:
+	if state == State.WANDER and not _hero_within(SLEEP_RANGE):
 		return
+	if state == State.WANDER or state == State.CHASE:
+		_target = _pick_target()
+	var to_hero := _flat(_target.global_position - global_position) if is_instance_valid(_target) else Vector3.INF
 	_attack_wait -= delta
 	velocity = Vector3.ZERO
 	match state:
-		State.WANDER: _wander(delta, to_hero)
+		State.WANDER: _wander(delta)
 		State.CHASE: _chase(to_hero)
 		State.WINDUP: _wind_up(delta, to_hero)
-		State.CHARGE: _charge(delta, to_hero)
+		State.CHARGE: _charge(delta)
 		State.RETURN: _return_home()
 	velocity += _knockback
 	_knockback = _knockback.move_toward(Vector3.ZERO, 25.0 * delta)
@@ -98,26 +121,97 @@ func _physics_process(delta: float) -> void:
 		global_position.y = _home.y
 
 
-## Called when the hero's weapon lands.
-func take_hit(damage: int, from: Vector3) -> void:
+## The hero who has hurt it most, else the nearest one it notices. While
+## chasing it keeps after its current target.
+func _pick_target() -> Node3D:
+	var best: Node3D = null
+	var best_damage := -1
+	var best_distance := INF
+	for hero: Node3D in get_tree().get_nodes_in_group("hero"):
+		var distance := _flat(hero.global_position - global_position).length()
+		var damage: int = _damage_by.get(hero, 0)
+		if hero.fainted or distance > LEASH or damage == 0 and distance > AGGRO_RANGE and hero != _target:
+			continue
+		if damage > best_damage or damage == best_damage and distance < best_distance:
+			best = hero
+			best_damage = damage
+			best_distance = distance
+	return best
+
+
+func _hero_within(distance: float) -> bool:
+	for hero: Node3D in get_tree().get_nodes_in_group("hero"):
+		if hero.global_position.distance_to(global_position) < distance:
+			return true
+	return false
+
+
+## Called when a hero's weapon lands.
+func take_hit(damage: int, hero: Node3D) -> void:
 	if state == State.DEAD:
 		return
+	# Damage beyond the HP left doesn't count toward the reward.
+	_damage_by[hero] = _damage_by.get(hero, 0) + mini(damage, hp)
 	hp = maxi(hp - damage, 0)
-	_bar.show()
-	_bar.material_override.set_shader_parameter("fill", float(hp) / data.max_hp)
 	# A blow doesn't interrupt the wind-up, or one monster could never fight back.
-	_model.hit(state != State.WINDUP)
+	_tell("hurt", [hp, damage, state != State.WINDUP])
 	if hp == 0:
 		_die()
 		return
 	if state != State.WINDUP and not boss:
-		_knockback = _flat(global_position - from).normalized() * KNOCKBACK
+		_knockback = _flat(global_position - hero.global_position).normalized() * KNOCKBACK
 	if state == State.WANDER:
+		_target = hero
 		state = State.CHASE
 
 
-func _wander(delta: float, to_hero: Vector3) -> void:
-	if to_hero.length() < AGGRO_RANGE and not _hero.fainted:
+## Shows something here and, on the server, on every player's screen.
+func _tell(event: String, value: Variant = null) -> void:
+	show_event(event, value)
+	if Net.is_server:
+		Net.tell_monster(self, event, value)
+
+
+func show_event(event: String, value: Variant) -> void:
+	match event:
+		"windup":
+			_alert.show()
+			_model.wind_up(value)
+		"attack":
+			_alert.hide()
+			_model.attack()
+		"hurt":
+			hp = value[0]
+			_refresh_bar()
+			_model.hit(value[2])
+			var at := global_position + Vector3.UP
+			Vfx.hit_spark(get_parent(), at)
+			Vfx.damage_number(get_parent(), at + Vector3.UP * 0.8, "-%d" % value[1])
+		"heal":
+			hp = value
+			_refresh_bar()
+		"die":
+			state = State.DEAD
+			remove_from_group("monster")
+			collision_layer = 0
+			_alert.hide()
+			_bar.hide()
+			if _tag:
+				_tag.queue_free()
+			_model.die()
+			var tween := create_tween()
+			tween.tween_property(_model, "position:y", -2.5, 0.8).set_delay(1.2)
+			if puppet:
+				tween.tween_callback(queue_free)
+
+
+func _refresh_bar() -> void:
+	_bar.visible = hp < data.max_hp
+	_bar.material_override.set_shader_parameter("fill", float(hp) / data.max_hp)
+
+
+func _wander(delta: float) -> void:
+	if _target:
 		state = State.CHASE
 		return
 	_wait -= delta
@@ -129,7 +223,7 @@ func _wander(delta: float, to_hero: Vector3) -> void:
 
 
 func _chase(to_hero: Vector3) -> void:
-	if _hero.fainted or global_position.distance_to(_home) > LEASH:
+	if _target == null or global_position.distance_to(_home) > LEASH:
 		state = State.RETURN
 		collision_mask = 0  # walks straight home, never stuck behind a tree
 		return
@@ -147,8 +241,7 @@ func _start_attack() -> void:
 func _begin_windup(time: float) -> void:
 	state = State.WINDUP
 	_windup_left = time
-	_alert.show()
-	_model.wind_up(time)
+	_tell("windup", time)
 
 
 ## Direction is locked when the wind-up starts, so stepping aside or rolling works.
@@ -157,19 +250,18 @@ func _wind_up(delta: float, to_hero: Vector3) -> void:
 	if _windup_left > 0.0:
 		return
 	state = State.CHASE
-	_alert.hide()
 	_attack_wait = clampf(60.0 / data.speed, 1.0, 2.5)
 	_land_attack(to_hero)
 
 
 func _land_attack(to_hero: Vector3) -> void:
-	_model.attack()
+	_tell("attack")
 	if to_hero.length() < _reach() + 0.3 and global_basis.z.angle_to(to_hero) < STRIKE_HALF_ARC:
-		_hero.take_hit(data.hit_damage())
+		_target.take_hit(data.hit_damage())
 
 
 ## Only bosses charge.
-func _charge(_delta: float, _to_hero: Vector3) -> void:
+func _charge(_delta: float) -> void:
 	pass
 
 
@@ -178,36 +270,34 @@ func _return_home() -> void:
 		return
 	state = State.WANDER
 	collision_mask = 1 | LAYER
-	hp = data.max_hp
-	_bar.hide()
+	_damage_by.clear()
+	_tell("heal", data.max_hp)
 	_goal = _home
 
 
 func _die() -> void:
-	state = State.DEAD
-	remove_from_group("monster")
-	collision_layer = 0
-	_alert.hide()
-	_bar.hide()
-	_model.die()
-	_hero.collect_reward(data)
+	_tell("die")
+	for hero in _damage_by:
+		if is_instance_valid(hero):  # they may have left the game
+			hero.collect_reward(data, float(_damage_by[hero]) / data.max_hp)
+	if boss and not Net.is_server:
+		create_tween().tween_callback(queue_free).set_delay(2.0)
+		return
 	var tween := create_tween()
-	tween.tween_property(_model, "position:y", -2.5, 0.8).set_delay(1.2)
-	if not boss:
-		tween.tween_callback(_model.hide)
-		tween.tween_interval(maxf(respawn_time - 2.0, 0.0))
-		tween.tween_callback(_respawn)
+	tween.tween_interval(maxf(respawn_time, 2.0))
+	tween.tween_callback(_respawn)
 	tween.tween_callback(queue_free)
 
 
 ## A fresh monster takes this one's place at its home spot.
 func _respawn() -> void:
-	var monster := Monster.create(data)
+	var monster := Monster.create(data, boss)
 	monster.position = _home
 	monster.rotation.y = randf() * TAU
 	get_parent().add_child(monster)
-	monster._model.scale = Vector3.ONE * 0.05
-	monster.create_tween().tween_property(monster._model, "scale", Vector3.ONE, 0.4)
+	var full := monster._model.scale
+	monster._model.scale = full * 0.05
+	monster.create_tween().tween_property(monster._model, "scale", full, 0.4)
 
 
 ## Returns false once there.
@@ -258,6 +348,11 @@ func _build_overhead(height: float) -> void:
 	_alert.modulate = Color(1.0, 0.25, 0.15)
 	_alert.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_alert.no_depth_test = true
-	_alert.position.y = height + 0.6
+	_alert.position.y = height + 1.0
 	_alert.hide()
 	add_child(_alert)
+	if not Net.is_server:
+		_tag = MonsterTag.new()
+		_tag.enemy = data
+		_tag.position.y = height + 0.35
+		add_child(_tag)

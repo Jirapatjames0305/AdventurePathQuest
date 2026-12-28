@@ -66,7 +66,7 @@ func _ready() -> void:
 	var gold := data.gold
 	await _press_f()
 	_check(not hoard.is_open and data.gold == gold, "the hoard should be locked while the boss lives")
-	boss.take_hit(9999, hero.global_position)
+	boss.take_hit(9999, hero)
 	_check("defeated" in forest._lair_sign.text, "the lair sign should show the boss is defeated")
 	gold = data.gold
 	await _press_f()

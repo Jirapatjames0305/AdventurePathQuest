@@ -7,6 +7,7 @@ script = ExtResource("1")
 model = "boar"
 display_name = "Wild Boar"
 emoji = "🐗"
+level = 6
 power = 45
 max_hp = 60
 speed = 25

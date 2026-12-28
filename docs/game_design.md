@@ -202,20 +202,45 @@ All numbers are starting values to tune by playtesting.
 | # | Step | Done when |
 |---|---|---|
 | ✅ ON1 | **Presence:** dedicated server, players see each other's name, hero, movement, swings and rolls | Two players walk together |
-| ⬜ ON2 | **Shared monsters:** the server runs AI, damage, rewards, respawns | Two players fight the same wolf |
+| ✅ ON2 | **Shared monsters:** the server runs AI, damage, rewards, respawns | Two players fight the same wolf |
 | ⬜ ON3 | **Accounts:** login and a database replace `user://save.json` | Progress follows the account to another computer |
 | ⬜ ON4 | **Social:** chat, parties, shared EXP | A party hunts together |
 | ⬜ ON5 | **Zones and channels** | Walking through a warp moves the player to another zone |
-
-Single-player rules to redo in ON2: a boss that never comes back must respawn, and chests must be tracked per player.
 
 **ON1, built 2026-12-28:** `scripts/net/net.gd` (server and client), `remote_players.gd`, `remote_player.gd`, test `tests/net_test.tscn` (starts a real server and a second player).
 
 - Start a server: `Godot --headless --path . -- --server`. It accepts only this computer by default; add `--bind=*` for the local network and `--port=` for a port other than UDP 24565.
 - Clients join from the start screen (name + address). Each sends its position 15 times a second. The server rejects malformed reports and moves faster than 14 m/s (plus 3 m slack), then sends everyone a snapshot.
-- Losing the server doesn't end the game; the player carries on alone.
+- Losing the server returns the player to the start screen with the reason.
 - **Not safe for the public internet yet:** no accounts, encryption or rate limits. Test on one computer or a trusted network only.
-- **Still local to each player:** monsters, kills, rewards, chests and the save file.
+
+**ON2, built 2026-12-28:** the server builds `ForestRegion` and simulates every monster; clients show puppets (`scripts/net/remote_monsters.gd`). Heroes on the server are `scripts/net/net_hero.gd`.
+
+- The server checks each swing: rate, reach and the claimed targets.
+- **The boss online** is always there, respawns 5 minutes after dying and has no unlock condition, because one player's kills can't lock a shared boss. Offline rules are unchanged.
+- **Chests** are per player.
+- **Still trusted from the client until ON3:** hero damage (capped at 500), HP, level, gold, items and the save file. A modified client can cheat with these.
+
+**Sharing a kill (user, 2026-12-28):** players may compete for the same monster; the reward follows the damage.
+
+| Rule | Value |
+|---|---|
+| EXP and gold | Split by share of damage. No last-hit bonus; damage beyond the HP left doesn't count |
+| Quest progress and first-kill Power | Needs at least 20% of the damage (boss: 5%) |
+| Who the monster chases | The hero who has hurt it most |
+| Monster gives up and heals | The damage count starts again |
+
+**Level gap (user, 2026-12-28):** monsters have levels 1–10 (Slime, Bat, Shroomling, Wolf, Beetle, Boar, Spider, Treant, Bear, Alpha). A hero up to 5 levels above or below gets full EXP; beyond that 10% less per level, never below 10%. It is applied after the split, to each player separately. Gold and quest EXP are not reduced.
+
+**Name tags** (`scripts/enemies/monster_tag.gd`), shown within 12 m and coloured for each player's own level:
+
+| Colour | Meaning |
+|---|---|
+| Red ▲ | More than 5 levels above the hero |
+| Green | Within 5 levels |
+| Grey ▼ | More than 5 levels below the hero |
+
+The text sits on a dark plate so it reads on grass, dirt and shade, and the symbols help players who can't tell red from green. The colours in code are darker than they look, because tone mapping brightens them.
 
 ### Open questions
 

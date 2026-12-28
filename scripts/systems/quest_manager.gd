@@ -18,6 +18,10 @@ var _quests := {}
 
 
 func _ready() -> void:
+	reset()
+
+
+func reset() -> void:
 	for quest in QUESTS:
 		_quests[quest.id] = {"state": State.AVAILABLE, "progress": 0}
 

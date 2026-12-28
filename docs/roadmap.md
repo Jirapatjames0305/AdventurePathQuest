@@ -62,8 +62,8 @@ fights monsters in real time where they stand. Full spec and the OW1–OW6 plan:
 Design: [game_design.md → Online](game_design.md#online-mmo-with-zones-2026-12-28).
 
 - [x] ON1 Players see each other through a dedicated server — 2026-12-28
-- [ ] ON2 Shared monsters: the server runs AI, damage, rewards and respawns
-- [ ] ON3 Accounts and a database instead of the local save file
+- [x] ON2 Shared monsters: the server runs AI, damage, reward shares and respawns — 2026-12-28
+- [ ] ON3 Accounts and a database instead of the local save file; hero stats and HP on the server
 - [ ] ON4 Chat, parties, shared EXP
 - [ ] ON5 Zones and channels (about 30–50 players per channel)
 

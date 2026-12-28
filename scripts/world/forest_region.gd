@@ -181,13 +181,15 @@ func _build_camps() -> void:
 				_lair_center = center
 				_boss_yaw = yaw
 				continue  # appears when the lair unlocks
+			if Net.online:
+				continue  # the server's monsters are shown by RemoteMonsters
 			var monster := Monster.create(enemy)
 			monster.position = center + spots[i]
 			monster.rotation.y = yaw
 			add_child(monster)
 		if boss:
 			# Guards and a ring of standing stones round the lair.
-			for g in 2:
+			for g in 0 if Net.online else 2:
 				var guard := Monster.create(load("res://data/enemies/forest_wolf.tres"))
 				guard.position = center + Vector3(-4.0, 0, (g * 2 - 1) * 5.0)
 				guard.rotation.y = -PI / 2.0
@@ -222,6 +224,12 @@ func _on_enemy_defeated(enemy: EnemyData) -> void:
 ## Locked (sign shows what is left) → boss present → defeated for good.
 func _refresh_lair() -> void:
 	var kills := GameManager.player_data.kills
+	if Net.online:
+		_lair_sign.text = "👑 Alpha Wolf"
+		return
+	if Net.is_server:
+		_spawn_boss()  # shared by everyone, so nobody's kills can lock it
+		return
 	if kills.has("Alpha Wolf"):
 		_lair_sign.text = "🏆 Alpha Wolf defeated"
 		return
@@ -238,10 +246,14 @@ func _refresh_lair() -> void:
 		return
 	_lair_sign.text = "👑 Alpha Wolf"
 	if _boss == null:
-		_boss = Monster.create(load("res://data/enemies/alpha_wolf.tres"), true)
-		_boss.position = _lair_center
-		_boss.rotation.y = _boss_yaw
-		add_child(_boss)
+		_spawn_boss()
+
+
+func _spawn_boss() -> void:
+	_boss = Monster.create(load("res://data/enemies/alpha_wolf.tres"), true)
+	_boss.position = _lair_center
+	_boss.rotation.y = _boss_yaw
+	add_child(_boss)
 
 
 func _build_chests() -> void:

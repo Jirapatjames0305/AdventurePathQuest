@@ -39,48 +39,59 @@ func _start_attack() -> void:
 	_move = PATTERN[_step % PATTERN.size()]
 	_step += 1
 	match _move:
-		Move.CLAW:
-			_begin_windup(WINDUP_TIME)
-		Move.SLAM:
-			_begin_windup(SLAM_WINDUP)
-			_slam_mark.show()
-		Move.CHARGE:
-			_begin_windup(CHARGE_WINDUP)
-			_charge_mark.show()
+		Move.CLAW: _begin_windup(WINDUP_TIME)
+		Move.SLAM: _begin_windup(SLAM_WINDUP)
+		Move.CHARGE: _begin_windup(CHARGE_WINDUP)
+	_tell("mark", _move)
 
 
 func _land_attack(to_hero: Vector3) -> void:
-	_slam_mark.hide()
-	_charge_mark.hide()
 	match _move:
 		Move.CLAW:
 			super(to_hero)
 		Move.SLAM:
-			_model.attack()
-			Vfx.shockwave(get_parent(), global_position, SLAM_RADIUS)
-			if to_hero.length() < SLAM_RADIUS:
-				_hero.take_hit(roundi(data.hit_damage() * SLAM_DAMAGE))
+			_tell("slam")
+			_hit_heroes(SLAM_RADIUS, SLAM_DAMAGE)
 		Move.CHARGE:
+			_tell("charge")
 			state = State.CHARGE
 			_charge_left = CHARGE_LENGTH / CHARGE_SPEED
 	if hp * 2 < data.max_hp:
 		_attack_wait *= ENRAGED_PAUSE
 
 
-func _charge(delta: float, to_hero: Vector3) -> void:
+func _charge(delta: float) -> void:
 	_charge_left -= delta
 	velocity = global_basis.z * CHARGE_SPEED
-	if to_hero.length() < _radius + 0.8:
-		_hero.take_hit(roundi(data.hit_damage() * CHARGE_DAMAGE))
+	if _hit_heroes(_radius + 0.8, CHARGE_DAMAGE):
 		_charge_left = 0.0
 	if _charge_left <= 0.0:
 		state = State.CHASE
 
 
-func _die() -> void:
-	_slam_mark.hide()
-	_charge_mark.hide()
-	super()
+## Strikes every hero within `reach`. Returns whether there was one.
+func _hit_heroes(reach: float, factor: float) -> bool:
+	var any := false
+	for hero: Node3D in get_tree().get_nodes_in_group("hero"):
+		if _flat(hero.global_position - global_position).length() < reach:
+			hero.take_hit(roundi(data.hit_damage() * factor))
+			any = true
+	return any
+
+
+func show_event(event: String, value: Variant) -> void:
+	super(event, value)
+	match event:
+		"mark":
+			_slam_mark.visible = value == Move.SLAM
+			_charge_mark.visible = value == Move.CHARGE
+		"slam":
+			_model.attack()
+			Vfx.shockwave(get_parent(), global_position, SLAM_RADIUS)
+	if event in ["slam", "charge", "attack", "die"]:
+		_alert.hide()
+		_slam_mark.hide()
+		_charge_mark.hide()
 
 
 func _mark(mesh: Mesh, at: Vector3) -> MeshInstance3D:

@@ -7,6 +7,7 @@ script = ExtResource("1")
 model = "alpha"
 display_name = "Alpha Wolf"
 emoji = "🐺👑"
+level = 10
 power = 90
 max_hp = 600
 speed = 55

@@ -49,6 +49,7 @@ var _dodge_direction := Vector3.ZERO
 
 func _ready() -> void:
 	add_to_group("player")
+	add_to_group("hero")
 
 
 func _enter_tree() -> void:
@@ -158,15 +159,17 @@ func _start_swing(direction: Vector3) -> void:
 
 func _land_blow() -> void:
 	var facing := Vector3(sin(_swing_yaw), 0.0, cos(_swing_yaw))
-	var damage := GameManager.player_data.hit_damage()
+	var struck: Array[Monster] = []
 	for monster: Monster in get_tree().get_nodes_in_group("monster"):
 		var offset := _flat_to(monster)
 		if offset.length() > SWING_REACH or offset.length() > 0.5 and facing.angle_to(offset) > SWING_HALF_ARC:
 			continue
-		monster.take_hit(damage, global_position)
-		var at := monster.global_position + Vector3.UP
-		Vfx.hit_spark(get_parent(), at)
-		Vfx.damage_number(get_parent(), at + Vector3.UP * 0.8, "-%d" % damage)
+		struck.append(monster)
+	if Net.online:
+		Net.swing(struck)
+		return
+	for monster in struck:
+		monster.take_hit(GameManager.player_data.hit_damage(), self)
 
 
 ## A monster's strike connects.
@@ -182,9 +185,9 @@ func take_hit(damage: int) -> void:
 		_faint()
 
 
-## Gold, EXP, Power and quest progress for a kill.
-func collect_reward(enemy: EnemyData) -> void:
-	var reward := GameManager.apply_victory_rewards(enemy)
+## Gold, EXP, Power and quest progress for this hero's part in a kill.
+func collect_reward(enemy: EnemyData, share := 1.0) -> void:
+	var reward := GameManager.apply_victory_rewards(enemy, share)
 	var at := global_position + Vector3.UP * 2.3  # clear of "LEVEL UP!"
 	Vfx.damage_number(get_parent(), at, "+%d EXP" % reward.exp, Color(0.6, 0.85, 1.0))
 	Vfx.damage_number(get_parent(), at + Vector3.UP * 0.6, "+%d Gold" % reward.gold, Vfx.GOLD)

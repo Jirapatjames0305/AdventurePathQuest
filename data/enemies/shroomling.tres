@@ -7,6 +7,7 @@ script = ExtResource("1")
 model = "shroom"
 display_name = "Shroomling"
 emoji = "🍄"
+level = 3
 power = 22
 max_hp = 35
 speed = 25
