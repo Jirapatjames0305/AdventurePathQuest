@@ -25,6 +25,7 @@
 [ext_resource type="Script" path="res://scripts/ui/npc_interaction.gd" id="23_talk"]
 [ext_resource type="Script" path="res://scripts/ui/nav_bar.gd" id="24_nav"]
 [ext_resource type="Script" path="res://scripts/world/forest_region.gd" id="25_forest"]
+[ext_resource type="Script" path="res://scripts/ui/hero_hud.gd" id="26_hud"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat"]
 sky_top_color = Color(0.5, 0.6, 0.8, 1)
@@ -387,3 +388,6 @@ player_path = NodePath("../Player")
 
 [node name="NavBar" type="CanvasLayer" parent="."]
 script = ExtResource("24_nav")
+
+[node name="HeroHud" type="CanvasLayer" parent="."]
+script = ExtResource("26_hud")

@@ -5,6 +5,8 @@ extends Resource
 const LEVEL_UP_HP := 20
 const LEVEL_UP_POWER := 10
 const LEVEL_UP_SPEED := 2
+## Damage per hit = attack power × 10%.
+const DAMAGE_FACTOR := 0.1
 
 ## CharacterModel id chosen on the character select screen.
 @export var character_id: String = "knight"
@@ -38,6 +40,15 @@ func take_damage(amount: int) -> void:
 func attack_power() -> int:
 	var weapon: ItemData = equipment.get("weapon")
 	return power + (weapon.value if weapon else 0)
+
+
+func hit_damage() -> int:
+	return maxi(1, roundi(attack_power() * DAMAGE_FACTOR))
+
+
+## Seconds per swing: higher Speed swings faster (0.7 s at Speed 50).
+func swing_time() -> float:
+	return clampf(35.0 / speed, 0.35, 1.0)
 
 
 func exp_to_next() -> int:
@@ -88,6 +99,24 @@ func use_potion(item_id: String = "small_potion") -> bool:
 	if inventory[item_id].qty <= 0:
 		inventory.erase(item_id)
 	return true
+
+
+func potions() -> Array[ItemData]:
+	var owned: Array[ItemData] = []
+	for entry in inventory.values():
+		if entry.item.type == "potion":
+			owned.append(entry.item)
+	owned.sort_custom(func(a: ItemData, b: ItemData) -> bool: return a.value < b.value)
+	return owned
+
+
+## Hotkey: drinks the weakest potion that heals fully, else the strongest owned.
+func use_best_potion() -> bool:
+	var owned := potions()
+	for item in owned:
+		if item.value >= max_hp - hp:
+			return use_potion(item.id)
+	return not owned.is_empty() and use_potion(owned.back().id)
 
 
 # --- Equipment ---

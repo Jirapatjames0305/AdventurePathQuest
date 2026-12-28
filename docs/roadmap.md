@@ -51,11 +51,17 @@ fights monsters in real time where they stand. Full spec and the OW1–OW6 plan:
 [game_design.md → Direction change](game_design.md#direction-change-2026-10-20-open-world--real-time-action-combat).
 
 - [x] OW1 Seamless world (town → road → Blackwood in one scene, 10 monster types in camps)
-- [ ] OW2 Hero combat (attack, dodge, HP HUD, potion hotkey)
+- [x] OW2 Hero combat (attack, dodge, HP HUD, potion hotkey) — 2026-12-28
 - [ ] OW3 Monster AI (wander, aggro, chase, telegraphed attack, leash)
 - [ ] OW4 Rewards, death and respawn
 - [ ] OW5 Boss lair and world treasure
 - [ ] OW6 Remove the old turn-based / node-map code, update tests
+
+After OW4 ([design](game_design.md#farming-skills-save-and-offline-hunting-2026-12-28)):
+
+- [ ] Save / load (part of the MVP)
+- [ ] Offline hunting (needs save)
+- [ ] Skills Q / E / R (any time after OW3)
 
 ## Phase 3 — Data-Driven Content (superseded by the direction change above)
 

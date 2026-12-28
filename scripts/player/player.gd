@@ -1,6 +1,6 @@
 class_name Player
 extends CharacterBody3D
-## Simple test movement for the Phase 0 isometric world.
+## Hero movement and combat (OW2) in the isometric world.
 ## Input is rotated by the camera yaw so "up" moves up-screen.
 
 const MOVE_SPEED := 6.0
@@ -8,8 +8,34 @@ const MOVE_SPEED := 6.0
 const SPRINT_MULTIPLIER := 1.8
 const CAMERA_YAW_DEGREES := 45.0
 
+## Swing: hits every monster within reach, inside an arc in front of the hero.
+const SWING_REACH := 2.4
+const SWING_HALF_ARC := deg_to_rad(75.0)
+## Fraction of the swing at which the blow lands.
+const SWING_IMPACT := 0.45
+## The hero turns to the nearest monster within this range when swinging.
+const TARGET_RANGE := 3.5
+const SWING_MOVE_FACTOR := 0.4
+
+const DODGE_SPEED := 12.0
+const DODGE_TIME := 0.35
+const DODGE_COOLDOWN := 0.9
+
 ## Set while a shop / quest window is open so the hero stands still.
 static var input_locked := false
+
+## True during a dodge roll; attacks should not hurt the hero (used from OW3).
+var invulnerable := false
+
+var _attack_held := false
+var _attack_buffered := false
+var _dodge_buffered := false
+var _swing_left := 0.0
+var _impact_left := 0.0
+var _swing_yaw := 0.0
+var _dodge_left := 0.0
+var _dodge_wait := 0.0
+var _dodge_direction := Vector3.ZERO
 
 @onready var model: CharacterModel = $Model
 
@@ -31,6 +57,17 @@ func _enter_tree() -> void:
 	$Model.character_id = GameManager.player_data.character_id
 
 
+## Unhandled, so clicks on buttons and panels don't swing the weapon.
+func _unhandled_input(event: InputEvent) -> void:
+	if input_locked:
+		return
+	if event.is_action_pressed("attack"):
+		_attack_held = true
+		_attack_buffered = true
+	elif event.is_action_pressed("dodge") and _dodge_wait <= 0.0:
+		_dodge_buffered = true
+
+
 func _physics_process(delta: float) -> void:
 	var input_dir := Vector2.ZERO if input_locked else Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var direction := Vector3(input_dir.x, 0.0, input_dir.y).rotated(
@@ -39,6 +76,12 @@ func _physics_process(delta: float) -> void:
 
 	var sprinting := Input.is_action_pressed("sprint") and not input_locked
 	var speed := MOVE_SPEED * (SPRINT_MULTIPLIER if sprinting else 1.0)
+	_update_combat(delta, direction)
+	if _dodge_left > 0.0:
+		direction = _dodge_direction
+		speed = DODGE_SPEED
+	elif _swing_left > 0.0:
+		speed = MOVE_SPEED * SWING_MOVE_FACTOR
 	velocity.x = direction.x * speed
 	velocity.z = direction.z * speed
 
@@ -49,8 +92,91 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 
+	if _dodge_left > 0.0:
+		rotation.y = atan2(direction.x, direction.z)
+		return
+	if _swing_left > 0.0:
+		rotation.y = lerp_angle(rotation.y, _swing_yaw, 0.4)
+		return
 	var moving := direction.length_squared() > 0.001
 	model.play(("Running_B" if sprinting else "Running_A") if moving else "Idle")
 	if moving:
 		var target_yaw := atan2(direction.x, direction.z)
 		rotation.y = lerp_angle(rotation.y, target_yaw, 0.2)
+
+
+# --- Combat ---
+
+func _update_combat(delta: float, direction: Vector3) -> void:
+	_swing_left -= delta
+	_dodge_left -= delta
+	_dodge_wait -= delta
+	invulnerable = _dodge_left > 0.0
+	if input_locked or not Input.is_action_pressed("attack"):
+		_attack_held = false
+	if input_locked:
+		_attack_buffered = false
+		_dodge_buffered = false
+	if _impact_left > 0.0:
+		_impact_left -= delta
+		if _impact_left <= 0.0:
+			_land_blow()
+	if _dodge_buffered:
+		_dodge_buffered = false
+		_start_dodge(direction)
+	elif (_attack_held or _attack_buffered) and _swing_left <= 0.0 and _dodge_left <= 0.0:
+		_attack_buffered = false
+		_start_swing(direction)
+
+
+## Rolls the way the hero is moving (or facing), cancelling any swing.
+func _start_dodge(direction: Vector3) -> void:
+	_swing_left = 0.0
+	_impact_left = 0.0
+	_dodge_left = DODGE_TIME
+	_dodge_wait = DODGE_COOLDOWN
+	invulnerable = true
+	_dodge_direction = direction.normalized() if direction.length_squared() > 0.001 else global_basis.z
+	model.play_timed("Dodge_Forward", DODGE_TIME)
+
+
+func _start_swing(direction: Vector3) -> void:
+	_swing_left = GameManager.player_data.swing_time()
+	_impact_left = _swing_left * SWING_IMPACT
+	_swing_yaw = rotation.y
+	var target := _nearest_monster()
+	var toward := _flat_to(target) if target else direction
+	if toward.length_squared() > 0.001:
+		_swing_yaw = atan2(toward.x, toward.z)
+	model.play_timed("1H_Melee_Attack_Slice_Horizontal", _swing_left)
+
+
+## Hit reaction only: monsters get HP and can die in OW3.
+func _land_blow() -> void:
+	var facing := Vector3(sin(_swing_yaw), 0.0, cos(_swing_yaw))
+	var damage := GameManager.player_data.hit_damage()
+	for monster: CreatureModel in get_tree().get_nodes_in_group("monster"):
+		var offset := _flat_to(monster)
+		if offset.length() > SWING_REACH or facing.angle_to(offset) > SWING_HALF_ARC:
+			continue
+		monster.hit()
+		var at := monster.global_position + Vector3.UP
+		Vfx.hit_spark(get_parent(), at)
+		Vfx.damage_number(get_parent(), at + Vector3.UP * 0.8, "-%d" % damage)
+
+
+func _nearest_monster() -> CreatureModel:
+	var best: CreatureModel = null
+	var best_distance := TARGET_RANGE
+	for monster: CreatureModel in get_tree().get_nodes_in_group("monster"):
+		var distance := _flat_to(monster).length()
+		if distance < best_distance:
+			best_distance = distance
+			best = monster
+	return best
+
+
+func _flat_to(node: Node3D) -> Vector3:
+	var offset := node.global_position - global_position
+	offset.y = 0.0
+	return offset

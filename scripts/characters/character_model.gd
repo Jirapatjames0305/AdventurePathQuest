@@ -84,3 +84,9 @@ func play(anim_name: String) -> void:
 	_anim.play(anim_name, BLEND_TIME)
 	if anim_name not in LOOPING and not anim_name.begins_with("Death"):
 		_anim.queue("Idle")
+
+
+## Plays a one-shot from the start, sped up or slowed down to last `duration`.
+func play_timed(anim_name: String, duration: float) -> void:
+	_anim.play(anim_name, 0.08, _anim.get_animation(anim_name).length / duration)
+	_anim.seek(0.0)

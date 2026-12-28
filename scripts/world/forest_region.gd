@@ -165,6 +165,7 @@ func _build_camps() -> void:
 			creature.position = center + spots[i]
 			creature.rotation.y = _rng.randf() * TAU
 			creature.scale = Vector3.ONE * (1.4 if boss else 1.0)
+			creature.add_to_group("monster")
 			add_child(creature)
 			monsters.append(creature)
 			_collider_cylinder(creature.position, 0.7 * (1.6 if boss else 1.0))
@@ -175,6 +176,7 @@ func _build_camps() -> void:
 				guard.kind = "wolf"
 				guard.position = center + Vector3(-4.0, 0, (g * 2 - 1) * 5.0)
 				guard.rotation.y = -PI / 2.0
+				guard.add_to_group("monster")
 				add_child(guard)
 				_collider_cylinder(guard.position, 0.7)
 			for i in 12:

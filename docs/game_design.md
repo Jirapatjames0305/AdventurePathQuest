@@ -30,7 +30,7 @@ stand** — no separate combat screen, no clicking an enemy card.
 
 ### Real-time combat rules (first version)
 
-- **Controls:** WASD move (existing), Shift sprint (existing), **left click / J = attack** (swing toward the mouse / facing), **Space = dodge roll** (short invulnerable dash, cooldown), **1 = drink potion**.
+- **Controls:** WASD move (existing), Shift sprint (existing), **left click / J = attack** (hold to keep swinging; the hero turns to the nearest monster), **Space = dodge roll** (short invulnerable dash, cooldown), **1 = drink potion**.
 - **Stats carry over** from `PlayerData` / `EnemyData` so balance work isn't lost:
   - Damage per hit = attacker Power × 10% (same `DAMAGE_FACTOR`), weapon ATK still adds to the hero's Power.
   - Speed sets attack rate and move speed (higher Speed → shorter swing cooldown).
@@ -74,7 +74,7 @@ The old gate trigger that opened the world map is gone; walking out of the gate 
 | # | Step | Done when |
 |---|---|---|
 | ✅ OW1 | **Seamless world:** extend the ground beyond the gate, road into a Blackwood region built in the same scene (reuse the 3D forest from V8) | Walk from the fountain to Blackwood without a loading screen |
-| ⬜ OW2 | **Hero combat:** attack (click / J) with swing animation + hitbox, dodge roll, hero HP in HUD, potion hotkey | Hero can swing and dodge anywhere |
+| ✅ OW2 | **Hero combat:** attack (click / J) with swing animation + hitbox, dodge roll, hero HP in HUD, potion hotkey | Hero can swing and dodge anywhere |
 | ⬜ OW3 | **Monster AI:** wander, aggro, chase, telegraphed attack, leash, HP bars, hit reactions, death | A wolf notices you, attacks, and can be killed |
 | ⬜ OW4 | **Rewards & death:** gold / EXP / Power / quest progress on kill, level-up burst, faint → wake in town, respawn timers | A full hunt loop works with the guild quests |
 | ⬜ OW5 | **Boss & treasure:** Alpha Wolf lair with its unlock rule, boss attack pattern, world chests opened with F | Boss fight works; chests give their rewards once |
@@ -92,8 +92,62 @@ What these games share, and what THE FRONTIER is still missing:
 - **Farming loop:** go out, level up, return to town to buy or upgrade, then go out again.
 
 Undecided; ask the user before building:
-1. **World structure:** zones linked by edge warps/portals (Ragnarok/Yulgang/Cabal, lighter, easy to add zones) or one seamless world with streaming (Genshin, much more work)?
-2. **Combat control:** click a monster to auto-attack plus skill hotkeys 1–9 (Ragnarok/Yulgang) or direct action with WASD, attack button and dodge (Genshin/Cabal)? The earlier choice "real-time action on the map" fits either.
+- **World structure:** zones linked by edge warps/portals (Ragnarok/Yulgang/Cabal, lighter, easy to add zones) or one seamless world with streaming (Genshin, much more work)?
+
+Decided 2026-12-28: **combat control** is direct action, see [Farming, skills, save and offline hunting](#farming-skills-save-and-offline-hunting-2026-12-28).
+
+### Farming, skills, save and offline hunting (2026-12-28)
+
+All numbers are starting values to tune by playtesting.
+
+**Farming style:** Yulgang-style hunting spots (camps, respawns, drops) with simplified Genshin-style control. No bot: the player walks, attacks and dodges.
+
+- Hold attack to keep swinging. The hero turns to the nearest monster, moves on to the next when it dies, and one swing can hit several monsters.
+- Gold and EXP are collected automatically.
+- Common monsters should die in 2–4 hits and respawn after 20–30 s. Dodging should matter most against bosses and elites.
+- If testers find holding the button tiring, consider an auto-attack toggle that swings when a monster is in reach. Moving and dodging stay manual.
+
+**Skills (after OW3, once monsters gang up on the hero):** pressed by hand, usable while attack is held, aimed at the current target.
+
+| Key | Skill | Use | Cooldown | Unlock |
+|---|---|---|---|---|
+| Q | Sweep around the hero | 3+ monsters close by | 5 s | Lv.2 |
+| E | Dash strike | Open a fight, reach the next group | 8 s | Lv.4 |
+| R | Heavy finisher | Bosses, elites, big groups | 30 s | Lv.7 |
+
+- Cooldowns only, no MP. Farming without skills must work, just slower.
+- All four heroes share one set at first; class-specific skills come later.
+
+**Save (after OW4, part of the MVP):**
+
+- Autosave on level-up, quest claim, purchase, entering town and quitting, plus every 1–2 minutes while hunting.
+- Saves level, EXP, Power, HP, gold, items, equipment, quests, chests and boss state.
+- Loading always starts the hero in town.
+
+**Offline hunting (after save):** before quitting, the player sends the hero to a camp. Nothing runs while the game is closed; the next launch works out the result from the elapsed time and shows a summary to claim.
+
+| Rule | Value |
+|---|---|
+| Unlock | Kill 20 of that monster by hand |
+| Rate | 25% of active hunting |
+| Longest time counted | 8 hours |
+| EXP cap per claim | The EXP needed for one level at the hero's current level |
+| Gives | EXP, gold, common materials (once drops exist) |
+| Never gives | Bosses, rare items, quest progress, Power from kills |
+
+- The EXP cap is needed because levels are cheap (level × 100): at 3 wolves a minute, 8 hours at 25% is about 14,400 EXP, enough to go from Lv.5 to about Lv.17.
+- Changing the system clock can cheat this. That is acceptable in a single-player game with no rankings.
+
+**Order:** OW3 → OW4 → save → offline hunting. Skills can start any time after OW3.
+
+### Hero combat (OW2, built 2026-12-28)
+
+`scripts/player/player.gd` (attack, dodge), `scripts/ui/hero_hud.gd` (level, HP, potion count), test `tests/hero_combat_test.tscn`.
+
+- **Attack:** reach 2.4 m, 150° arc, turns to the nearest monster within 3.5 m. One swing takes 35 / Speed seconds (0.7 s at Speed 50, limited to 0.35–1.0 s). The hero moves at 40% speed while swinging.
+- **Dodge:** about 4 m in 0.35 s, 0.9 s between rolls, cancels a swing. `Player.invulnerable` is true during the roll, for OW3 to check.
+- **Potion (1):** drinks the weakest potion that heals fully, otherwise the strongest one owned.
+- **Not yet:** monsters flash and show damage numbers, but have no HP and don't fight back until OW3.
 
 ### Open questions
 

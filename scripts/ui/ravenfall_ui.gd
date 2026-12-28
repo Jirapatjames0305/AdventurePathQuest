@@ -59,6 +59,12 @@ func rest() -> void:
 	_on_rest_pressed()
 
 
+func quick_potion() -> void:
+	if GameManager.player_data.use_best_potion():
+		_heal_effect()
+		_refresh()
+
+
 func _on_rest_pressed() -> void:
 	GameManager.rest()
 	_heal_effect()
