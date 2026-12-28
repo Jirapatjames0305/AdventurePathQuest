@@ -2,12 +2,10 @@ extends Node
 ## SaveManager — autoload singleton. One save slot, written automatically:
 ## every minute, on quitting, and at key moments (level-up, first kill of a
 ## kind, quest claim, purchase, chest, entering town). Loading always starts
-## the hero in town.
+## the hero in town. Offline play only: online, the server keeps the hero.
 
 const VERSION := 1
 const AUTOSAVE_SECONDS := 60.0
-const NUMBERS := ["level", "experience", "power", "hp", "max_hp", "speed", "gold"]
-const ITEM_FOLDERS := ["res://data/items/", "res://data/equipment/"]
 
 ## Tests point this at another file.
 var path := "user://save.json"
@@ -32,21 +30,8 @@ func save_game() -> void:
 	_since_save = 0.0
 	if not active:
 		return
-	var player := GameManager.player_data
-	var weapon := player.equipped_weapon()
-	var data := {
-		"version": VERSION,
-		"character": player.character_id,
-		"items": {},
-		"weapon": weapon.id if weapon else "",
-		"kills": player.kills,
-		"chests": player.opened_chests.keys(),
-		"quests": QuestManager.save_state(),
-	}
-	for key in NUMBERS:
-		data[key] = player.get(key)
-	for id in player.inventory:
-		data.items[id] = player.item_qty(id)
+	var data := GameManager.player_data.to_dict()
+	data["version"] = VERSION
 	# Written beside the old save first, so a crash can't leave half a file.
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if file:
@@ -74,23 +59,8 @@ func load_game() -> bool:
 	var data := read_save()
 	if data.is_empty():
 		return false
-	var player := PlayerData.new()
-	player.character_id = data.character
-	# JSON numbers come back as floats.
-	for key in NUMBERS:
-		player.set(key, int(data[key]))
-	for id in data.items:
-		var item := _item(id)
-		if item:
-			player.inventory[id] = {"item": item, "qty": int(data.items[id])}
-	if player.has_item(data.weapon):
-		player.equip_weapon(player.inventory[data.weapon].item)
-	for kind in data.kills:
-		player.kills[kind] = int(data.kills[kind])
-	for id in data.chests:
-		player.opened_chests[id] = true
-	GameManager.player_data = player
-	QuestManager.load_state(data.quests)
+	GameManager.player_data = PlayerData.new()
+	GameManager.player_data.from_dict(data)
 	active = true
 	return true
 
@@ -98,10 +68,3 @@ func load_game() -> bool:
 func start_new_game() -> void:
 	active = true
 	save_game()
-
-
-func _item(id: String) -> ItemData:
-	for folder in ITEM_FOLDERS:
-		if ResourceLoader.exists(folder + id + ".tres"):
-			return load(folder + id + ".tres")
-	return null

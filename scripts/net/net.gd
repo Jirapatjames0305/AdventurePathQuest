@@ -2,16 +2,17 @@ extends Node
 ## Net — autoload singleton. The online layer: players see each other and fight
 ## the same monsters, which only the server simulates.
 ## One dedicated server, many clients, all running this same project.
-##   Server: Godot --headless --path . -- --server [--port=24565] [--bind=*]
+##   Server: Godot --headless --path . -- --server [--port=24565] [--bind=*] [--data=folder]
+## The server keeps accounts and heroes in a database and is the only one that
+## changes them; clients send requests. Traffic is encrypted (DTLS).
 ## Clients report where their hero is; the server checks each report and sends
 ## everyone a snapshot SEND_RATE times a second. Never trust client data here.
-## Hero stats, HP and saves still belong to each client until there are accounts.
 
 signal joined
 signal failed(reason: String)
 signal monster_event(id: int, event: String, value: Variant)
 
-const PROTOCOL := 2
+const PROTOCOL := 3
 const DEFAULT_PORT := 24565
 const MAX_PLAYERS := 50
 const SEND_RATE := 15.0
@@ -23,8 +24,21 @@ const SPEED_SLACK := 3.0
 const SIGHT := 50.0
 const MAX_TARGETS := 12
 const REACH_SLACK := 2.0
-## Sanity limit on the damage a client may claim, until stats live on the server.
-const MAX_DAMAGE := 500
+## How far from a chest a player may open it, with slack for lag.
+const CHEST_REACH := 5.0
+const TOWN_ACTIONS := ["rest", "buy", "accept", "claim"]
+const NAME_PATTERN := "^[\\p{L}\\p{M}\\p{N}_]{3,16}$"
+const PASSWORD_MIN := 8
+const PASSWORD_MAX := 128
+## Logins (right or wrong) and new accounts allowed per address per minute.
+const MAX_TRIES := 10
+const TRY_WINDOW := 60000
+## A connection that hasn't logged in by then is dropped.
+const LOGIN_SECONDS := 20.0
+const CERT_NAME := "the-frontier"
+## The server's certificate, shipped with the game so clients know it's really
+## the server they send a password to. Copied from the server's data folder.
+const PUBLIC_CERT := "res://server.crt"
 const LOOPS := ["Idle", "Running_A", "Running_B", "Death_A"]
 const ACTIONS := ["1H_Melee_Attack_Slice_Horizontal", "Dodge_Forward"]
 
@@ -43,8 +57,12 @@ var _server_monsters := {}  # id -> Monster
 var _next_monster := 1
 var _world: Node3D
 
-var _my_name := ""
-var _sent_stats := []
+var _store_db := AccountStore.new()
+var _logins := {}  # peer id -> WorkerThreadPool task hashing its password
+var _tries := {}  # address -> [count, start of the window]
+
+## What to send once connected: [create, name, password, character]
+var _credentials := []
 var _send_wait := 0.0
 
 
@@ -55,7 +73,7 @@ func _ready() -> void:
 	multiplayer.server_disconnected.connect(func() -> void: _end("Lost the connection to the server"))
 	var args := OS.get_cmdline_user_args()
 	if "--server" in args:
-		_start_server(int(_arg(args, "--port", str(DEFAULT_PORT))), _arg(args, "--bind", "127.0.0.1"))
+		_start_server(int(_arg(args, "--port", str(DEFAULT_PORT))), _arg(args, "--bind", "127.0.0.1"), _arg(args, "--data", "user://server"))
 
 
 func _process(delta: float) -> void:
@@ -73,15 +91,33 @@ func _process(delta: float) -> void:
 
 # --- Client ---
 
-func join_server(address: String, player_name: String) -> void:
+## `character` is only used when creating the account.
+func join_server(address: String, player_name: String, password: String, create := false, character := "knight") -> void:
 	leave()
 	last_error = ""
-	_my_name = player_name
+	var problem := _login_problem(player_name, password)
+	if problem != "":
+		_end(problem)
+		return
+	_credentials = [create, player_name, password, character]
 	var parts := address.strip_edges().split(":")
 	var port := int(parts[1]) if parts.size() > 1 else DEFAULT_PORT
 	var peer := ENetMultiplayerPeer.new()
 	if peer.create_client(parts[0], port) != OK:
-		failed.emit("That server address doesn't work")
+		_end("That server address doesn't work")
+		return
+	# Without the certificate the server could be anyone, so then only a server
+	# on this computer is allowed.
+	var tls := TLSOptions.client_unsafe()
+	if ResourceLoader.exists(PUBLIC_CERT):
+		tls = TLSOptions.client(load(PUBLIC_CERT))
+	elif not parts[0] in ["127.0.0.1", "localhost"]:
+		peer.close()
+		_end("This copy of the game has no certificate for that server")
+		return
+	if peer.host.dtls_client_setup(CERT_NAME, tls) != OK:
+		peer.close()
+		_end("Could not start an encrypted connection")
 		return
 	multiplayer.multiplayer_peer = peer
 
@@ -90,14 +126,15 @@ func leave() -> void:
 	online = false
 	players.clear()
 	monsters.clear()
-	_sent_stats = []
+	_credentials = []
 	if multiplayer.multiplayer_peer:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = null
 
 
 func _on_connected() -> void:
-	_join.rpc_id(1, PROTOCOL, _my_name, GameManager.player_data.character_id)
+	_login.rpc_id(1, PROTOCOL, _credentials[0], _credentials[1], _credentials[2], _credentials[3])
+	_credentials = []
 
 
 func _end(reason: String) -> void:
@@ -106,24 +143,20 @@ func _end(reason: String) -> void:
 	last_error = reason
 	failed.emit(reason)
 	if was_online:
-		SaveManager.save_game()
-		SaveManager.active = false
 		get_tree().change_scene_to_file("res://scenes/ui/character_select.tscn")
 
 
 func _send_state() -> void:
 	var hero: Player = get_tree().get_first_node_in_group("player")
-	var data := GameManager.player_data
-	var stats := [data.hit_damage(), data.swing_time()]
-	if stats != _sent_stats:
-		_sent_stats = stats
-		_stats.rpc_id(1, stats[0], stats[1])
 	if hero:
 		_report.rpc_id(1, hero.global_position, hero.rotation.y, hero.model.current, hero.model.action_id, hero.model.action_time)
 
 
 @rpc("authority", "reliable")
-func _welcome() -> void:
+func _welcome(data: Dictionary) -> void:
+	SaveManager.active = false
+	GameManager.player_data = PlayerData.new()
+	GameManager.player_data.from_dict(data)
 	online = true
 	joined.emit()
 
@@ -180,29 +213,55 @@ func _monster_snapshot(states: Array) -> void:
 			monsters[state[0]].yaw = state[2]
 
 
-@rpc("authority", "reliable")
-func _hurt(damage: int) -> void:
-	var hero: Player = get_tree().get_first_node_in_group("player")
-	if hero:
-		hero.take_hit(damage)
+## Asks the server to do something with our hero: see GameManager.perform().
+func request(action: String, id: String) -> void:
+	_act.rpc_id(1, action, id)
 
 
 @rpc("authority", "reliable")
-func _reward(enemy: String, share: float) -> void:
+func _changed(data: Dictionary, result: Dictionary) -> void:
+	GameManager.player_data.from_dict(data)
+	GameManager.player_changed.emit(result)
+
+
+@rpc("authority", "reliable")
+func _hurt(damage: int, hp: int, faints: bool) -> void:
+	GameManager.player_data.hp = hp
 	var hero: Player = get_tree().get_first_node_in_group("player")
 	if hero:
-		hero.collect_reward(load(enemy), share)
+		hero.show_hurt(damage, faints)
+
+
+@rpc("authority", "reliable")
+func _reward(enemy: String, reward: Dictionary, data: Dictionary) -> void:
+	GameManager.player_data.from_dict(data)
+	if reward.counts:
+		GameManager.enemy_defeated.emit(load(enemy))
+	var hero: Player = get_tree().get_first_node_in_group("player")
+	if hero:
+		hero.show_reward(reward)
 
 
 # --- Server ---
 
-func _start_server(port: int, bind: String) -> void:
+func _start_server(port: int, bind: String, folder: String) -> void:
+	if not _store_db.open(folder.path_join("server.db")):
+		printerr("[Net] Could not open the database in %s" % folder)
+		get_tree().quit(1)
+		return
+	# Players may only talk to the server, never straight to each other.
+	(multiplayer as SceneMultiplayer).server_relay = false
 	var peer := ENetMultiplayerPeer.new()
 	peer.set_bind_ip(bind)
 	if peer.create_server(port, MAX_PLAYERS) != OK:
 		printerr("[Net] Could not open port %d" % port)
 		get_tree().quit(1)
 		return
+	if peer.host.dtls_server_setup(_server_tls(folder)) != OK:
+		printerr("[Net] Could not set up encryption")
+		get_tree().quit(1)
+		return
+	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.multiplayer_peer = peer
 	is_server = true
 	Engine.max_fps = 30
@@ -216,20 +275,94 @@ func _start_server(port: int, bind: String) -> void:
 	print("[Net] Server listening on %s:%d" % [bind, port])
 
 
+## The server's own key and certificate, made on its first start.
+func _server_tls(folder: String) -> TLSOptions:
+	var key_path := folder.path_join("server.key")
+	var cert_path := folder.path_join("server.crt")
+	var key := CryptoKey.new()
+	var cert := X509Certificate.new()
+	if FileAccess.file_exists(key_path) and FileAccess.file_exists(cert_path):
+		key.load(key_path)
+		cert.load(cert_path)
+	else:
+		var crypto := Crypto.new()
+		key = crypto.generate_rsa(3072)
+		cert = crypto.generate_self_signed_certificate(key, "CN=" + CERT_NAME)
+		key.save(key_path)
+		FileAccess.set_unix_permissions(key_path, FileAccess.UNIX_READ_OWNER | FileAccess.UNIX_WRITE_OWNER)
+		cert.save(cert_path)
+	return TLSOptions.server(key, cert)
+
+
+func _on_peer_connected(id: int) -> void:
+	await get_tree().create_timer(LOGIN_SECONDS).timeout
+	if not players.has(id) and id in multiplayer.get_peers():
+		multiplayer.multiplayer_peer.disconnect_peer(id)
+
+
 @rpc("any_peer", "reliable")
-func _join(protocol: int, player_name: String, character: String) -> void:
+func _login(protocol: int, create: bool, player_name: String, password: String, character: String) -> void:
 	var id := multiplayer.get_remote_sender_id()
-	if not is_server or players.has(id):
+	if not is_server or players.has(id) or _logins.has(id):
 		return
 	if protocol != PROTOCOL:
 		_refuse.rpc_id(id, "This game version doesn't match the server")
 		return
+	var problem := _login_problem(player_name, password)
+	if problem == "" and not _may_try((multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(id).get_remote_address()):
+		problem = "Too many tries. Wait a minute."
+	var account := _store_db.find(player_name)
+	if problem == "" and create and not account.is_empty():
+		problem = "That name is taken"
+	if problem != "":
+		_refuse.rpc_id(id, problem)
+		return
+	# An unknown name takes as long as a wrong password, so timing gives nothing away.
+	var salt: PackedByteArray = Crypto.new().generate_random_bytes(16) if account.is_empty() else account.salt
+	var iterations: int = AccountStore.ITERATIONS if account.is_empty() else account.iterations
+	_logins[id] = WorkerThreadPool.add_task(func() -> void:
+		var password_hash := AccountStore.hash_password(password, salt, iterations)
+		_finish_login.call_deferred(id, create, player_name, character, account, salt, password_hash))
+
+
+func _finish_login(id: int, create: bool, player_name: String, character: String, account: Dictionary, salt: PackedByteArray, password_hash: PackedByteArray) -> void:
+	WorkerThreadPool.wait_for_task_completion(_logins[id])
+	_logins.erase(id)
+	if not id in multiplayer.get_peers():
+		return
+	var data := PlayerData.new()
+	var account_id := 0
+	if create:
+		data.character_id = character if character in CharacterModel.ids() else "knight"
+		account_id = _store_db.create(player_name, salt, password_hash, data.to_dict())
+		if account_id == 0:
+			_refuse.rpc_id(id, "That name is taken")
+			return
+	else:
+		if account.is_empty() or not Crypto.new().constant_time_compare(account.hash, password_hash):
+			_refuse.rpc_id(id, "Wrong name or password")
+			return
+		account_id = account.id
+		player_name = account.name
+		for hero: NetHero in _heroes.values():
+			if hero.account == account_id:
+				_refuse.rpc_id(id, "This account is already playing. After a lost connection, wait half a minute.")
+				return
+		var saved := _store_db.load_hero(account_id)
+		if saved.is_empty():
+			printerr("[Net] Account %d has no readable hero" % account_id)
+			_refuse.rpc_id(id, "The server could not load your hero")
+			return
+		data.from_dict(saved)
+	_enter(id, account_id, player_name, data)
+
+
+func _enter(id: int, account_id: int, player_name: String, data: PlayerData) -> void:
 	var info := {
-		"name": _clean_name(player_name),
-		"character": character if character in CharacterModel.ids() else "knight",
+		"name": player_name, "character": data.character_id,
 		"position": Player.WAKE_SPAWN, "yaw": 0.0, "anim": "Idle", "action_id": 0, "action_time": 0.5,
 	}
-	_welcome.rpc_id(id)
+	_welcome.rpc_id(id, data.to_dict())
 	for other in players:
 		_player_joined.rpc_id(id, other, players[other])
 		_player_joined.rpc_id(other, id, info)
@@ -238,11 +371,39 @@ func _join(protocol: int, player_name: String, character: String) -> void:
 	players[id] = info
 	for monster_id in _server_monsters:
 		_monster_added.rpc_id(id, monster_id, _monster_info(_server_monsters[monster_id]))
-	_heroes[id] = NetHero.new()
-	_heroes[id].peer = id
-	_heroes[id].position = info.position
-	_world.add_child(_heroes[id])
+	var hero := NetHero.new()
+	hero.peer = id
+	hero.account = account_id
+	hero.data = data
+	hero.position = info.position
+	_heroes[id] = hero
+	_world.add_child(hero)
 	print("[Net] %s joined (%d online)" % [info.name, players.size()])
+
+
+func _may_try(address: String) -> bool:
+	var now := Time.get_ticks_msec()
+	for known in _tries.keys():
+		if now - _tries[known][1] > TRY_WINDOW:
+			_tries.erase(known)
+	var entry: Array = _tries.get_or_add(address, [0, now])
+	entry[0] += 1
+	return entry[0] <= MAX_TRIES
+
+
+## A player's request. Only what their hero could do where it stands.
+@rpc("any_peer", "reliable")
+func _act(action: String, id: String) -> void:
+	var hero: NetHero = _heroes.get(multiplayer.get_remote_sender_id())
+	if not hero or hero.fainted or action in TOWN_ACTIONS and not hero.in_town():
+		return
+	if action == "chest":
+		var spec := ForestRegion.chest_spec(id)
+		if spec.is_empty() or hero.global_position.distance_to(Vector3(spec[1].x, 0, spec[1].y)) > CHEST_REACH:
+			return
+	var result: Dictionary = GameManager.run_as(hero.data, GameManager.perform.bind(action, id))
+	_store_db.save_hero(hero.account, hero.data.to_dict())
+	_changed.rpc_id(hero.peer, hero.data.to_dict(), result)
 
 
 @rpc("any_peer", "unreliable_ordered")
@@ -252,24 +413,18 @@ func _report(position: Vector3, yaw: float, anim: String, action_id: int, action
 		return
 	if not position.is_finite() or not is_finite(yaw) or not is_finite(action_time) or not (anim in LOOPS or anim in ACTIONS):
 		return
-	# Too far for the time since the last good report: ignore it. Waking up by
-	# the fountain is the one legal jump.
+	var hero: NetHero = _heroes[multiplayer.get_remote_sender_id()]
+	if hero.fainted:
+		return
+	# Too far for the time since the last good report: ignore it.
 	var now := Time.get_ticks_msec()
 	var allowed: float = MAX_SPEED * (now - player.seen) / 1000.0 + SPEED_SLACK
-	if position.distance_to(player.position) > allowed and position.distance_to(Player.WAKE_SPAWN) > SPEED_SLACK:
+	if position.distance_to(player.position) > allowed:
 		return
 	player.seen = now
 	var rolled: bool = anim == "Dodge_Forward" and action_id != player.action_id
 	_store(player, [position, yaw, anim, action_id, clampf(action_time, 0.1, 2.0)])
-	_heroes[multiplayer.get_remote_sender_id()].follow(position, anim == "Death_A", rolled)
-
-
-@rpc("any_peer", "reliable")
-func _stats(damage: int, swing_time: float) -> void:
-	var hero: NetHero = _heroes.get(multiplayer.get_remote_sender_id())
-	if hero and is_finite(swing_time):
-		hero.damage = clampi(damage, 1, MAX_DAMAGE)
-		hero.swing_time = clampf(swing_time, 0.35, 1.0)
+	hero.follow(position, rolled)
 
 
 @rpc("any_peer", "reliable")
@@ -282,7 +437,7 @@ func _swing(ids: Array) -> void:
 		var monster: Monster = _server_monsters.get(id) if id is int else null
 		if monster and not struck.has(id) and monster.global_position.distance_to(hero.global_position) < Player.SWING_REACH + REACH_SLACK:
 			struck[id] = true
-			monster.take_hit(hero.damage, hero)
+			monster.take_hit(hero.data.hit_damage(), hero)
 
 
 ## Called by monsters as they appear on the server.
@@ -302,12 +457,24 @@ func tell_monster(monster: Monster, event: String, value: Variant) -> void:
 		_server_monsters.erase(monster.net_id)
 
 
-func hurt_hero(peer: int, damage: int) -> void:
-	_hurt.rpc_id(peer, damage)
+func hurt_hero(hero: NetHero, damage: int) -> void:
+	if hero.fainted:
+		players[hero.peer].anim = "Death_A"
+	_hurt.rpc_id(hero.peer, damage, hero.data.hp, hero.fainted)
 
 
-func reward_hero(peer: int, enemy: EnemyData, share: float) -> void:
-	_reward.rpc_id(peer, enemy.resource_path, share)
+## A fainted hero got up by the fountain.
+func wake_hero(hero: NetHero) -> void:
+	var player: Dictionary = players[hero.peer]
+	player.position = Player.WAKE_SPAWN
+	player.anim = "Idle"
+	player.seen = Time.get_ticks_msec()
+
+
+func reward_hero(hero: NetHero, enemy: EnemyData, share: float) -> void:
+	var reward: Dictionary = GameManager.run_as(hero.data, GameManager.apply_victory_rewards.bind(enemy, share))
+	_store_db.save_hero(hero.account, hero.data.to_dict())
+	_reward.rpc_id(hero.peer, enemy.resource_path, reward, hero.data.to_dict())
 
 
 func _monster_info(monster: Monster) -> Dictionary:
@@ -337,6 +504,7 @@ func _on_peer_disconnected(id: int) -> void:
 		return
 	print("[Net] %s left (%d online)" % [players[id].name, players.size() - 1])
 	players.erase(id)
+	_store_db.save_hero(_heroes[id].account, _heroes[id].data.to_dict())
 	_heroes[id].queue_free()
 	_heroes.erase(id)
 	for other in players:
@@ -353,12 +521,13 @@ func _store(player: Dictionary, state: Array) -> void:
 	player.action_time = state[4]
 
 
-func _clean_name(text: String) -> String:
-	var clean := ""
-	for c in text.strip_edges():
-		if c.unicode_at(0) >= 32 and c.unicode_at(0) != 127:
-			clean += c
-	return clean.left(NAME_LENGTH) if clean != "" else "Hero"
+## Why this name or password can't be used, or "".
+func _login_problem(player_name: String, password: String) -> String:
+	if RegEx.create_from_string(NAME_PATTERN).search(player_name) == null:
+		return "Names have 3–16 letters, digits or _"
+	if password.length() < PASSWORD_MIN or password.length() > PASSWORD_MAX:
+		return "Passwords have %d–%d characters" % [PASSWORD_MIN, PASSWORD_MAX]
+	return ""
 
 
 func _arg(args: PackedStringArray, key: String, fallback: String) -> String:

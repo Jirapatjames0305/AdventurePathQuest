@@ -39,8 +39,12 @@ func can_buy(item: ItemData) -> bool:
 	return true
 
 
+func sells(item: ItemData) -> bool:
+	return item.resource_path in POTION_SHOP_STOCK + BLACKSMITH_STOCK + MAGIC_SHOP_STOCK
+
+
 func buy(item: ItemData) -> bool:
-	if not can_buy(item):
+	if not sells(item) or not can_buy(item):
 		return false
 	var player := GameManager.player_data
 	player.gold -= item.price

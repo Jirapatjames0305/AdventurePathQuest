@@ -33,6 +33,7 @@ func _ready() -> void:
 	_player = get_node(player_path)
 	_build_prompt()
 	_build_dialog()
+	GameManager.player_changed.connect(_on_player_changed)
 
 
 func _process(_delta: float) -> void:
@@ -52,9 +53,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif _nearest:
 			_open(_nearest)
 		elif _chest:
-			var found := _chest.collect()
-			if found != "":
-				get_tree().call_group("toaster", "show_toast", found)
+			GameManager.act("chest", _chest.id)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_cancel") and _open_npc:
 		_close()
@@ -124,12 +123,17 @@ func _fill_shop(shop: String) -> void:
 
 
 func _on_item(item: ItemData) -> void:
-	var player := GameManager.player_data
-	if item.type == "weapon" and player.has_item(item.id):
-		player.equip_weapon(player.inventory[item.id].item)
-	elif ShopManager.buy(item) and item.type == "weapon":
-		player.equip_weapon(item)  # weapon upgrades are equipped straight away
-	_refresh()
+	if not (item.type == "weapon" and GameManager.player_data.has_item(item.id)):
+		GameManager.act("buy", item.id)
+	if item.type == "weapon":
+		GameManager.act("equip", item.id)  # weapon upgrades are equipped straight away
+
+
+func _on_player_changed(result: Dictionary) -> void:
+	if result.get("found", "") != "":
+		get_tree().call_group("toaster", "show_toast", result.found)
+	if _open_npc:
+		_refresh()
 
 
 func _fill_quests() -> void:
@@ -154,13 +158,7 @@ func _fill_quests() -> void:
 
 
 func _on_quest(id: String) -> void:
-	match QuestManager.state(id):
-		QuestManager.State.AVAILABLE:
-			QuestManager.accept(id)
-		QuestManager.State.READY:
-			if QuestManager.claim(id) > 0:
-				Vfx.level_up(_player.get_parent(), _player.global_position - Vector3(0, 0.8, 0))
-	_refresh()
+	GameManager.act("accept" if QuestManager.state(id) == QuestManager.State.AVAILABLE else "claim", id)
 
 
 # --- UI building ---

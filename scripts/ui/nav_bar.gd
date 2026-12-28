@@ -71,8 +71,7 @@ func _run(action: String) -> void:
 		"smith": _toggle_panel(_town_ui.open_shop.bind("smith"))
 		"rest":
 			_town_ui.rest()
-			var player := GameManager.player_data
-			show_toast("🛏️ Rested — HP %d/%d" % [player.hp, player.max_hp])
+			show_toast("🛏️ Rested")
 		"grid": _grid.set_grid_visible(not _grid.visible)
 		"coords": _grid.set_coords_visible(not _grid.coords_visible())
 		"minimap": _minimap.visible = not _minimap.visible

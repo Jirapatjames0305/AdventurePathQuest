@@ -7,6 +7,8 @@ const LEVEL_UP_POWER := 10
 const LEVEL_UP_SPEED := 2
 ## Damage per hit = attack power × 10%.
 const DAMAGE_FACTOR := 0.1
+const NUMBERS := ["level", "experience", "power", "hp", "max_hp", "speed", "gold"]
+const ITEM_FOLDERS := ["res://data/items/", "res://data/equipment/"]
 
 ## CharacterModel id chosen on the character select screen.
 @export var character_id: String = "knight"
@@ -26,6 +28,55 @@ var equipment: Dictionary = {}
 var kills: Dictionary = {}
 ## WorldChest id -> true
 var opened_chests: Dictionary = {}
+## quest id -> {"state": QuestManager.State, "progress": int}
+var quests: Dictionary = {}
+
+
+## Everything worth keeping, as plain values for the save file, the database
+## and the network.
+func to_dict() -> Dictionary:
+	var weapon := equipped_weapon()
+	var dict := {
+		"character": character_id, "items": {}, "weapon": weapon.id if weapon else "",
+		"kills": kills.duplicate(), "chests": opened_chests.keys(), "quests": quests.duplicate(true),
+	}
+	for key in NUMBERS:
+		dict[key] = get(key)
+	for id in inventory:
+		dict.items[id] = item_qty(id)
+	return dict
+
+
+## Numbers may arrive as floats (from JSON).
+func from_dict(dict: Dictionary) -> void:
+	character_id = dict.character
+	for key in NUMBERS:
+		set(key, int(dict[key]))
+	inventory = {}
+	for id in dict.items:
+		var item := find_item(id)
+		if item:
+			inventory[id] = {"item": item, "qty": int(dict.items[id])}
+	equipment = {}
+	if has_item(dict.weapon):
+		equip_weapon(inventory[dict.weapon].item)
+	kills = {}
+	for kind in dict.kills:
+		kills[kind] = int(dict.kills[kind])
+	opened_chests = {}
+	for id in dict.chests:
+		opened_chests[id] = true
+	quests = {}
+	for id in dict.quests:
+		quests[id] = {"state": int(dict.quests[id].state), "progress": int(dict.quests[id].progress)}
+
+
+static func find_item(id: String) -> ItemData:
+	if id.is_valid_identifier():
+		for folder in ITEM_FOLDERS:
+			if ResourceLoader.exists(folder + id + ".tres"):
+				return load(folder + id + ".tres")
+	return null
 
 
 func is_alive() -> bool:

@@ -208,7 +208,8 @@ func _build_camps() -> void:
 		if boss:
 			_lair_sign = sign
 			_refresh_lair()
-			GameManager.enemy_defeated.connect(_on_enemy_defeated)
+			if not Net.is_server:
+				GameManager.enemy_defeated.connect(_on_enemy_defeated)
 		camps.append({"enemy": enemy, "center": center})
 
 
@@ -256,15 +257,19 @@ func _spawn_boss() -> void:
 	add_child(_boss)
 
 
+static func chest_spec(id: String) -> Array:
+	for spec in CHESTS:
+		if spec[0] == id:
+			return spec
+	return []
+
+
 func _build_chests() -> void:
 	for spec in CHESTS:
 		var chest := WorldChest.new()
 		chest.id = spec[0]
 		chest.position = Vector3(spec[1].x, 0, spec[1].y)
 		chest.rotation.y = PI / 4.0  # faces the camera
-		chest.gold = spec[2]
-		for item in spec[3]:
-			chest.items.append(load("res://data/items/%s.tres" % item))
 		chest.guardian = spec[4]
 		add_child(chest)
 		_collider_cylinder(chest.position, 0.7)

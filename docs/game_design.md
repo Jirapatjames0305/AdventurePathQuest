@@ -203,23 +203,32 @@ All numbers are starting values to tune by playtesting.
 |---|---|---|
 | ✅ ON1 | **Presence:** dedicated server, players see each other's name, hero, movement, swings and rolls | Two players walk together |
 | ✅ ON2 | **Shared monsters:** the server runs AI, damage, rewards, respawns | Two players fight the same wolf |
-| ⬜ ON3 | **Accounts:** login and a database replace `user://save.json` | Progress follows the account to another computer |
+| ✅ ON3 | **Accounts:** login and a database replace `user://save.json` | Progress follows the account to another computer |
 | ⬜ ON4 | **Social:** chat, parties, shared EXP | A party hunts together |
 | ⬜ ON5 | **Zones and channels** | Walking through a warp moves the player to another zone |
 
 **ON1, built 2026-12-28:** `scripts/net/net.gd` (server and client), `remote_players.gd`, `remote_player.gd`, test `tests/net_test.tscn` (starts a real server and a second player).
 
 - Start a server: `Godot --headless --path . -- --server`. It accepts only this computer by default; add `--bind=*` for the local network and `--port=` for a port other than UDP 24565.
-- Clients join from the start screen (name + address). Each sends its position 15 times a second. The server rejects malformed reports and moves faster than 14 m/s (plus 3 m slack), then sends everyone a snapshot.
+- Clients join from the start screen. Each sends its position 15 times a second. The server rejects malformed reports and moves faster than 14 m/s (plus 3 m slack), then sends everyone a snapshot.
 - Losing the server returns the player to the start screen with the reason.
-- **Not safe for the public internet yet:** no accounts, encryption or rate limits. Test on one computer or a trusted network only.
 
 **ON2, built 2026-12-28:** the server builds `ForestRegion` and simulates every monster; clients show puppets (`scripts/net/remote_monsters.gd`). Heroes on the server are `scripts/net/net_hero.gd`.
 
 - The server checks each swing: rate, reach and the claimed targets.
 - **The boss online** is always there, respawns 5 minutes after dying and has no unlock condition, because one player's kills can't lock a shared boss. Offline rules are unchanged.
 - **Chests** are per player.
-- **Still trusted from the client until ON3:** hero damage (capped at 500), HP, level, gold, items and the save file. A modified client can cheat with these.
+
+**ON3, built 2026-12-28:** accounts and heroes live in the server's SQLite database (`scripts/net/account_store.gd`). Offline play and `user://save.json` still exist separately; an offline hero can't be taken online.
+
+- **Accounts:** a name (3–16 letters of any language, digits or `_`; also the name others see) and a password (8–128 characters). One hero per account, chosen when creating it. An account can play in one place at a time.
+- **Passwords** are stored as salted PBKDF2-HMAC-SHA256 hashes (600,000 rounds). At most 10 login attempts a minute per address.
+- **The server owns** level, EXP, Power, HP, gold, items, quests and chests. Menus and hotkeys go through `GameManager.act()`: offline it applies the rule at once, online it asks the server, which runs the same rule (`GameManager.perform()`) and sends the hero back. Shops, resting and quests need the hero in town; chests need it nearby.
+- **Saving:** after every reward and every request, and on leaving. A server crash loses at most HP changes.
+- **Encryption:** DTLS. On its first start the server makes `server.key` and `server.crt` in its data folder (`user://server`, or `--data=folder`).
+- **To play from another computer,** copy `server.crt` into the project folder as `res://server.crt` for the clients. Without it a client only connects to a server on its own computer, because it couldn't tell a fake server from the real one. **Never share or commit `server.key` or `server.db`.**
+- **Add-on:** `addons/godot-sqlite` 4.9 (MIT, third-party binaries for macOS, Windows x86_64 and Linux x86_64). Only the server uses it.
+- **Before a public launch:** password reset (there is no e-mail address on file), database backups, limits on how often a player may send requests, and a test with real lag and many players. The facing of a swing and walking through walls are not checked by the server.
 
 **Sharing a kill (user, 2026-12-28):** players may compete for the same monster; the reward follows the damage.
 

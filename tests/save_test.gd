@@ -42,7 +42,6 @@ func _ready() -> void:
 	# Forget everything, then load.
 	var before := _snapshot()
 	GameManager.player_data = PlayerData.new()
-	QuestManager.load_state({"wolf_cull": {"state": 0, "progress": 0}, "boar_trouble": {"state": 0, "progress": 0}})
 	_check(_snapshot() != before, "the reset should change the state")
 	_check(SaveManager.load_game(), "the save should load")
 	_check(_snapshot() == before, "loading should restore everything:\n%s\n%s" % [before, _snapshot()])
@@ -86,7 +85,7 @@ func _snapshot() -> String:
 	var items := {}
 	for id in p.inventory:
 		items[id] = p.item_qty(id)
-	return str([p.character_id, p.level, p.experience, p.power, p.hp, p.max_hp, p.speed, p.gold, items, p.kills, p.opened_chests, QuestManager.save_state()])
+	return str([p.character_id, p.level, p.experience, p.power, p.hp, p.max_hp, p.speed, p.gold, items, p.kills, p.opened_chests, p.quests])
 
 
 func _clean() -> void:

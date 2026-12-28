@@ -9,6 +9,9 @@ const KILL_SHARE := 0.2
 const BOSS_KILL_SHARE := 0.05
 
 signal enemy_defeated(enemy: EnemyData)
+## The player's data changed through act() or, online, on the server.
+## `result` says what to show: see perform().
+signal player_changed(result: Dictionary)
 
 ## Created at declaration so scenes entering the tree before _ready can read it.
 var player_data := PlayerData.new()
@@ -37,6 +40,7 @@ func apply_victory_rewards(enemy: EnemyData, share := 1.0) -> Dictionary:
 	var counts := share >= (BOSS_KILL_SHARE if enemy.model == "alpha" else KILL_SHARE)
 	var kills: int = player_data.kills.get(enemy.display_name, 0)
 	var reward := {
+		"counts": counts,
 		"power": enemy.power_reward() if counts and kills == 0 else 0,
 		"gold": maxi(1, roundi(enemy.gold_reward * share)),
 		"exp": maxi(1, roundi(enemy.exp_reward * share * enemy.exp_factor(player_data.level))),
@@ -53,5 +57,62 @@ func apply_victory_rewards(enemy: EnemyData, share := 1.0) -> Dictionary:
 	return reward
 
 
-func rest() -> void:
-	player_data.heal(player_data.max_hp)
+## Everything a player can do from a menu or hotkey goes through here. Offline
+## it happens at once; online it is a request, and the server's answer arrives
+## later. Either way player_changed follows.
+func act(action: String, id := "") -> void:
+	if Net.online:
+		Net.request(action, id)
+	else:
+		player_changed.emit(perform(action, id))
+
+
+## The rules for each action, applied to player_data. Returns what to show:
+## "healed", "level_ups" and "found" (text for an opened chest).
+func perform(action: String, id: String) -> Dictionary:
+	match action:
+		"rest":
+			player_data.heal(player_data.max_hp)
+			return {"healed": true}
+		"drink":
+			return {"healed": player_data.use_best_potion() if id == "" else player_data.use_potion(id)}
+		"buy":
+			var item := PlayerData.find_item(id)
+			if item:
+				ShopManager.buy(item)
+		"equip":
+			if player_data.has_item(id):
+				player_data.equip_weapon(player_data.inventory[id].item)
+		"accept":
+			QuestManager.accept(id)
+		"claim":
+			return {"level_ups": QuestManager.claim(id)}
+		"chest":
+			return {"found": _open_chest(id)}
+	return {}
+
+
+## Runs a rule for someone else's data: how the server acts for each player.
+func run_as(data: PlayerData, rule: Callable) -> Variant:
+	var mine := player_data
+	player_data = data
+	var result: Variant = rule.call()
+	player_data = mine
+	return result
+
+
+func _open_chest(id: String) -> String:
+	var spec := ForestRegion.chest_spec(id)
+	if spec.is_empty() or player_data.opened_chests.has(id):
+		return ""
+	if spec[4] != "" and not player_data.kills.has(spec[4]):
+		return ""
+	player_data.opened_chests[id] = true
+	player_data.gold += spec[2]
+	var found := "+%d Gold" % spec[2]
+	for item_id in spec[3]:
+		var item := PlayerData.find_item(item_id)
+		player_data.add_item(item)
+		found += "   +1 %s %s" % [item.emoji, item.display_name]
+	SaveManager.save_game()
+	return found

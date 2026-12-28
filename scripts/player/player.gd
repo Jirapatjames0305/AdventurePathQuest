@@ -50,6 +50,7 @@ var _dodge_direction := Vector3.ZERO
 func _ready() -> void:
 	add_to_group("player")
 	add_to_group("hero")
+	GameManager.player_changed.connect(_on_player_changed)
 
 
 func _enter_tree() -> void:
@@ -176,18 +177,29 @@ func _land_blow() -> void:
 func take_hit(damage: int) -> void:
 	if invulnerable or fainted:
 		return
-	var data := GameManager.player_data
-	data.take_damage(damage)
+	GameManager.player_data.take_damage(damage)
+	show_hurt(damage, not GameManager.player_data.is_alive())
+
+
+func show_hurt(damage: int, faints: bool) -> void:
 	var at := global_position + Vector3.UP * 0.4
 	Vfx.hit_spark(get_parent(), at, Color(1.0, 0.45, 0.35))
 	Vfx.damage_number(get_parent(), at + Vector3.UP * 0.9, "-%d" % damage, Color(1.0, 0.35, 0.3))
-	if not data.is_alive():
+	if faints:
 		_faint()
 
 
-## Gold, EXP, Power and quest progress for this hero's part in a kill.
+## Offline kills. Online the server pays and Net calls show_reward().
 func collect_reward(enemy: EnemyData, share := 1.0) -> void:
-	var reward := GameManager.apply_victory_rewards(enemy, share)
+	show_reward(GameManager.apply_victory_rewards(enemy, share))
+
+
+func _on_player_changed(result: Dictionary) -> void:
+	if result.get("level_ups", 0) > 0:
+		Vfx.level_up(get_parent(), global_position - Vector3(0, 0.8, 0))
+
+
+func show_reward(reward: Dictionary) -> void:
 	var at := global_position + Vector3.UP * 2.3  # clear of "LEVEL UP!"
 	Vfx.damage_number(get_parent(), at, "+%d EXP" % reward.exp, Color(0.6, 0.85, 1.0))
 	Vfx.damage_number(get_parent(), at + Vector3.UP * 0.6, "+%d Gold" % reward.gold, Vfx.GOLD)

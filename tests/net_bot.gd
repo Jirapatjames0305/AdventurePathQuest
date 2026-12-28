@@ -1,15 +1,17 @@
 extends Node
 ## Second player for net_test: joins, walks, fights, tries to cheat, leaves.
+## With "-- --twice" it only tries to log in as player A, who is already playing.
 
 const RESULT := "user://test_bot_result.json"
 
 func _ready() -> void:
-	SaveManager.path = "user://test_bot_save.json"
-	GameManager.player_data.character_id = "mage"
 	Net.failed.connect(func(reason: String) -> void:
-		printerr("[BOT] " + reason)
-		get_tree().quit(1))
-	Net.join_server("127.0.0.1:24599", "  Bot\n of a very long name  ")
+		_report({"failed": reason})
+		get_tree().quit())
+	if "--twice" in OS.get_cmdline_user_args():
+		Net.join_server("127.0.0.1:24599", "alice", "correct horse")
+		return
+	Net.join_server("127.0.0.1:24599", "บอท_2", "battery staple", true, "mage")
 	await Net.joined
 	add_child(load("res://scenes/main.tscn").instantiate())
 	var hero: Player = get_tree().get_first_node_in_group("player")
@@ -28,13 +30,38 @@ func _ready() -> void:
 	while data.experience == 0 and Time.get_ticks_msec() < end:
 		await get_tree().process_frame
 	_key(KEY_J, false)
-	var file := FileAccess.open(RESULT, FileAccess.WRITE)
-	file.store_string(JSON.stringify({"exp": data.experience, "gold": data.gold}))
-	file.close()
-	await _wait(0.5)
-	hero.global_position = Vector3(270, 0.8, 60)  # a teleport cheat
+	var result := {"exp": data.experience, "gold": data.gold}
+
+	# Cheats: a teleport, invented gold, things not owned, earned or in reach.
+	hero.global_position = Vector3(270, 0.8, 60)
+	data.gold = 99999
+	Net.request("buy", "elixir")
+	Net.request("equip", "reinforced_sword")
+	Net.request("claim", "alpha_hunt")
+	Net.request("chest", "bear_den")
+	Net.request("nonsense", "../../secret")
+	Net.request("accept", "wolf_cull")  # allowed; its answer brings the true state
 	await _wait(0.8)
+	result["cheated"] = {"gold": data.gold, "items": data.inventory.size(), "armed": data.equipped_weapon() != null, "chests": data.opened_chests.size(), "accepted": QuestManager.state("wolf_cull") == QuestManager.State.ACTIVE}
+
+	# Struck down (see net_server.gd), then up by the fountain and walking again.
+	Net.request("accept", "boar_trouble")
+	await _wait(0.8)
+	result["fainted"] = hero.fainted
+	await _wait(2.0)
+	result["woke"] = not hero.fainted and hero.global_position.distance_to(Player.WAKE_SPAWN) < 2.0 and data.hp == 1
+	_key(KEY_S, true)
+	await _wait(0.8)
+	_key(KEY_S, false)
+	await _wait(0.5)
+	_report(result)
 	get_tree().quit()
+
+
+func _report(result: Dictionary) -> void:
+	var file := FileAccess.open(RESULT, FileAccess.WRITE)
+	file.store_string(JSON.stringify(result))
+	file.close()
 
 
 func _wait(seconds: float) -> void:

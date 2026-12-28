@@ -12,6 +12,9 @@ extends CanvasLayer
 @onready var shop_list: VBoxContainer = %ShopList
 @onready var close_shop_button: Button = %CloseShopButton
 
+## What the shared panel shows: "bag" or a shop key.
+var _open_panel := "bag"
+
 
 func _ready() -> void:
 	rest_button.pressed.connect(_on_rest_pressed)
@@ -20,6 +23,7 @@ func _ready() -> void:
 	bag_button.pressed.connect(_open_bag)
 	close_shop_button.pressed.connect(shop_panel.hide)
 	shop_panel.hide()
+	GameManager.player_changed.connect(_on_player_changed)
 	_refresh()
 
 
@@ -64,15 +68,22 @@ func rest() -> void:
 
 
 func quick_potion() -> void:
-	if GameManager.player_data.use_best_potion():
-		_heal_effect()
-		_refresh()
+	GameManager.act("drink")
 
 
 func _on_rest_pressed() -> void:
-	GameManager.rest()
-	_heal_effect()
+	GameManager.act("rest")
+
+
+func _on_player_changed(result: Dictionary) -> void:
+	if result.get("healed", false):
+		_heal_effect()
 	_refresh()
+	if shop_panel.visible:
+		if _open_panel == "bag":
+			_open_bag()
+		else:
+			_open_shop(_open_panel)
 
 
 ## Green heal glow round the hero in town (V10).
@@ -118,6 +129,7 @@ func _make_row(text: String, action_text: String, enabled: bool, on_press: Calla
 
 
 func _open_shop(shop: String) -> void:
+	_open_panel = shop
 	var player := GameManager.player_data
 	shop_title.text = "🧪 Potion Shop" if shop == "potion" else "⚒️ Blacksmith"
 	shop_gold.text = "💰 Your gold: %d" % player.gold
@@ -133,19 +145,17 @@ func _open_shop(shop: String) -> void:
 			text,
 			"Buy",
 			ShopManager.can_buy(item),
-			_on_buy_pressed.bind(item, shop)
+			_on_buy_pressed.bind(item)
 		))
 	shop_panel.show()
 
 
-func _on_buy_pressed(item: ItemData, shop: String) -> void:
-	if ShopManager.buy(item):
-		print("[Shop] Bought %s for %d gold" % [item.display_name, item.price])
-	_refresh()
-	_open_shop(shop)
+func _on_buy_pressed(item: ItemData) -> void:
+	GameManager.act("buy", item.id)
 
 
 func _open_bag() -> void:
+	_open_panel = "bag"
 	var player := GameManager.player_data
 	shop_title.text = "🎒 Bag"
 	shop_gold.text = "💰 Gold: %d" % player.gold
@@ -180,13 +190,8 @@ func _open_bag() -> void:
 
 
 func _on_use_potion_pressed(item: ItemData) -> void:
-	if GameManager.player_data.use_potion(item.id):
-		_heal_effect()
-	_refresh()
-	_open_bag()
+	GameManager.act("drink", item.id)
 
 
 func _on_equip_pressed(item: ItemData) -> void:
-	GameManager.player_data.equip_weapon(item)
-	_refresh()
-	_open_bag()
+	GameManager.act("equip", item.id)

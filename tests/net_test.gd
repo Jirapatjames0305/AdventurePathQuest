@@ -1,7 +1,8 @@
 extends Node
 ## Test for online play with three real processes: this one is player A; it
 ## starts a server (net_server.gd) and a second player (net_bot.gd). They see
-## each other, fight one treant and split its reward by damage.
+## each other, fight one treant and split its reward by damage. Player B tries
+## to cheat, and player A's hero survives a server crash.
 ## Run: Godot --headless res://tests/net_test.tscn
 
 const RESULT := "user://test_bot_result.json"
@@ -11,14 +12,16 @@ var _processes: Array[int] = []
 
 
 func _ready() -> void:
-	if FileAccess.file_exists(RESULT):
-		DirAccess.remove_absolute(RESULT)
+	_clean()
 	await get_tree().process_frame
 	get_tree().current_scene = null  # losing the server changes the scene
 	_spawn("res://tests/net_server.tscn")
-	await _wait(2.0)
-	Net.join_server("127.0.0.1:24599", "Alice")
-	await _until(func() -> bool: return Net.online, 5.0)
+	await _until(func() -> bool: return FileAccess.file_exists("user://test_server/server.crt"), 20.0)
+	await _wait(1.0)
+	_check(await _join("Al ice", "correct horse", true) != "", "a name with a space should be refused")
+	_check(await _join("Alice", "short", true) != "", "a short password should be refused")
+	_check(await _join("Alice", "correct horse") == "Wrong name or password", "an unknown account should be refused")
+	_check(await _join("Alice", "correct horse", true) == "", "should create an account: " + Net.last_error)
 	_check(Net.online and Net.players.is_empty(), "should join an empty server")
 	var world: Node3D = load("res://scenes/main.tscn").instantiate()
 	add_child(world)
@@ -40,6 +43,13 @@ func _ready() -> void:
 	await _until(func() -> bool: return data.hp < 100, 6.0)
 	_check(data.hp < 100, "the server's monster should hurt the hero")
 
+	# The same account can't play twice.
+	_spawn("res://tests/net_bot.tscn", "--twice")
+	await _until(func() -> bool: return FileAccess.file_exists(RESULT), 10.0)
+	await _wait(0.2)
+	_check("already playing" in FileAccess.get_file_as_string(RESULT), "a second login should be refused: " + FileAccess.get_file_as_string(RESULT))
+	DirAccess.remove_absolute(RESULT)
+
 	# Player B arrives, walks about and kills it.
 	_spawn("res://tests/net_bot.tscn")
 	await _until(func() -> bool: return Net.players.size() == 1, 10.0)
@@ -48,7 +58,7 @@ func _ready() -> void:
 		_finish()
 		return
 	var info: Dictionary = Net.players.values()[0]
-	_check(info.name == "Bot of a very lo" and info.character == "mage", "name should be cleaned and the hero kept: '%s' %s" % [info.name, info.character])
+	_check(info.name == "บอท_2" and info.character == "mage", "name and hero should arrive: '%s' %s" % [info.name, info.character])
 	await _wait(0.2)
 	var view := world.get_node("RemotePlayers")
 	_check(view.get_child_count() == 1, "the second player should be drawn")
@@ -67,23 +77,62 @@ func _ready() -> void:
 	# 100 EXP and 18 gold; a Lv.1 hero is 7 levels below, so EXP is 80%.
 	_check(data.experience == 27 and data.gold == 16, "A did 1/3: expected 27 EXP and 16 gold, got %d and %d" % [data.experience, data.gold])
 
-	await _until(func() -> bool: return Net.players.is_empty(), 10.0)
+	await _until(func() -> bool: return info.anim == "Death_A", 5.0)
+	_check(info.anim == "Death_A", "B's faint should be visible")
 	_check(info.position.x < 60.0, "the server should ignore a teleport, x = %.0f" % info.position.x)
+	await _until(func() -> bool: return Net.players.is_empty(), 10.0)
 	_check(Net.players.is_empty(), "they should disappear on leaving")
-	var bot = JSON.parse_string(FileAccess.get_file_as_string(RESULT))
-	_check(bot != null and int(bot.exp) == 53 and int(bot.gold) == 22, "B did 2/3: expected 53 EXP and 22 gold, got %s" % bot)
-	DirAccess.remove_absolute(RESULT)
+	_check(info.position.distance_to(Player.WAKE_SPAWN) > 2.0 and info.position.distance_to(Player.WAKE_SPAWN) < 12.0, "B should walk on from the fountain, at %s" % info.position)
+	var bot: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(RESULT))
+	_check(bot.get("exp") == 53.0 and bot.get("gold") == 22.0, "B did 2/3: expected 53 EXP and 22 gold, got %s" % bot)
+	_check(bot.get("cheated") == {"gold": 22.0, "items": 0.0, "armed": false, "chests": 0.0, "accepted": true}, "cheats should change nothing: %s" % bot)
+	_check(bot.get("fainted") == true and bot.get("woke") == true, "B should faint and wake: %s" % bot)
 
-	# The server goes down: back to the start screen with the reason.
+	# A shops, then the server crashes: back to the start screen with the reason.
+	GameManager.act("buy", "small_potion")
+	await _until(func() -> bool: return data.has_item("small_potion"), 3.0)
+	_check(data.item_qty("small_potion") == 1, "A should be able to buy a potion")
+	var before := data.to_dict()
 	OS.kill(_processes[0])
 	Net.multiplayer.multiplayer_peer.get_peer(1).set_timeout(0, 500, 1000)
 	await _until(func() -> bool: return get_tree().current_scene != null, 8.0)
 	_check(not Net.online and get_tree().current_scene != null and "Lost" in get_tree().current_scene._online_status.text, "losing the server should lead to the start screen")
+	world.free()
+
+	# Progress is on the server, not here.
+	GameManager.player_data = PlayerData.new()
+	_spawn("res://tests/net_server.tscn")
+	await _wait(3.0)
+	_check(await _join("Alice", "wrong horse") == "Wrong name or password", "a wrong password should be refused")
+	_check(await _join("ALICE", "correct horse") == "", "should log in again: " + Net.last_error)
+	var after := GameManager.player_data.to_dict()
+	before.erase("hp")  # saved when a player leaves, so lost in a crash
+	after.erase("hp")
+	_check(after == before, "the hero should survive a restart:\n%s\n%s" % [before, after])
+	Net.leave()
+	_check(not "correct horse" in FileAccess.get_file_as_bytes("user://test_server/server.db").get_string_from_ascii(), "no plain password in the database")
 	_finish()
 
 
-func _spawn(scene: String) -> void:
-	_processes.append(OS.create_process(OS.get_executable_path(), PackedStringArray(["--headless", "--path", ProjectSettings.globalize_path("res://"), scene])))
+## Returns the reason it failed, or "".
+func _join(player_name: String, password: String, create := false) -> String:
+	Net.join_server("127.0.0.1:24599", player_name, password, create)
+	await _until(func() -> bool: return Net.online or Net.last_error != "", 15.0)
+	return "" if Net.online else Net.last_error + ("" if Net.last_error != "" else "no answer")
+
+
+func _clean() -> void:
+	if FileAccess.file_exists(RESULT):
+		DirAccess.remove_absolute(RESULT)
+	if not DirAccess.dir_exists_absolute("user://test_server"):
+		return
+	for file in DirAccess.get_files_at("user://test_server"):
+		DirAccess.remove_absolute("user://test_server/" + file)
+	DirAccess.remove_absolute("user://test_server")
+
+
+func _spawn(scene: String, arg := "") -> void:
+	_processes.append(OS.create_process(OS.get_executable_path(), PackedStringArray(["--headless", "--path", ProjectSettings.globalize_path("res://"), scene, "--", arg])))
 
 
 func _tap(code: Key) -> void:
@@ -99,8 +148,9 @@ func _finish() -> void:
 	for id in _processes:
 		if OS.is_process_running(id):
 			OS.kill(id)
+	_clean()
 	if _ok:
-		print("[TEST] PASS — two players see each other through the server")
+		print("[TEST] PASS — accounts, cheats and shared fights work through the server")
 	get_tree().quit(0 if _ok else 1)
 
 

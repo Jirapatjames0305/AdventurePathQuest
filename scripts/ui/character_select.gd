@@ -2,7 +2,8 @@ extends Node3D
 ## Character select — first screen. Shows every hero in a row; the chosen one
 ## cheers on a glowing ring. Choice is stored in PlayerData.character_id.
 ## With a saved game it also offers Continue; a new game then asks first.
-## Play Online joins a server with the saved hero, or else the chosen one.
+## Online heroes live on the server: log in, or create an account for the
+## chosen hero.
 
 const SPACING := 2.0
 
@@ -12,7 +13,8 @@ var _continue: Button
 var _confirm: ConfirmationDialog
 var _name_field: LineEdit
 var _address_field: LineEdit
-var _online_button: Button
+var _password_field: LineEdit
+var _online_buttons: Array[Button] = []
 var _online_status: Label
 
 @onready var lineup: Node3D = $Lineup
@@ -100,13 +102,19 @@ func _build_online() -> void:
 	start_button.get_parent().add_sibling(row)
 	_name_field = _field("Your name", "", Net.NAME_LENGTH)
 	row.add_child(_name_field)
+	_password_field = _field("Password", "", Net.PASSWORD_MAX)
+	_password_field.secret = true
+	_password_field.text_submitted.connect(func(_text: String) -> void: _on_online_pressed(false))
+	row.add_child(_password_field)
 	_address_field = _field("Server address", "127.0.0.1", 64)
 	row.add_child(_address_field)
-	_online_button = Button.new()
-	_online_button.text = "🌐 Play Online"
-	_online_button.custom_minimum_size = Vector2(220, 48)
-	_online_button.pressed.connect(_on_online_pressed)
-	row.add_child(_online_button)
+	for create in [false, true]:
+		var button := Button.new()
+		button.text = "✨ Create account" if create else "🌐 Log in"
+		button.custom_minimum_size = Vector2(180, 48)
+		button.pressed.connect(_on_online_pressed.bind(create))
+		row.add_child(button)
+		_online_buttons.append(button)
 	_online_status = Label.new()
 	_online_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	row.add_sibling(_online_status)
@@ -121,24 +129,26 @@ func _field(hint: String, text: String, length: int) -> LineEdit:
 	return field
 
 
-func _on_online_pressed() -> void:
-	_online_button.disabled = true
+func _on_online_pressed(create: bool) -> void:
+	if _online_buttons[0].disabled:
+		return
+	_set_online_disabled(true)
 	_online_status.text = "Connecting…"
-	if not SaveManager.load_game():
-		_reset_progress()
-		GameManager.player_data.character_id = _models[_index].character_id
-	Net.join_server(_address_field.text, _name_field.text)
+	Net.join_server(_address_field.text, _name_field.text, _password_field.text, create, _models[_index].character_id)
 
 
 func _on_joined() -> void:
-	if not SaveManager.active:
-		SaveManager.start_new_game()
 	GameManager.goto_ravenfall()
 
 
 func _on_join_failed(reason: String) -> void:
-	_online_button.disabled = false
+	_set_online_disabled(false)
 	_online_status.text = reason
+
+
+func _set_online_disabled(disabled: bool) -> void:
+	for button in _online_buttons:
+		button.disabled = disabled
 
 
 func _on_continue_pressed() -> void:
@@ -153,14 +163,9 @@ func _on_start_pressed() -> void:
 		_start_new_game()
 
 
-## Coming back here after an online game leaves the old hero in memory.
-func _reset_progress() -> void:
-	GameManager.player_data = PlayerData.new()
-	QuestManager.reset()
-
-
 func _start_new_game() -> void:
-	_reset_progress()
+	# Coming back here after an online game leaves the old hero in memory.
+	GameManager.player_data = PlayerData.new()
 	GameManager.player_data.character_id = _models[_index].character_id
 	SaveManager.start_new_game()
 	GameManager.goto_ravenfall()
