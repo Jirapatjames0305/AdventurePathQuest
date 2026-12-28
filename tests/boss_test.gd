@@ -1,0 +1,116 @@
+extends Node
+## Headless test for OW5: lair unlock, boss moves and permanent death, chests.
+## Run: Godot --headless res://tests/boss_test.tscn
+
+var _ok := true
+
+
+func _ready() -> void:
+	var world: Node3D = load("res://scenes/main.tscn").instantiate()
+	add_child(world)
+	var hero: Player = world.get_node("Player")
+	var forest: ForestRegion = world.get_node("ForestRegion")
+	var data := GameManager.player_data
+	for other: Monster in get_tree().get_nodes_in_group("monster"):
+		other.free()
+
+	# The lair unlocks after 3 wolves and 2 boars.
+	var wolf: EnemyData = load("res://data/enemies/forest_wolf.tres")
+	var boar: EnemyData = load("res://data/enemies/wild_boar.tres")
+	for i in 3:
+		GameManager.apply_victory_rewards(wolf)
+	GameManager.apply_victory_rewards(boar)
+	_check(forest._boss == null and "Wild Boar 1/2" in forest._lair_sign.text, "the lair should still be locked: " + forest._lair_sign.text)
+	GameManager.apply_victory_rewards(boar)
+	var boss: BossMonster = forest._boss
+	_check(boss != null, "the boss should appear after 3 wolves and 2 boars")
+	if boss == null:
+		get_tree().quit(1)
+		return
+	var hit := boss.data.hit_damage()
+	data.max_hp = 1000
+
+	# Slam: hits all round, but not from outside the circle.
+	hero.global_position = boss.global_position + Vector3(0, 0.8, 3.5)
+	data.hp = 1000
+	await _force(boss, BossMonster.Move.SLAM)
+	_check(boss._slam_mark.visible, "the slam should be marked on the ground")
+	await _until(func() -> bool: return boss.state != Monster.State.WINDUP, 2.0)
+	_check(data.hp == 1000 - hit * 2, "a slam should do double damage, HP %d" % data.hp)
+	data.hp = 1000
+	hero.global_position = boss.global_position + Vector3(0, 0.8, 5.0)
+	await _force(boss, BossMonster.Move.SLAM)
+	await _until(func() -> bool: return boss.state != Monster.State.WINDUP, 2.0)
+	_check(data.hp == 1000, "a slam should miss outside the circle")
+
+	# Charge: hits in the lane; stepping aside avoids it.
+	for aside in [false, true]:
+		boss.global_position = boss._home
+		boss.rotation.y = 0.0
+		hero.global_position = boss.global_position + Vector3(0, 0.8, 6.0)
+		data.hp = 1000
+		await _force(boss, BossMonster.Move.CHARGE)
+		if aside:
+			hero.global_position += Vector3(4.0, 0, 0)
+		await _until(func() -> bool: return boss.state == Monster.State.CHARGE, 2.0)
+		await _until(func() -> bool: return boss.state != Monster.State.CHARGE, 2.0)
+		_check(data.hp == (1000 if aside else 1000 - roundi(hit * 1.5)), "charge (aside: %s) left HP %d" % [aside, data.hp])
+
+	# The hoard stays locked until the boss dies, then opens once with F.
+	var hoard: WorldChest
+	for chest: WorldChest in get_tree().get_nodes_in_group("chest"):
+		if chest.id == "alpha_hoard":
+			hoard = chest
+	boss.set_physics_process(false)
+	hero.global_position = hoard.global_position + Vector3(-1.8, 0.8, 0)
+	var gold := data.gold
+	await _press_f()
+	_check(not hoard.is_open and data.gold == gold, "the hoard should be locked while the boss lives")
+	boss.take_hit(9999, hero.global_position)
+	_check("defeated" in forest._lair_sign.text, "the lair sign should show the boss is defeated")
+	gold = data.gold
+	await _press_f()
+	_check(hoard.is_open and data.gold == gold + 150 and data.item_qty("elixir") == 1, "F should open the hoard")
+	await _press_f()
+	_check(data.gold == gold + 150, "a chest should pay out once")
+
+	# Both stay that way when the world is loaded again.
+	world.free()
+	world = load("res://scenes/main.tscn").instantiate()
+	add_child(world)
+	_check(world.get_node("ForestRegion")._boss == null, "a defeated boss should not come back")
+	for chest: WorldChest in get_tree().get_nodes_in_group("chest"):
+		_check(chest.is_open == (chest.id == "alpha_hoard"), "chest %s has the wrong state after a reload" % chest.id)
+
+	if _ok:
+		print("[TEST] PASS — lair unlock, boss moves and chests work")
+	get_tree().quit(0 if _ok else 1)
+
+
+## Makes the boss start a given move now.
+func _force(boss: BossMonster, move: BossMonster.Move) -> void:
+	boss._step = BossMonster.PATTERN.find(move)
+	boss._start_attack()
+	await get_tree().physics_frame
+
+
+func _press_f() -> void:
+	await get_tree().create_timer(0.1).timeout
+	for pressed in [true, false]:
+		var event := InputEventKey.new()
+		event.physical_keycode = KEY_F
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await get_tree().create_timer(0.05).timeout
+
+
+func _check(condition: bool, message: String) -> void:
+	if not condition:
+		printerr("[TEST] FAIL: " + message)
+		_ok = false
+
+
+func _until(done: Callable, limit: float) -> void:
+	var end := Time.get_ticks_msec() + int(limit * 1000)
+	while not done.call() and Time.get_ticks_msec() < end:
+		await get_tree().physics_frame

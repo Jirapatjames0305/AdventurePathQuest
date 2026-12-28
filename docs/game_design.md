@@ -44,7 +44,7 @@ stand** — no separate combat screen, no clicking an enemy card.
 
 ### Open world layout (first version)
 
-- Ravenfall (walled town, existing) → south gate → **road into the wilds** → **Blackwood** (pines, clearing, wolves + boars) → **Alpha Wolf's lair** deeper in (opens after the wolves and boars are thinned out — exact rule TBD).
+- Ravenfall (walled town, existing) → south gate → **road into the wilds** → **Blackwood** (pines, clearing, wolves + boars) → **Alpha Wolf's lair** deeper in (the boss appears after 3 Forest Wolves and 2 Wild Boars are defeated).
 - Same isometric camera that follows the hero; the minimap grows to show the region around the hero.
 - Region edges and locked future areas (Crystal Caves, Ancient Ruins, Saltmere Harbor) are blocked by terrain or gates for now.
 
@@ -65,7 +65,7 @@ Monsters live in camps, one type per camp, weaker near town and stronger deeper 
 | 2 | Giant Spider | spider | 55 | 70 | 15 | 80 | 1 (3) |
 | 3 | Treant Sapling | treant | 60 | 120 | 18 | 100 | 1 (3) |
 | 3 | Brown Bear | bear | 80 | 140 | 25 | 130 | 1 (2) |
-| Boss | Alpha Wolf | alpha | 90 | 90 | 30 | 150 | Lair at the far end (1), ring of standing stones |
+| Boss | Alpha Wolf | alpha | 90 | 600 | 30 | 150 | Lair at the far end (1), ring of standing stones |
 
 The old gate trigger that opened the world map is gone; walking out of the gate leads straight into the forest.
 
@@ -77,7 +77,7 @@ The old gate trigger that opened the world map is gone; walking out of the gate 
 | ✅ OW2 | **Hero combat:** attack (click / J) with swing animation + hitbox, dodge roll, hero HP in HUD, potion hotkey | Hero can swing and dodge anywhere |
 | ✅ OW3 | **Monster AI:** wander, aggro, chase, telegraphed attack, leash, HP bars, hit reactions, death | A wolf notices you, attacks, and can be killed |
 | ✅ OW4 | **Rewards & death:** gold / EXP / Power / quest progress on kill, level-up burst, respawn timers (faint → wake in town was built in OW3) | A full hunt loop works with the guild quests |
-| ⬜ OW5 | **Boss & treasure:** Alpha Wolf lair with its unlock rule, boss attack pattern, world chests opened with F | Boss fight works; chests give their rewards once |
+| ✅ OW5 | **Boss & treasure:** Alpha Wolf lair with its unlock rule, boss attack pattern, world chests opened with F | Boss fight works; chests give their rewards once |
 | ⬜ OW6 | **Clean-up:** remove the combat scene, node map logic and world-map travel that no longer apply; update tests to the new loop | Old turn-based code is gone; tests cover the real-time loop |
 
 ### Reference games (2026-10-20): Genshin, Yulgang, Ragnarok, Cabal
@@ -162,16 +162,41 @@ All numbers are starting values to tune by playtesting.
 ### Rewards and respawn (OW4, built 2026-12-28)
 
 - **Kill:** gold, EXP, Power (50% of the monster's, first kill of each kind only) and guild quest progress, through `GameManager.apply_victory_rewards`. Floating text over the hero, plus the level-up burst.
-- **Respawn:** a common monster returns to its spot 20–30 s after dying. The boss doesn't, but reloading the world still brings it back until boss state is stored (OW5).
+- **Respawn:** a common monster returns to its spot 20–30 s after dying. The boss never comes back.
 - **HUD:** an EXP bar under the HP bar.
 - **Rest (F3) and the shops (F4, F5)** work only inside the town wall.
 - **Why Power is once per kind:** with respawns it would grow without limit and make levels and weapons pointless.
+
+### Boss and treasure (OW5, built 2026-12-28)
+
+`scripts/enemies/boss_monster.gd`, `scripts/world/world_chest.gd`, placement in `forest_region.gd`, test `tests/boss_test.tscn`.
+
+- **Unlock:** the Alpha Wolf appears once 3 Forest Wolves and 2 Wild Boars are defeated, the same counts as the guild quests. Kills count without the quests. The sign over the lair shows what is left.
+- **Moves, repeating:** claw, claw, slam, claw, charge. Below 50% HP the pauses are 40% shorter.
+
+| Move | Warning | Damage | How to avoid |
+|---|---|---|---|
+| Claw | 0.6 s, "!" | ×1 (9) | Step aside or back |
+| Slam | 1.1 s, red circle of 4 m | ×2 (18) | Leave the circle or roll as it lands |
+| Charge | 0.9 s, red lane of 9 m | ×1.5 (14) | Step out of the lane |
+
+- **HP is 600** (was 90): real-time hits would have ended the fight in seconds. The old turn-based boss fight shares this data and is now close to unwinnable; it goes away in OW6.
+- **Chests:** five, in camp clearings, opened once with F.
+
+| Chest | Gold | Item |
+|---|---|---|
+| Green Slime camp (far) | 30 | Small Potion |
+| Shroomling camp (near) | 40 | Greater Potion |
+| Giant Spider camp | 80 | Greater Potion |
+| Brown Bear camp | 100 | Elixir |
+| Alpha Wolf's lair (locked until it is defeated) | 150 | Elixir |
+
+- Kills and opened chests live in `PlayerData` (`kills`, `opened_chests`), ready for the save system.
 
 ### Open questions
 
 - Keep the painted world map as a **fast-travel / overview** screen (e.g. on M), or remove it?
 - Hero attack style per class (Knight melee arc, Mage projectile…) or one melee attack for all for now?
-- Boss lair unlock rule: "kill N wolves and N boars" or a guild quest?
 
 ---
 

@@ -8,6 +8,8 @@ const SCENE_BLACKWOOD := "res://scenes/world/forest/blackwood.tscn"
 const SCENE_COMBAT := "res://scenes/combat/combat.tscn"
 const SCENE_WORLD_MAP := "res://scenes/world/world_map.tscn"
 
+signal enemy_defeated(enemy: EnemyData)
+
 ## Where the hero appears when Ravenfall loads: "" = by the fountain,
 ## "gate" = just inside the town gate (coming back from the world map).
 var town_entry := ""
@@ -63,6 +65,7 @@ func apply_victory_rewards(enemy: EnemyData) -> Dictionary:
 	player_data.gold += reward.gold
 	reward["level_ups"] = player_data.gain_exp(enemy.exp_reward)
 	QuestManager.record_kill(enemy.display_name)
+	enemy_defeated.emit(enemy)
 	return reward
 
 

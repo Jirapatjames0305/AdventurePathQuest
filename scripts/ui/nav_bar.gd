@@ -37,6 +37,7 @@ var _toast_time := 0.0
 
 func _ready() -> void:
 	layer = 15
+	add_to_group("toaster")
 	_build()
 	_sync()
 
@@ -61,7 +62,7 @@ func _run(action: String) -> void:
 	if action in TOWN_ONLY:
 		var hero: Player = get_tree().get_first_node_in_group("player")
 		if hero.fainted or not hero.in_town():
-			_show_toast("🏰 Only available in town")
+			show_toast("🏰 Only available in town")
 			_sync()
 			return
 	match action:
@@ -72,7 +73,7 @@ func _run(action: String) -> void:
 		"rest":
 			_town_ui.rest()
 			var player := GameManager.player_data
-			_show_toast("🛏️ Rested — HP %d/%d" % [player.hp, player.max_hp])
+			show_toast("🛏️ Rested — HP %d/%d" % [player.hp, player.max_hp])
 		"world": GameManager.goto_world_map()
 		"grid": _grid.set_grid_visible(not _grid.visible)
 		"coords": _grid.set_coords_visible(not _grid.coords_visible())
@@ -102,7 +103,7 @@ func _sync() -> void:
 		_buttons[action].set_pressed_no_signal(states[action])
 
 
-func _show_toast(text: String) -> void:
+func show_toast(text: String) -> void:
 	_toast.text = text
 	_toast_time = 2.0
 

@@ -5,7 +5,7 @@ extends CharacterBody3D
 ## when led too far away. Stats come from EnemyData; Speed sets how fast it
 ## moves and attacks.
 
-enum State { WANDER, CHASE, WINDUP, RETURN, DEAD }
+enum State { WANDER, CHASE, WINDUP, CHARGE, RETURN, DEAD }
 
 const AGGRO_RANGE := 7.0
 ## Gives up the chase this far from home.
@@ -42,7 +42,7 @@ var _alert: Label3D
 
 
 static func create(enemy: EnemyData, is_boss := false) -> Monster:
-	var monster := Monster.new()
+	var monster: Monster = BossMonster.new() if is_boss else Monster.new()
 	monster.data = enemy
 	monster.boss = is_boss
 	return monster
@@ -89,6 +89,7 @@ func _physics_process(delta: float) -> void:
 		State.WANDER: _wander(delta, to_hero)
 		State.CHASE: _chase(to_hero)
 		State.WINDUP: _wind_up(delta, to_hero)
+		State.CHARGE: _charge(delta, to_hero)
 		State.RETURN: _return_home()
 	velocity += _knockback
 	_knockback = _knockback.move_toward(Vector3.ZERO, 25.0 * delta)
@@ -136,10 +137,18 @@ func _chase(to_hero: Vector3) -> void:
 	if to_hero.length() > _reach() * 0.85:
 		velocity = to_hero.normalized() * _move_speed()
 	elif _attack_wait <= 0.0:
-		state = State.WINDUP
-		_windup_left = WINDUP_TIME
-		_alert.show()
-		_model.wind_up(WINDUP_TIME)
+		_start_attack()
+
+
+func _start_attack() -> void:
+	_begin_windup(WINDUP_TIME)
+
+
+func _begin_windup(time: float) -> void:
+	state = State.WINDUP
+	_windup_left = time
+	_alert.show()
+	_model.wind_up(time)
 
 
 ## Direction is locked when the wind-up starts, so stepping aside or rolling works.
@@ -150,9 +159,18 @@ func _wind_up(delta: float, to_hero: Vector3) -> void:
 	state = State.CHASE
 	_alert.hide()
 	_attack_wait = clampf(60.0 / data.speed, 1.0, 2.5)
+	_land_attack(to_hero)
+
+
+func _land_attack(to_hero: Vector3) -> void:
 	_model.attack()
 	if to_hero.length() < _reach() + 0.3 and global_basis.z.angle_to(to_hero) < STRIKE_HALF_ARC:
 		_hero.take_hit(data.hit_damage())
+
+
+## Only bosses charge.
+func _charge(_delta: float, _to_hero: Vector3) -> void:
+	pass
 
 
 func _return_home() -> void:

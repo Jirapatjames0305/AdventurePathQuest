@@ -1,5 +1,5 @@
 extends CanvasLayer
-## Talk to NPCs: when the hero is within INTERACT_RANGE of an NPC, a prompt
+## Talk to NPCs and open chests: when the hero is within INTERACT_RANGE of an NPC, a prompt
 ## shows "[F] Name — Role". Pressing F opens that NPC's window — a shop
 ## (general store / weapon upgrades / magic shop) or the guild quest board.
 ## While a window is open the hero can't move; F, Esc or Close shut it.
@@ -17,6 +17,7 @@ const SHOPS := {"store": "potion", "magic": "magic", "smith": "smith"}
 
 var _player: Node3D
 var _nearest: Npc
+var _chest: WorldChest
 var _open_npc: Npc
 var _prompt: PanelContainer
 var _prompt_key: Label
@@ -36,8 +37,11 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	_nearest = _find_nearest()
-	_prompt.visible = _nearest != null and _open_npc == null
-	if _prompt.visible:
+	_chest = _find_chest()
+	_prompt.visible = (_nearest != null or _chest != null) and _open_npc == null
+	if _nearest == null and _chest:
+		_prompt_text.text = _chest.prompt()
+	elif _prompt.visible:
 		_prompt_text.text = "%s  —  %s" % [_nearest.display_name, _nearest.role]
 
 
@@ -47,6 +51,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_close()
 		elif _nearest:
 			_open(_nearest)
+		elif _chest:
+			var found := _chest.collect()
+			if found != "":
+				get_tree().call_group("toaster", "show_toast", found)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_cancel") and _open_npc:
 		_close()
@@ -63,6 +71,13 @@ func _find_nearest() -> Npc:
 			best_distance = flat.length()
 			best = npc
 	return best
+
+
+func _find_chest() -> WorldChest:
+	for chest: WorldChest in get_tree().get_nodes_in_group("chest"):
+		if not chest.is_open and chest.global_position.distance_to(_player.global_position) < INTERACT_RANGE:
+			return chest
+	return null
 
 
 func _open(npc: Npc) -> void:

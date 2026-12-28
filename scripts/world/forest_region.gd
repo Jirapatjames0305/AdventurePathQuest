@@ -42,6 +42,18 @@ const TRAILS := [
 	[Vector2(140, 0), 5], [3, 6], [4, 7], [5, 8], [7, 9], [4, 10], [5, 11], [8, 12], [10, 13], [11, 13],
 ]
 
+## The boss appears once this many of each have been defeated.
+const LAIR_KEY := {"Forest Wolf": 3, "Wild Boar": 2}
+## [id, position (x, z), gold, items, guardian to defeat first]. All stand in
+## camp clearings, so no tree can cover them.
+const CHESTS := [
+	["slime_meadow", Vector2(112, 103), 30, ["small_potion"], ""],
+	["shroom_hollow", Vector2(124, -85), 40, ["greater_potion"], ""],
+	["spider_nest", Vector2(200, -91), 80, ["greater_potion"], ""],
+	["bear_den", Vector2(248, -50), 100, ["elixir"], ""],
+	["alpha_hoard", Vector2(284, 0), 150, ["elixir"], "Alpha Wolf"],
+]
+
 const FLOOR := [Color(0.22, 0.36, 0.18), Color(0.3, 0.45, 0.22)]
 const DIRT := Color(0.46, 0.35, 0.23)
 const TRUNK := Color(0.4, 0.27, 0.16)
@@ -51,11 +63,15 @@ const MUSHROOM := [Color(0.55, 0.85, 1.0), Color(0.85, 0.6, 1.0), Color(1.0, 0.7
 
 ## Every tree: [world position, TreeFactory.Kind] — read by the minimap.
 var trees: Array = []
-## Every camp: {"enemy": EnemyData, "center": Vector3, "monsters": Array[Monster]}
+## Every camp: {"enemy": EnemyData, "center": Vector3}
 var camps: Array = []
 ## Trail segments [from, to] in world XZ — read by the minimap.
 var trails: Array = []
 
+var _lair_sign: Label3D
+var _lair_center: Vector3
+var _boss: Monster
+var _boss_yaw := 0.0
 var _rng := RandomNumberGenerator.new()
 ## Tree materials that cut a see-through hole round the hero.
 var _foliage: Array[ShaderMaterial] = []
@@ -74,6 +90,7 @@ func _ready() -> void:
 	_build_floor()
 	_build_trails()
 	_build_camps()
+	_build_chests()
 	_build_trees()
 	_build_undergrowth()
 	_build_boundary()
@@ -157,14 +174,17 @@ func _build_camps() -> void:
 		var enemy: EnemyData = load("res://data/enemies/%s.tres" % camp[0])
 		var center := Vector3(camp[1].x, 0, camp[1].y)
 		var boss: bool = camp[0] == "alpha_wolf"
-		var monsters: Array[Monster] = []
 		var spots := _camp_spots(camp[2], 4.5 if not boss else 0.0)
 		for i in camp[2]:
-			var monster := Monster.create(enemy, boss)
+			var yaw := _rng.randf() * TAU
+			if boss:
+				_lair_center = center
+				_boss_yaw = yaw
+				continue  # appears when the lair unlocks
+			var monster := Monster.create(enemy)
 			monster.position = center + spots[i]
-			monster.rotation.y = _rng.randf() * TAU
+			monster.rotation.y = yaw
 			add_child(monster)
-			monsters.append(monster)
 		if boss:
 			# Guards and a ring of standing stones round the lair.
 			for g in 2:
@@ -182,8 +202,60 @@ func _build_camps() -> void:
 				piece.position = center + Vector3(cos(a), 0, sin(a)) * 14.0 + Vector3(0, rock.size.y / 2.0, 0)
 				piece.rotation.y = -a
 				add_child(piece)
-		_camp_sign(enemy, center, camp[2], boss)
-		camps.append({"enemy": enemy, "center": center, "monsters": monsters})
+		var sign := _camp_sign(enemy, center, camp[2], boss)
+		if boss:
+			_lair_sign = sign
+			_refresh_lair()
+			GameManager.enemy_defeated.connect(_on_enemy_defeated)
+		camps.append({"enemy": enemy, "center": center})
+
+
+func _on_enemy_defeated(enemy: EnemyData) -> void:
+	var waiting := _boss == null
+	_refresh_lair()
+	if waiting and _boss:
+		get_tree().call_group("toaster", "show_toast", "👑 The Alpha Wolf has come to its lair!")
+	elif enemy.display_name == "Alpha Wolf":
+		get_tree().call_group("toaster", "show_toast", "🏆 The Alpha Wolf is defeated!")
+
+
+## Locked (sign shows what is left) → boss present → defeated for good.
+func _refresh_lair() -> void:
+	var kills := GameManager.player_data.kills
+	if kills.has("Alpha Wolf"):
+		_lair_sign.text = "🏆 Alpha Wolf defeated"
+		return
+	var left := PackedStringArray()
+	for kind in LAIR_KEY:
+		var done: int = kills.get(kind, 0)
+		if done < LAIR_KEY[kind]:
+			left.append("%s %d/%d" % [kind, done, LAIR_KEY[kind]])
+	# Smaller and lower while locked, so the long text fits the screen.
+	_lair_sign.font_size = 64 if left.is_empty() else 36
+	_lair_sign.position.y = 6.0 if left.is_empty() else 2.8
+	if not left.is_empty():
+		_lair_sign.text = "🔒 Alpha Wolf\nDefeat: " + "  ·  ".join(left)
+		return
+	_lair_sign.text = "👑 Alpha Wolf"
+	if _boss == null:
+		_boss = Monster.create(load("res://data/enemies/alpha_wolf.tres"), true)
+		_boss.position = _lair_center
+		_boss.rotation.y = _boss_yaw
+		add_child(_boss)
+
+
+func _build_chests() -> void:
+	for spec in CHESTS:
+		var chest := WorldChest.new()
+		chest.id = spec[0]
+		chest.position = Vector3(spec[1].x, 0, spec[1].y)
+		chest.rotation.y = PI / 4.0  # faces the camera
+		chest.gold = spec[2]
+		for item in spec[3]:
+			chest.items.append(load("res://data/items/%s.tres" % item))
+		chest.guardian = spec[4]
+		add_child(chest)
+		_collider_cylinder(chest.position, 0.7)
 
 
 ## Loose cluster offsets inside a camp, kept apart from each other.
@@ -204,7 +276,7 @@ func _camp_spots(count: int, spread: float) -> Array[Vector3]:
 	return spots
 
 
-func _camp_sign(enemy: EnemyData, center: Vector3, count: int, boss: bool) -> void:
+func _camp_sign(enemy: EnemyData, center: Vector3, count: int, boss: bool) -> Label3D:
 	var sign := Label3D.new()
 	sign.text = "%s %s%s" % [enemy.emoji, enemy.display_name, "" if boss else "  ×%d" % count]
 	sign.font_size = 64 if boss else 48
@@ -214,6 +286,7 @@ func _camp_sign(enemy: EnemyData, center: Vector3, count: int, boss: bool) -> vo
 	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	sign.position = center + Vector3(0, 6.0 if boss else 4.2, 0)
 	add_child(sign)
+	return sign
 
 
 # --- Trees ---

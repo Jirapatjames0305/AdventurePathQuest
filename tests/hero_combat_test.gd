@@ -35,14 +35,13 @@ func _ready() -> void:
 	_click(button.get_global_rect().get_center(), false)
 	await _wait(0.1)
 
-	# Next to the Alpha Wolf with its guards removed, facing away: holding J turns
+	# Next to the Alpha Wolf with every other monster removed, facing away: holding J turns
 	# the hero and keeps swinging.
-	var monster: Node3D
 	for creature: Monster in get_tree().get_nodes_in_group("monster"):
-		if creature.boss:
-			monster = creature
-		else:
-			creature.free()
+		creature.free()
+	var monster := Monster.create(load("res://data/enemies/alpha_wolf.tres"), true)
+	monster.position = Vector3(276, 0, 0)
+	world.add_child(monster)
 	hero.global_position = monster.global_position + Vector3(-1.8, 0.8, 0)
 	hero.rotation.y = -PI / 2.0
 	monster.set_physics_process(false)

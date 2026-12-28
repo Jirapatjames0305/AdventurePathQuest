@@ -24,6 +24,8 @@ var inventory: Dictionary = {}
 var equipment: Dictionary = {}
 ## enemy display_name -> number defeated
 var kills: Dictionary = {}
+## WorldChest id -> true
+var opened_chests: Dictionary = {}
 
 
 func is_alive() -> bool:
