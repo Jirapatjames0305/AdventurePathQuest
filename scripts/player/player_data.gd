@@ -22,6 +22,8 @@ const DAMAGE_FACTOR := 0.1
 var inventory: Dictionary = {}
 ## slot ("weapon") -> ItemData
 var equipment: Dictionary = {}
+## enemy display_name -> number defeated
+var kills: Dictionary = {}
 
 
 func is_alive() -> bool:

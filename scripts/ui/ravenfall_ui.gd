@@ -25,6 +25,12 @@ func _ready() -> void:
 	_refresh()
 
 
+## Fights change the stats while the panel is open.
+func _process(_delta: float) -> void:
+	if status_visible():
+		_refresh()
+
+
 # --- Used by the F1–F10 navbar ---
 
 func toggle_status() -> bool:

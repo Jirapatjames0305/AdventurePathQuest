@@ -53,7 +53,7 @@ fights monsters in real time where they stand. Full spec and the OW1–OW6 plan:
 - [x] OW1 Seamless world (town → road → Blackwood in one scene, 10 monster types in camps)
 - [x] OW2 Hero combat (attack, dodge, HP HUD, potion hotkey) — 2026-12-28
 - [x] OW3 Monster AI (wander, aggro, chase, telegraphed attack, leash, HP bars, death; hero faints and wakes in town) — 2026-12-28
-- [ ] OW4 Rewards and respawn
+- [x] OW4 Rewards and respawn; rest and shops (F3–F5) only in town — 2026-12-28
 - [ ] OW5 Boss lair and world treasure
 - [ ] OW6 Remove the old turn-based / node-map code, update tests
 

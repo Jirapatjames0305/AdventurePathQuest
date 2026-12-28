@@ -22,6 +22,9 @@ const ITEMS := [
 	[KEY_F10, "✴️ Compass", "compass", true],
 ]
 
+## Services that need the hero inside the town wall.
+const TOWN_ONLY := ["rest", "potion", "smith"]
+
 @onready var _town_ui = get_node("../RavenfallUI")
 @onready var _grid = get_node("../MapGrid")
 @onready var _minimap: Control = get_node("../MinimapLayer/Minimap")
@@ -55,6 +58,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _run(action: String) -> void:
+	if action in TOWN_ONLY:
+		var hero: Player = get_tree().get_first_node_in_group("player")
+		if hero.fainted or not hero.in_town():
+			_show_toast("🏰 Only available in town")
+			_sync()
+			return
 	match action:
 		"status": _town_ui.toggle_status()
 		"bag": _toggle_panel(_town_ui.open_bag)

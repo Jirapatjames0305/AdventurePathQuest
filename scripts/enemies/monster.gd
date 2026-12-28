@@ -25,6 +25,8 @@ var data: EnemyData
 var boss := false
 var hp := 0
 var state := State.WANDER
+## Seconds from death until a new one appears; the boss never comes back.
+var respawn_time := randf_range(20.0, 30.0)
 
 var _model: CreatureModel
 var _radius := 0.55
@@ -170,9 +172,24 @@ func _die() -> void:
 	_alert.hide()
 	_bar.hide()
 	_model.die()
+	_hero.collect_reward(data)
 	var tween := create_tween()
 	tween.tween_property(_model, "position:y", -2.5, 0.8).set_delay(1.2)
+	if not boss:
+		tween.tween_callback(_model.hide)
+		tween.tween_interval(maxf(respawn_time - 2.0, 0.0))
+		tween.tween_callback(_respawn)
 	tween.tween_callback(queue_free)
+
+
+## A fresh monster takes this one's place at its home spot.
+func _respawn() -> void:
+	var monster := Monster.create(data)
+	monster.position = _home
+	monster.rotation.y = randf() * TAU
+	get_parent().add_child(monster)
+	monster._model.scale = Vector3.ONE * 0.05
+	monster.create_tween().tween_property(monster._model, "scale", Vector3.ONE, 0.4)
 
 
 ## Returns false once there.

@@ -76,7 +76,7 @@ The old gate trigger that opened the world map is gone; walking out of the gate 
 | ✅ OW1 | **Seamless world:** extend the ground beyond the gate, road into a Blackwood region built in the same scene (reuse the 3D forest from V8) | Walk from the fountain to Blackwood without a loading screen |
 | ✅ OW2 | **Hero combat:** attack (click / J) with swing animation + hitbox, dodge roll, hero HP in HUD, potion hotkey | Hero can swing and dodge anywhere |
 | ✅ OW3 | **Monster AI:** wander, aggro, chase, telegraphed attack, leash, HP bars, hit reactions, death | A wolf notices you, attacks, and can be killed |
-| ⬜ OW4 | **Rewards & death:** gold / EXP / Power / quest progress on kill, level-up burst, respawn timers (faint → wake in town was built in OW3) | A full hunt loop works with the guild quests |
+| ✅ OW4 | **Rewards & death:** gold / EXP / Power / quest progress on kill, level-up burst, respawn timers (faint → wake in town was built in OW3) | A full hunt loop works with the guild quests |
 | ⬜ OW5 | **Boss & treasure:** Alpha Wolf lair with its unlock rule, boss attack pattern, world chests opened with F | Boss fight works; chests give their rewards once |
 | ⬜ OW6 | **Clean-up:** remove the combat scene, node map logic and world-map travel that no longer apply; update tests to the new loop | Old turn-based code is gone; tests cover the real-time loop |
 
@@ -133,7 +133,7 @@ All numbers are starting values to tune by playtesting.
 | Longest time counted | 8 hours |
 | EXP cap per claim | The EXP needed for one level at the hero's current level |
 | Gives | EXP, gold, common materials (once drops exist) |
-| Never gives | Bosses, rare items, quest progress, Power from kills |
+| Never gives | Bosses, rare items, quest progress, Power |
 
 - The EXP cap is needed because levels are cheap (level × 100): at 3 wolves a minute, 8 hours at 25% is about 14,400 EXP, enough to go from Lv.5 to about Lv.17.
 - Changing the system clock can cheat this. That is acceptable in a single-player game with no rankings.
@@ -158,7 +158,14 @@ All numbers are starting values to tune by playtesting.
 - **Hits** knock monsters back, except the boss and any monster winding up. Being hit doesn't cancel a wind-up.
 - **The hero can push through monsters**, so a pack can't box them in.
 - **Fainting:** at 0 HP the hero falls, then wakes by the fountain with 1 HP.
-- **Not yet (OW4):** kills give no gold, EXP or quest progress, and dead monsters stay gone until the world is reloaded.
+
+### Rewards and respawn (OW4, built 2026-12-28)
+
+- **Kill:** gold, EXP, Power (50% of the monster's, first kill of each kind only) and guild quest progress, through `GameManager.apply_victory_rewards`. Floating text over the hero, plus the level-up burst.
+- **Respawn:** a common monster returns to its spot 20–30 s after dying. The boss doesn't, but reloading the world still brings it back until boss state is stored (OW5).
+- **HUD:** an EXP bar under the HP bar.
+- **Rest (F3) and the shops (F4, F5)** work only inside the town wall.
+- **Why Power is once per kind:** with respawns it would grow without limit and make levels and weapons pointless.
 
 ### Open questions
 

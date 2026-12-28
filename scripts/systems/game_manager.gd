@@ -49,10 +49,13 @@ func start_combat(enemy: EnemyData, node_id: String = "") -> void:
 	get_tree().change_scene_to_file(SCENE_COMBAT)
 
 
-## README rule: Power reward = Enemy Power × 50%, plus gold and EXP.
+## Gold and EXP for every kill; Power (50% of the enemy's) only for the first
+## kill of each kind, so farming can't raise it without limit.
 func apply_victory_rewards(enemy: EnemyData) -> Dictionary:
+	var kills: int = player_data.kills.get(enemy.display_name, 0)
+	player_data.kills[enemy.display_name] = kills + 1
 	var reward := {
-		"power": enemy.power_reward(),
+		"power": enemy.power_reward() if kills == 0 else 0,
 		"gold": enemy.gold_reward,
 		"exp": enemy.exp_reward,
 	}

@@ -185,6 +185,22 @@ func take_hit(damage: int) -> void:
 		_faint()
 
 
+## Gold, EXP, Power and quest progress for a kill.
+func collect_reward(enemy: EnemyData) -> void:
+	var reward := GameManager.apply_victory_rewards(enemy)
+	var at := global_position + Vector3.UP * 2.3  # clear of "LEVEL UP!"
+	Vfx.damage_number(get_parent(), at, "+%d EXP" % reward.exp, Color(0.6, 0.85, 1.0))
+	Vfx.damage_number(get_parent(), at + Vector3.UP * 0.6, "+%d Gold" % reward.gold, Vfx.GOLD)
+	if reward.power > 0:
+		Vfx.damage_number(get_parent(), at + Vector3.UP * 1.2, "+%d Power" % reward.power, Color(1.0, 0.6, 0.45))
+	if reward.level_ups > 0:
+		Vfx.level_up(get_parent(), global_position - Vector3(0, 0.8, 0))
+
+
+func in_town() -> bool:
+	return TownWall.BOUNDS.has_point(Vector2(global_position.x, global_position.z))
+
+
 ## Falls over, then wakes by the fountain with 1 HP.
 func _faint() -> void:
 	fainted = true
