@@ -2,6 +2,7 @@ extends Node3D
 ## Character select — first screen. Shows every hero in a row; the chosen one
 ## cheers on a glowing ring. Choice is stored in PlayerData.character_id.
 ## With a saved game it also offers Continue; a new game then asks first.
+## Play Online joins a server with the saved hero, or else the chosen one.
 
 const SPACING := 2.0
 
@@ -9,6 +10,10 @@ var _models: Array[CharacterModel] = []
 var _index := 0
 var _continue: Button
 var _confirm: ConfirmationDialog
+var _name_field: LineEdit
+var _address_field: LineEdit
+var _online_button: Button
+var _online_status: Label
 
 @onready var lineup: Node3D = $Lineup
 @onready var ring: MeshInstance3D = $Ring
@@ -40,6 +45,9 @@ func _ready() -> void:
 	var save := SaveManager.read_save()
 	if not save.is_empty():
 		_build_continue(save)
+	_build_online()
+	Net.joined.connect(_on_joined)
+	Net.failed.connect(_on_join_failed)
 	_select(ids.find(save.get("character", GameManager.player_data.character_id)))
 
 
@@ -82,6 +90,53 @@ func _build_continue(save: Dictionary) -> void:
 	_confirm.ok_button_text = "Start over"
 	_confirm.confirmed.connect(_start_new_game)
 	add_child(_confirm)
+
+
+func _build_online() -> void:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 12)
+	start_button.get_parent().add_sibling(row)
+	_name_field = _field("Your name", "", Net.NAME_LENGTH)
+	row.add_child(_name_field)
+	_address_field = _field("Server address", "127.0.0.1", 64)
+	row.add_child(_address_field)
+	_online_button = Button.new()
+	_online_button.text = "🌐 Play Online"
+	_online_button.custom_minimum_size = Vector2(220, 48)
+	_online_button.pressed.connect(_on_online_pressed)
+	row.add_child(_online_button)
+	_online_status = Label.new()
+	_online_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	row.add_sibling(_online_status)
+
+
+func _field(hint: String, text: String, length: int) -> LineEdit:
+	var field := LineEdit.new()
+	field.placeholder_text = hint
+	field.text = text
+	field.max_length = length
+	field.custom_minimum_size = Vector2(220, 48)
+	return field
+
+
+func _on_online_pressed() -> void:
+	_online_button.disabled = true
+	_online_status.text = "Connecting…"
+	if not SaveManager.load_game():
+		GameManager.player_data.character_id = _models[_index].character_id
+	Net.join_server(_address_field.text, _name_field.text)
+
+
+func _on_joined() -> void:
+	if not SaveManager.active:
+		SaveManager.start_new_game()
+	GameManager.goto_ravenfall()
+
+
+func _on_join_failed(reason: String) -> void:
+	_online_button.disabled = false
+	_online_status.text = reason
 
 
 func _on_continue_pressed() -> void:

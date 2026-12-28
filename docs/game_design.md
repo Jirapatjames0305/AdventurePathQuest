@@ -91,8 +91,7 @@ What these games share, and what THE FRONTIER is still missing:
 - **MMORPG HUD:** HP/MP/EXP bars, a skill hotbar (1–9), loot dropped on the ground to pick up.
 - **Farming loop:** go out, level up, return to town to buy or upgrade, then go out again.
 
-Undecided; ask the user before building:
-- **World structure:** zones linked by edge warps/portals (Ragnarok/Yulgang/Cabal, lighter, easy to add zones) or one seamless world with streaming (Genshin, much more work)?
+Decided 2026-12-28: **world structure** is zones linked by warps (Ragnarok/Yulgang/Cabal), as an online MMO. See [Online](#online-mmo-with-zones-2026-12-28).
 
 Decided 2026-12-28: **combat control** is direct action, see [Farming, skills, save and offline hunting](#farming-skills-save-and-offline-hunting-2026-12-28).
 
@@ -137,7 +136,7 @@ All numbers are starting values to tune by playtesting.
 | Never gives | Bosses, rare items, quest progress, Power |
 
 - The EXP cap is needed because levels are cheap (level × 100): at 3 wolves a minute, 8 hours at 25% is about 14,400 EXP, enough to go from Lv.5 to about Lv.17.
-- Changing the system clock can cheat this. That is acceptable in a single-player game with no rankings.
+- Elapsed time must come from the server: this is an online game, so the local clock can't be trusted.
 
 **Order:** OW3 → OW4 → save → offline hunting. Skills can start any time after OW3.
 
@@ -193,6 +192,30 @@ All numbers are starting values to tune by playtesting.
 | Alpha Wolf's lair (locked until it is defeated) | 150 | Elixir |
 
 - Kills and opened chests live in `PlayerData` (`kills`, `opened_chests`), ready for the save system.
+
+### Online: MMO with zones (2026-12-28)
+
+**Decision (user, 2026-12-28):** THE FRONTIER is an online game played with other people: an MMO split into zones, about 30–50 players per channel. OW1–OW6 were built as single-player and are being moved to the server step by step.
+
+**Principle:** clients draw the game and send input; the server decides anything that has value (damage, rewards, items, saves).
+
+| # | Step | Done when |
+|---|---|---|
+| ✅ ON1 | **Presence:** dedicated server, players see each other's name, hero, movement, swings and rolls | Two players walk together |
+| ⬜ ON2 | **Shared monsters:** the server runs AI, damage, rewards, respawns | Two players fight the same wolf |
+| ⬜ ON3 | **Accounts:** login and a database replace `user://save.json` | Progress follows the account to another computer |
+| ⬜ ON4 | **Social:** chat, parties, shared EXP | A party hunts together |
+| ⬜ ON5 | **Zones and channels** | Walking through a warp moves the player to another zone |
+
+Single-player rules to redo in ON2: a boss that never comes back must respawn, and chests must be tracked per player.
+
+**ON1, built 2026-12-28:** `scripts/net/net.gd` (server and client), `remote_players.gd`, `remote_player.gd`, test `tests/net_test.tscn` (starts a real server and a second player).
+
+- Start a server: `Godot --headless --path . -- --server`. It accepts only this computer by default; add `--bind=*` for the local network and `--port=` for a port other than UDP 24565.
+- Clients join from the start screen (name + address). Each sends its position 15 times a second. The server rejects malformed reports and moves faster than 14 m/s (plus 3 m slack), then sends everyone a snapshot.
+- Losing the server doesn't end the game; the player carries on alone.
+- **Not safe for the public internet yet:** no accounts, encryption or rate limits. Test on one computer or a trusted network only.
+- **Still local to each player:** monsters, kills, rewards, chests and the save file.
 
 ### Open questions
 

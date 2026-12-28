@@ -42,6 +42,12 @@ const BLEND_TIME := 0.2
 
 @export var character_id := "knight"
 
+## What is playing, for showing this hero on other players' screens. action_id
+## goes up with every timed action, so a repeated swing can be told apart.
+var current := "Idle"
+var action_id := 0
+var action_time := 0.5
+
 var _anim: AnimationPlayer
 
 
@@ -79,6 +85,7 @@ func set_character(id: String) -> void:
 func play(anim_name: String) -> void:
 	if not _anim or not _anim.has_animation(anim_name):
 		return
+	current = anim_name
 	if _anim.current_animation == anim_name and anim_name in LOOPING:
 		return
 	_anim.play(anim_name, BLEND_TIME)
@@ -88,5 +95,8 @@ func play(anim_name: String) -> void:
 
 ## Plays a one-shot from the start, sped up or slowed down to last `duration`.
 func play_timed(anim_name: String, duration: float) -> void:
+	current = anim_name
+	action_id += 1
+	action_time = duration
 	_anim.play(anim_name, 0.08, _anim.get_animation(anim_name).length / duration)
 	_anim.seek(0.0)
