@@ -32,6 +32,20 @@ func _ready() -> void:
 	_key(KEY_J, false)
 	var result := {"exp": data.experience, "gold": data.gold}
 
+	# Chat and a party with player A, who shares the next kill.
+	Net.say("secret", true)  # not in a party yet: nobody may see this
+	Net.say("  สวัสดี\n[b]A[/b]\u202e ", false)
+	await Net.party_invited
+	Net.party_do("accept")
+	while data.experience == result.exp and Time.get_ticks_msec() < end + 10000:
+		await get_tree().process_frame
+	result["shared"] = {"exp": data.experience, "gold": data.gold}
+	Net.say("ไปกันเลย", true)
+	for i in 6:
+		Net.say("spam", false)
+	await _wait(0.5)
+	Net.party_do("leave")
+
 	# Cheats: a teleport, invented gold, things not owned, earned or in reach.
 	hero.global_position = Vector3(270, 0.8, 60)
 	data.gold = 99999

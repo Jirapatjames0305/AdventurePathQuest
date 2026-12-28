@@ -4,17 +4,25 @@ extends CharacterBody3D
 ## what monsters see, chase and hit.
 
 const ROLL_COOLDOWN := 0.8
+## Chat messages and invitations allowed per TALK_WINDOW seconds.
+const TALK_LIMIT := 5
+const TALK_WINDOW := 10.0
 
 var peer := 0
 var account := 0
 var data: PlayerData
 var fainted := false
+## NetHeroes, leader first; one array shared by all members. Empty if none.
+var party: Array = []
+var inviter: NetHero
 var invulnerable: bool:
 	get: return _now() < _roll_until
 
 var _roll_until := 0.0
 var _next_roll := 0.0
 var _next_swing := 0.0
+var _invite_until := 0.0
+var _talked: Array[float] = []
 
 
 func _ready() -> void:
@@ -64,8 +72,22 @@ func _wake() -> void:
 	Net.wake_hero(self)
 
 
-func collect_reward(enemy: EnemyData, share: float) -> void:
-	Net.reward_hero(self, enemy, share)
+func may_talk() -> bool:
+	_talked = _talked.filter(func(time: float) -> bool: return _now() - time < TALK_WINDOW)
+	if _talked.size() >= TALK_LIMIT:
+		return false
+	_talked.append(_now())
+	return true
+
+
+func invite(by: NetHero, seconds: float) -> void:
+	inviter = by
+	_invite_until = _now() + seconds
+
+
+## Has an open invitation from someone still here.
+func invited() -> bool:
+	return is_instance_valid(inviter) and not inviter.is_queued_for_deletion() and _now() < _invite_until
 
 
 func _now() -> float:

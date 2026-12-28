@@ -277,8 +277,10 @@ func _return_home() -> void:
 
 func _die() -> void:
 	_tell("die")
-	for hero in _damage_by:
-		if is_instance_valid(hero):  # they may have left the game
+	if Net.is_server:
+		Net.reward_kill(self, _damage_by)
+	else:
+		for hero in _damage_by:
 			hero.collect_reward(data, float(_damage_by[hero]) / data.max_hp)
 	if boss and not Net.is_server:
 		create_tween().tween_callback(queue_free).set_delay(2.0)

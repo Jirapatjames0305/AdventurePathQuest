@@ -28,6 +28,7 @@
 [ext_resource type="Script" path="res://scripts/ui/hero_hud.gd" id="26_hud"]
 [ext_resource type="Script" path="res://scripts/net/remote_players.gd" id="27_remote"]
 [ext_resource type="Script" path="res://scripts/net/remote_monsters.gd" id="28_monsters"]
+[ext_resource type="Script" path="res://scripts/ui/social_hud.gd" id="29_social"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat"]
 sky_top_color = Color(0.5, 0.6, 0.8, 1)
@@ -392,3 +393,6 @@ script = ExtResource("27_remote")
 
 [node name="RemoteMonsters" type="Node3D" parent="."]
 script = ExtResource("28_monsters")
+
+[node name="SocialHud" type="CanvasLayer" parent="."]
+script = ExtResource("29_social")

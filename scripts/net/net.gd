@@ -10,9 +10,12 @@ extends Node
 
 signal joined
 signal failed(reason: String)
+signal chatted(channel: String, player_name: String, text: String)
+signal party_changed
+signal party_invited(player_name: String)
 signal monster_event(id: int, event: String, value: Variant)
 
-const PROTOCOL := 3
+const PROTOCOL := 4
 const DEFAULT_PORT := 24565
 const MAX_PLAYERS := 50
 const SEND_RATE := 15.0
@@ -39,6 +42,11 @@ const CERT_NAME := "the-frontier"
 ## The server's certificate, shipped with the game so clients know it's really
 ## the server they send a password to. Copied from the server's data folder.
 const PUBLIC_CERT := "res://server.crt"
+const CHAT_LENGTH := 120
+const PARTY_SIZE := 4
+const INVITE_SECONDS := 30.0
+## Party members this close to a kill share its reward.
+const SHARE_RANGE := 50.0
 const LOOPS := ["Idle", "Running_A", "Running_B", "Death_A"]
 const ACTIONS := ["1H_Melee_Attack_Slice_Horizontal", "Dodge_Forward"]
 
@@ -47,6 +55,8 @@ const ACTIONS := ["1H_Melee_Attack_Slice_Horizontal", "Dodge_Forward"]
 var players := {}
 ## Client: living monsters, id -> {enemy, position, yaw, hp, boss}
 var monsters := {}
+## Client: our party, leader first: {id, name, level, hp, max_hp}. Empty if none.
+var party: Array = []
 var last_error := ""
 var is_server := false
 var online := false
@@ -64,6 +74,7 @@ var _tries := {}  # address -> [count, start of the window]
 ## What to send once connected: [create, name, password, character]
 var _credentials := []
 var _send_wait := 0.0
+var _party_wait := 0.0
 
 
 func _ready() -> void:
@@ -85,6 +96,11 @@ func _process(delta: float) -> void:
 	_send_wait = 1.0 / SEND_RATE
 	if is_server:
 		_send_snapshot()
+		_party_wait -= 1.0 / SEND_RATE
+		if _party_wait <= 0.0:
+			_party_wait = 0.5
+			for hero: NetHero in _heroes.values():
+				_send_party(hero)
 	else:
 		_send_state()
 
@@ -126,6 +142,7 @@ func leave() -> void:
 	online = false
 	players.clear()
 	monsters.clear()
+	party = []
 	_credentials = []
 	if multiplayer.multiplayer_peer:
 		multiplayer.multiplayer_peer.close()
@@ -216,6 +233,31 @@ func _monster_snapshot(states: Array) -> void:
 ## Asks the server to do something with our hero: see GameManager.perform().
 func request(action: String, id: String) -> void:
 	_act.rpc_id(1, action, id)
+
+
+func say(text: String, to_party: bool) -> void:
+	_say.rpc_id(1, text, to_party)
+
+
+## "invite" or "remove" a player; "accept", "decline" or "leave".
+func party_do(action: String, id := 0) -> void:
+	_party_do.rpc_id(1, action, id)
+
+
+@rpc("authority", "reliable")
+func _chat(channel: String, player_name: String, text: String) -> void:
+	chatted.emit(channel, player_name, text)
+
+
+@rpc("authority", "reliable")
+func _party(members: Array) -> void:
+	party = members
+	party_changed.emit()
+
+
+@rpc("authority", "reliable")
+func _invited(player_name: String) -> void:
+	party_invited.emit(player_name)
 
 
 @rpc("authority", "reliable")
@@ -471,10 +513,136 @@ func wake_hero(hero: NetHero) -> void:
 	player.seen = Time.get_ticks_msec()
 
 
-func reward_hero(hero: NetHero, enemy: EnemyData, share: float) -> void:
-	var reward: Dictionary = GameManager.run_as(hero.data, GameManager.apply_victory_rewards.bind(enemy, share))
+## Pays for a kill. A party counts as one fighter: its members' damage is added
+## up and split equally between those who fought or are near.
+func reward_kill(monster: Monster, damage_by: Dictionary) -> void:
+	var damage := {}  # party leader or lone hero -> damage
+	for hero in damage_by:
+		if is_instance_valid(hero):  # they may have left the game
+			var side: NetHero = hero.party[0] if hero.party else hero
+			damage[side] = damage.get(side, 0) + damage_by[hero]
+	for side: NetHero in damage:
+		var people: Array = [side]
+		if side.party:
+			people = side.party.filter(func(member: NetHero) -> bool:
+				return damage_by.has(member) or member.global_position.distance_to(monster.global_position) < SHARE_RANGE)
+		for member: NetHero in people:
+			_reward_hero(member, monster.data, float(damage[side]) / monster.data.max_hp, people.size())
+
+
+func _reward_hero(hero: NetHero, enemy: EnemyData, share: float, people: int) -> void:
+	var reward: Dictionary = GameManager.run_as(hero.data, GameManager.apply_victory_rewards.bind(enemy, share, people))
 	_store_db.save_hero(hero.account, hero.data.to_dict())
 	_reward.rpc_id(hero.peer, enemy.resource_path, reward, hero.data.to_dict())
+
+
+@rpc("any_peer", "reliable")
+func _say(text: String, to_party: bool) -> void:
+	var hero: NetHero = _heroes.get(multiplayer.get_remote_sender_id())
+	if not hero:
+		return
+	text = _clean_chat(text.left(CHAT_LENGTH))
+	if text == "":
+		return
+	if not hero.may_talk():
+		_tell(hero, "You're sending messages too fast")
+	elif not to_party:
+		for id in players:
+			_chat.rpc_id(id, "all", players[hero.peer].name, text)
+	elif hero.party.is_empty():
+		_tell(hero, "You're not in a party")
+	else:
+		for member: NetHero in hero.party:
+			_chat.rpc_id(member.peer, "party", players[hero.peer].name, text)
+
+
+## A notice in one player's chat.
+func _tell(hero: NetHero, text: String) -> void:
+	_chat.rpc_id(hero.peer, "system", "", text)
+
+
+@rpc("any_peer", "reliable")
+func _party_do(action: String, id: int) -> void:
+	var hero: NetHero = _heroes.get(multiplayer.get_remote_sender_id())
+	if not hero:
+		return
+	var other: NetHero = _heroes.get(id)
+	match action:
+		"invite":
+			if other and other != hero:
+				_invite(hero, other)
+		"accept":
+			_accept(hero)
+		"decline":
+			if hero.invited():
+				_tell(hero.inviter, "%s declined" % players[hero.peer].name)
+				hero.inviter = null
+		"leave":
+			_leave_party(hero)
+		"remove":
+			if other and other != hero and hero.party and hero.party[0] == hero and other in hero.party:
+				_leave_party(other)
+
+
+func _invite(hero: NetHero, other: NetHero) -> void:
+	var other_name: String = players[other.peer].name
+	if not hero.may_talk():
+		_tell(hero, "You're sending invitations too fast")
+	elif hero.party and hero.party[0] != hero:
+		_tell(hero, "Only the party leader can invite")
+	elif hero.party.size() >= PARTY_SIZE:
+		_tell(hero, "The party is full")
+	elif other.party:
+		_tell(hero, "%s is already in a party" % other_name)
+	elif other.invited():
+		_tell(hero, "%s is still answering another invitation" % other_name)
+	else:
+		other.invite(hero, INVITE_SECONDS)
+		_invited.rpc_id(other.peer, players[hero.peer].name)
+		_tell(hero, "You invited %s" % other_name)
+
+
+func _accept(hero: NetHero) -> void:
+	if not hero.invited() or hero.party:
+		return
+	var leader := hero.inviter
+	hero.inviter = null
+	if leader.party and (leader.party[0] != leader or leader.party.size() >= PARTY_SIZE):
+		_tell(hero, "That party can't take you any more")
+		return
+	if leader.party.is_empty():
+		leader.party = [leader]
+	leader.party.append(hero)
+	hero.party = leader.party  # one array, shared by every member
+	for member: NetHero in hero.party:
+		_send_party(member)
+		_tell(member, "%s joined the party" % players[hero.peer].name)
+
+
+## The next member leads if the leader goes; a party of one is no party.
+func _leave_party(hero: NetHero) -> void:
+	var members := hero.party
+	if members.is_empty():
+		return
+	members.erase(hero)
+	hero.party = []
+	_party.rpc_id(hero.peer, [])
+	_tell(hero, "You left the party")
+	for member: NetHero in members:
+		_tell(member, "%s left the party" % players[hero.peer].name)
+	if members.size() == 1:
+		var last: NetHero = members[0]
+		last.party = []
+		_party.rpc_id(last.peer, [])
+	else:
+		for member: NetHero in members:
+			_send_party(member)
+
+
+func _send_party(hero: NetHero) -> void:
+	if hero.party:
+		_party.rpc_id(hero.peer, hero.party.map(func(member: NetHero) -> Dictionary:
+			return {"id": member.peer, "name": players[member.peer].name, "level": member.data.level, "hp": member.data.hp, "max_hp": member.data.max_hp}))
 
 
 func _monster_info(monster: Monster) -> Dictionary:
@@ -503,6 +671,7 @@ func _on_peer_disconnected(id: int) -> void:
 	if not is_server or not players.has(id):
 		return
 	print("[Net] %s left (%d online)" % [players[id].name, players.size() - 1])
+	_leave_party(_heroes[id])
 	players.erase(id)
 	_store_db.save_hero(_heroes[id].account, _heroes[id].data.to_dict())
 	_heroes[id].queue_free()
@@ -528,6 +697,11 @@ func _login_problem(player_name: String, password: String) -> String:
 	if password.length() < PASSWORD_MIN or password.length() > PASSWORD_MAX:
 		return "Passwords have %d–%d characters" % [PASSWORD_MIN, PASSWORD_MAX]
 	return ""
+
+
+## Drops control characters and marks that reverse the text around them.
+func _clean_chat(text: String) -> String:
+	return RegEx.create_from_string("[\\p{Cc}\\x{2028}-\\x{202E}\\x{2066}-\\x{2069}]").sub(text, "", true).strip_edges()
 
 
 func _arg(args: PackedStringArray, key: String, fallback: String) -> String:

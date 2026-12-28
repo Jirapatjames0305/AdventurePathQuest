@@ -204,7 +204,7 @@ All numbers are starting values to tune by playtesting.
 | ✅ ON1 | **Presence:** dedicated server, players see each other's name, hero, movement, swings and rolls | Two players walk together |
 | ✅ ON2 | **Shared monsters:** the server runs AI, damage, rewards, respawns | Two players fight the same wolf |
 | ✅ ON3 | **Accounts:** login and a database replace `user://save.json` | Progress follows the account to another computer |
-| ⬜ ON4 | **Social:** chat, parties, shared EXP | A party hunts together |
+| ✅ ON4 | **Social:** chat, parties, shared EXP | A party hunts together |
 | ⬜ ON5 | **Zones and channels** | Walking through a warp moves the player to another zone |
 
 **ON1, built 2026-12-28:** `scripts/net/net.gd` (server and client), `remote_players.gd`, `remote_player.gd`, test `tests/net_test.tscn` (starts a real server and a second player).
@@ -229,6 +229,13 @@ All numbers are starting values to tune by playtesting.
 - **To play from another computer,** copy `server.crt` into the project folder as `res://server.crt` for the clients. Without it a client only connects to a server on its own computer, because it couldn't tell a fake server from the real one. **Never share or commit `server.key` or `server.db`.**
 - **Add-on:** `addons/godot-sqlite` 4.9 (MIT, third-party binaries for macOS, Windows x86_64 and Linux x86_64). Only the server uses it.
 - **Before a public launch:** password reset (there is no e-mail address on file), database backups, limits on how often a player may send requests, and a test with real lag and many players. The facing of a swing and walking through walls are not checked by the server.
+
+**ON4, built 2026-12-28:** chat and parties, `scripts/ui/social_hud.gd`; the rules run on the server in `scripts/net/net.gd`.
+
+- **Chat:** Enter to type, Enter to send, Esc to cancel; the hero stands still meanwhile. The button beside the box switches between everyone on the server and the party. 120 characters, 5 messages (or invitations) per 10 seconds. Nothing is stored.
+- **Party:** up to 4. F6 lists the players online with Invite; an invitation lasts 30 seconds. The leader (👑) invites and removes; if the leader leaves, the next member leads. A party ends when one member is left, and a player who disconnects leaves it.
+- **Shared reward (proposed, tune after playtests):** the party counts as one fighter against other players, so its members' damage is added up. That share is split equally between the members who fought or are within 50 m, and EXP gets +10% per extra member (two get 55% each, four get 32.5% each). Gold has no bonus. The level-gap rule then applies to each member separately. Quests and first-kill Power count for all of them if the party did enough damage.
+- **Before a public launch:** mute, report and a word filter for chat.
 
 **Sharing a kill (user, 2026-12-28):** players may compete for the same monster; the reward follows the damage.
 

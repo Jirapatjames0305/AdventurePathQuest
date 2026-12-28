@@ -64,7 +64,7 @@ Design: [game_design.md → Online](game_design.md#online-mmo-with-zones-2026-12
 - [x] ON1 Players see each other through a dedicated server — 2026-12-28
 - [x] ON2 Shared monsters: the server runs AI, damage, reward shares and respawns — 2026-12-28
 - [x] ON3 Accounts and a database instead of the local save file; hero stats and HP on the server — 2026-12-28
-- [ ] ON4 Chat, parties, shared EXP
+- [x] ON4 Chat, parties, shared EXP — 2026-12-28
 - [ ] ON5 Zones and channels (about 30–50 players per channel)
 
 Other work ([design](game_design.md#farming-skills-save-and-offline-hunting-2026-12-28)):

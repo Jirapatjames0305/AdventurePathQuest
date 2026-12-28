@@ -7,6 +7,8 @@ const SCENE_RAVENFALL := "res://scenes/main.tscn"
 ## Part of the damage needed for a kill to count for quests and Power.
 const KILL_SHARE := 0.2
 const BOSS_KILL_SHARE := 0.05
+## Extra EXP per additional party member sharing a kill.
+const PARTY_BONUS := 0.1
 
 signal enemy_defeated(enemy: EnemyData)
 ## The player's data changed through act() or, online, on the server.
@@ -34,16 +36,18 @@ func goto_ravenfall() -> void:
 
 ## Pays the player for a kill. `share` is their part of the damage dealt: EXP
 ## and gold are split by it, and EXP also drops when the levels are far apart.
+## A party shares one `share` between `people`, with a little extra EXP.
 ## Quest progress and Power need a fair share, so a single tap isn't enough.
 ## Power (50% of the enemy's) comes only with the first kill of each kind.
-func apply_victory_rewards(enemy: EnemyData, share := 1.0) -> Dictionary:
+func apply_victory_rewards(enemy: EnemyData, share := 1.0, people := 1) -> Dictionary:
 	var counts := share >= (BOSS_KILL_SHARE if enemy.model == "alpha" else KILL_SHARE)
+	var part := share / people
 	var kills: int = player_data.kills.get(enemy.display_name, 0)
 	var reward := {
 		"counts": counts,
 		"power": enemy.power_reward() if counts and kills == 0 else 0,
-		"gold": maxi(1, roundi(enemy.gold_reward * share)),
-		"exp": maxi(1, roundi(enemy.exp_reward * share * enemy.exp_factor(player_data.level))),
+		"gold": maxi(1, roundi(enemy.gold_reward * part)),
+		"exp": maxi(1, roundi(enemy.exp_reward * part * (1.0 + PARTY_BONUS * (people - 1)) * enemy.exp_factor(player_data.level))),
 	}
 	player_data.power += reward.power
 	player_data.gold += reward.gold

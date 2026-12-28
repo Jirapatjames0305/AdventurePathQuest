@@ -48,6 +48,7 @@ var _dodge_direction := Vector3.ZERO
 
 
 func _ready() -> void:
+	input_locked = false  # a window may have been open when the last world closed
 	add_to_group("player")
 	add_to_group("hero")
 	GameManager.player_changed.connect(_on_player_changed)

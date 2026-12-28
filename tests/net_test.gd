@@ -26,6 +26,10 @@ func _ready() -> void:
 	var world: Node3D = load("res://scenes/main.tscn").instantiate()
 	add_child(world)
 	var data := GameManager.player_data
+	var chat := []
+	Net.chatted.connect(func(channel: String, player_name: String, text: String) -> void:
+		if channel != "system":
+			chat.append([channel, player_name, text]))
 
 	# Player A does a third of the treant's 120 HP.
 	await _wait(0.5)
@@ -77,6 +81,17 @@ func _ready() -> void:
 	# 100 EXP and 18 gold; a Lv.1 hero is 7 levels below, so EXP is 80%.
 	_check(data.experience == 27 and data.gold == 16, "A did 1/3: expected 27 EXP and 16 gold, got %d and %d" % [data.experience, data.gold])
 
+	# B chats, joins A's party and kills another treant: both get half, plus 10% EXP.
+	await _until(func() -> bool: return chat.size() > 0, 5.0)
+	_check(chat == [["all", "บอท_2", "สวัสดี[b]A[/b]"]], "B's greeting should arrive cleaned, and only that: %s" % [chat])
+	Net.party_do("invite", Net.players.keys()[0])
+	await _until(func() -> bool: return data.experience != 27, 8.0)
+	_check(data.experience == 71 and data.gold == 25, "a shared kill should add 44 EXP and 9 gold, got %d and %d" % [data.experience, data.gold])
+	_check(Net.party.size() == 2 and Net.party[0].name == "Alice" and Net.party[1].name == "บอท_2", "the party should be known: %s" % [Net.party])
+	await _until(func() -> bool: return Net.party.is_empty(), 5.0)
+	_check(Net.party.is_empty(), "the party should end when B leaves it")
+	_check(["party", "บอท_2", "ไปกันเลย"] in chat, "party chat should arrive: %s" % [chat])
+	_check(chat.count(["all", "บอท_2", "spam"]) == 2, "spam should be stopped after five messages: %s" % [chat])
 	await _until(func() -> bool: return info.anim == "Death_A", 5.0)
 	_check(info.anim == "Death_A", "B's faint should be visible")
 	_check(info.position.x < 60.0, "the server should ignore a teleport, x = %.0f" % info.position.x)
@@ -85,7 +100,8 @@ func _ready() -> void:
 	_check(info.position.distance_to(Player.WAKE_SPAWN) > 2.0 and info.position.distance_to(Player.WAKE_SPAWN) < 12.0, "B should walk on from the fountain, at %s" % info.position)
 	var bot: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(RESULT))
 	_check(bot.get("exp") == 53.0 and bot.get("gold") == 22.0, "B did 2/3: expected 53 EXP and 22 gold, got %s" % bot)
-	_check(bot.get("cheated") == {"gold": 22.0, "items": 0.0, "armed": false, "chests": 0.0, "accepted": true}, "cheats should change nothing: %s" % bot)
+	_check(bot.get("shared") == {"exp": 97.0, "gold": 31.0}, "B should get the same share: %s" % bot)
+	_check(bot.get("cheated") == {"gold": 31.0, "items": 0.0, "armed": false, "chests": 0.0, "accepted": true}, "cheats should change nothing: %s" % bot)
 	_check(bot.get("fainted") == true and bot.get("woke") == true, "B should faint and wake: %s" % bot)
 
 	# A shops, then the server crashes: back to the start screen with the reason.
