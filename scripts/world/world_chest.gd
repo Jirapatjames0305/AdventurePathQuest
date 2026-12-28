@@ -36,6 +36,7 @@ func collect() -> String:
 	for item in items:
 		player.add_item(item)
 		found += "   +1 %s %s" % [item.emoji, item.display_name]
+	SaveManager.save_game()
 	open()
 	Vfx.chest_sparkle(self, Vector3(0, 0.7, 0))
 	return found

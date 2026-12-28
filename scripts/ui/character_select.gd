@@ -1,11 +1,14 @@
 extends Node3D
 ## Character select — first screen. Shows every hero in a row; the chosen one
 ## cheers on a glowing ring. Choice is stored in PlayerData.character_id.
+## With a saved game it also offers Continue; a new game then asks first.
 
 const SPACING := 2.0
 
 var _models: Array[CharacterModel] = []
 var _index := 0
+var _continue: Button
+var _confirm: ConfirmationDialog
 
 @onready var lineup: Node3D = $Lineup
 @onready var ring: MeshInstance3D = $Ring
@@ -34,7 +37,10 @@ func _ready() -> void:
 		choice_bar.add_child(button)
 
 	start_button.pressed.connect(_on_start_pressed)
-	_select(ids.find(GameManager.player_data.character_id))
+	var save := SaveManager.read_save()
+	if not save.is_empty():
+		_build_continue(save)
+	_select(ids.find(save.get("character", GameManager.player_data.character_id)))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -43,7 +49,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("move_right"):
 		_select(wrapi(_index + 1, 0, _models.size()))
 	elif event.is_action_pressed("ui_accept"):
-		_on_start_pressed()
+		if _continue:
+			_on_continue_pressed()
+		else:
+			_on_start_pressed()
 
 
 func _select(index: int) -> void:
@@ -58,6 +67,36 @@ func _select(index: int) -> void:
 	blurb_label.text = info.blurb
 
 
+func _build_continue(save: Dictionary) -> void:
+	_continue = Button.new()
+	_continue.text = "▶️ Continue — %s Lv.%d" % [CharacterModel.info(save.character).name, int(save.level)]
+	_continue.custom_minimum_size = start_button.custom_minimum_size
+	_continue.add_theme_font_size_override("font_size", 26)
+	_continue.pressed.connect(_on_continue_pressed)
+	start_button.add_sibling(_continue)
+	start_button.get_parent().move_child(_continue, 0)
+	start_button.text = "🌟 New Game"
+	_confirm = ConfirmationDialog.new()
+	_confirm.title = "New Game"
+	_confirm.dialog_text = "This replaces your saved Lv.%d game for good." % int(save.level)
+	_confirm.ok_button_text = "Start over"
+	_confirm.confirmed.connect(_start_new_game)
+	add_child(_confirm)
+
+
+func _on_continue_pressed() -> void:
+	if SaveManager.load_game():
+		GameManager.goto_ravenfall()
+
+
 func _on_start_pressed() -> void:
+	if _confirm:
+		_confirm.popup_centered()
+	else:
+		_start_new_game()
+
+
+func _start_new_game() -> void:
 	GameManager.player_data.character_id = _models[_index].character_id
+	SaveManager.start_new_game()
 	GameManager.goto_ravenfall()

@@ -22,6 +22,7 @@ GameManager="*res://scripts/systems/game_manager.gd"
 MapManager="*res://scripts/map/map_manager.gd"
 ShopManager="*res://scripts/systems/shop_manager.gd"
 QuestManager="*res://scripts/systems/quest_manager.gd"
+SaveManager="*res://scripts/systems/save_manager.gd"
 
 [display]
 

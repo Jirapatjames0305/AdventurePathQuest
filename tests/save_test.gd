@@ -1,0 +1,101 @@
+extends Node
+## Headless test for saving: round trip, autosave moments, start screen, broken file.
+## Uses its own file, never the player's save.
+## Run: Godot --headless res://tests/save_test.tscn
+
+const PATH := "user://test_save.json"
+
+var _ok := true
+
+
+func _ready() -> void:
+	SaveManager.path = PATH
+	_clean()
+
+	# Nothing is saved before a game starts.
+	SaveManager.save_game()
+	_check(SaveManager.read_save().is_empty(), "no save before a game starts")
+	SaveManager.start_new_game()
+	_check(int(SaveManager.read_save().level) == 1, "a new game should be saved")
+
+	# Play a little: kills, quest, shop, chest.
+	var data := GameManager.player_data
+	data.character_id = "mage"
+	QuestManager.accept("wolf_cull")
+	var wolf: EnemyData = load("res://data/enemies/forest_wolf.tres")
+	for i in 3:
+		GameManager.apply_victory_rewards(wolf)
+	_check(int(SaveManager.read_save().level) == 2, "a level-up should save")
+	QuestManager.claim("wolf_cull")
+	_check(int(SaveManager.read_save().quests.wolf_cull.state) == QuestManager.State.CLAIMED, "claiming a quest should save")
+	QuestManager.accept("boar_trouble")
+	var sword: ItemData = load("res://data/equipment/rusty_sword.tres")
+	ShopManager.buy(load("res://data/items/small_potion.tres"))
+	ShopManager.buy(load("res://data/items/small_potion.tres"))
+	ShopManager.buy(sword)
+	_check(SaveManager.read_save().items.has("rusty_sword"), "a purchase should save")
+	data.equip_weapon(sword)
+	data.opened_chests["bear_den"] = true
+	data.hp = 33
+	SaveManager.notification(NOTIFICATION_WM_CLOSE_REQUEST)
+
+	# Forget everything, then load.
+	var before := _snapshot()
+	GameManager.player_data = PlayerData.new()
+	QuestManager.load_state({"wolf_cull": {"state": 0, "progress": 0}, "boar_trouble": {"state": 0, "progress": 0}})
+	_check(_snapshot() != before, "the reset should change the state")
+	_check(SaveManager.load_game(), "the save should load")
+	_check(_snapshot() == before, "loading should restore everything:\n%s\n%s" % [before, _snapshot()])
+	_check(GameManager.player_data.equipped_weapon() == sword, "the sword should still be equipped")
+
+	# Walking back into town saves.
+	var world: Node3D = load("res://scenes/main.tscn").instantiate()
+	add_child(world)
+	var hero: Player = world.get_node("Player")
+	hero.global_position = Vector3(80, 0.8, 0)
+	await get_tree().create_timer(0.2).timeout
+	GameManager.player_data.gold = 777
+	_check(int(SaveManager.read_save().gold) != 777, "gold alone should not have saved yet")
+	hero.global_position = Vector3(50, 0.8, 0)
+	await get_tree().create_timer(0.2).timeout
+	_check(int(SaveManager.read_save().gold) == 777, "entering town should save")
+	world.free()
+
+	# The start screen offers Continue; New Game must not wipe the save by itself.
+	var start: Node3D = load("res://scenes/ui/character_select.tscn").instantiate()
+	add_child(start)
+	_check(start._continue != null and "Mage Lv.2" in start._continue.text, "the start screen should offer Continue")
+	start._on_start_pressed()
+	_check(start._confirm.visible and int(SaveManager.read_save().gold) == 777, "New Game should ask first")
+	start.free()
+
+	# A damaged file counts as no save, but is kept.
+	var file := FileAccess.open(PATH, FileAccess.WRITE)
+	file.store_string("{ broken")
+	file.close()
+	_check(SaveManager.read_save().is_empty() and FileAccess.file_exists(PATH + ".broken"), "a broken save should be set aside")
+
+	_clean()
+	if _ok:
+		print("[TEST] PASS — saving, loading and the start screen work")
+	get_tree().quit(0 if _ok else 1)
+
+
+func _snapshot() -> String:
+	var p := GameManager.player_data
+	var items := {}
+	for id in p.inventory:
+		items[id] = p.item_qty(id)
+	return str([p.character_id, p.level, p.experience, p.power, p.hp, p.max_hp, p.speed, p.gold, items, p.kills, p.opened_chests, QuestManager.save_state()])
+
+
+func _clean() -> void:
+	for suffix in ["", ".tmp", ".broken"]:
+		if FileAccess.file_exists(PATH + suffix):
+			DirAccess.remove_absolute(PATH + suffix)
+
+
+func _check(condition: bool, message: String) -> void:
+	if not condition:
+		printerr("[TEST] FAIL: " + message)
+		_ok = false

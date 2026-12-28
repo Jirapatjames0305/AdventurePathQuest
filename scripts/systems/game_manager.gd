@@ -66,6 +66,8 @@ func apply_victory_rewards(enemy: EnemyData) -> Dictionary:
 	reward["level_ups"] = player_data.gain_exp(enemy.exp_reward)
 	QuestManager.record_kill(enemy.display_name)
 	enemy_defeated.emit(enemy)
+	if kills == 0 or reward.level_ups > 0:
+		SaveManager.save_game()
 	return reward
 
 

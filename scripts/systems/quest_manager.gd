@@ -52,7 +52,19 @@ func claim(id: String) -> int:
 	var quest := _quest(id)
 	_quests[id].state = State.CLAIMED
 	GameManager.player_data.gold += quest.gold
-	return GameManager.player_data.gain_exp(quest.exp)
+	var level_ups := GameManager.player_data.gain_exp(quest.exp)
+	SaveManager.save_game()
+	return level_ups
+
+
+func save_state() -> Dictionary:
+	return _quests
+
+
+func load_state(saved: Dictionary) -> void:
+	for id in _quests:
+		if saved.has(id):
+			_quests[id] = {"state": int(saved[id].state) as State, "progress": int(saved[id].progress)}
 
 
 func _quest(id: String) -> Dictionary:

@@ -59,7 +59,7 @@ fights monsters in real time where they stand. Full spec and the OW1–OW6 plan:
 
 After OW4 ([design](game_design.md#farming-skills-save-and-offline-hunting-2026-12-28)):
 
-- [ ] Save / load (part of the MVP)
+- [x] Save / load (part of the MVP) — 2026-12-28
 - [ ] Offline hunting (needs save)
 - [ ] Skills Q / E / R (any time after OW3)
 

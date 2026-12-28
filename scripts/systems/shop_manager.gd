@@ -45,4 +45,5 @@ func buy(item: ItemData) -> bool:
 	var player := GameManager.player_data
 	player.gold -= item.price
 	player.add_item(item)
+	SaveManager.save_game()
 	return true

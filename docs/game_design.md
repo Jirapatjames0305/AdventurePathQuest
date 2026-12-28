@@ -123,6 +123,8 @@ All numbers are starting values to tune by playtesting.
 - Autosave on level-up, quest claim, purchase, entering town and quitting, plus every 1–2 minutes while hunting.
 - Saves level, EXP, Power, HP, gold, items, equipment, quests, chests and boss state.
 - Loading always starts the hero in town.
+- **Built 2026-12-28:** `scripts/systems/save_manager.gd`, one slot in `user://save.json`, test `tests/save_test.tscn`. It also saves on the first kill of each kind and on opening a chest; the timer is 60 s. The start screen offers Continue, and New Game asks before replacing a save. An unreadable save is kept as `save.json.broken`.
+- Not saved: the old node map's progress, which goes away in OW6.
 
 **Offline hunting (after save):** before quitting, the player sends the hero to a camp. Nothing runs while the game is closed; the next launch works out the result from the elapsed time and shows a summary to claim.
 

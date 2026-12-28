@@ -33,6 +33,7 @@ var invulnerable := false
 ## True from 0 HP until the hero wakes in town.
 var fainted := false
 
+var _was_in_town := true
 var _attack_held := false
 var _attack_buffered := false
 var _dodge_buffered := false
@@ -77,6 +78,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if fainted:
 		return
+	if in_town() != _was_in_town:
+		_was_in_town = not _was_in_town
+		if _was_in_town:
+			SaveManager.save_game()
 	var input_dir := Vector2.ZERO if input_locked else Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var direction := Vector3(input_dir.x, 0.0, input_dir.y).rotated(
 		Vector3.UP, deg_to_rad(CAMERA_YAW_DEGREES)
