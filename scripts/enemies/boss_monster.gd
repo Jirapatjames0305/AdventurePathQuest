@@ -72,7 +72,7 @@ func _charge(delta: float) -> void:
 ## Strikes every hero within `reach`. Returns whether there was one.
 func _hit_heroes(reach: float, factor: float) -> bool:
 	var any := false
-	for hero: Node3D in get_tree().get_nodes_in_group("hero"):
+	for hero in _heroes_here():
 		if _flat(hero.global_position - global_position).length() < reach:
 			hero.take_hit(roundi(data.hit_damage() * factor))
 			any = true

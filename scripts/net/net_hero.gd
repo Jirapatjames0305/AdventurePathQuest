@@ -12,6 +12,9 @@ var peer := 0
 var account := 0
 var data: PlayerData
 var fainted := false
+var room: Room
+## Counts moves between rooms, so reports sent before a move are ignored.
+var moves := 0
 ## NetHeroes, leader first; one array shared by all members. Empty if none.
 var party: Array = []
 var inviter: NetHero
@@ -68,7 +71,6 @@ func take_hit(amount: int) -> void:
 
 func _wake() -> void:
 	fainted = false
-	global_position = Player.WAKE_SPAWN
 	Net.wake_hero(self)
 
 

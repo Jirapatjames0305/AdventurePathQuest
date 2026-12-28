@@ -127,7 +127,7 @@ func _pick_target() -> Node3D:
 	var best: Node3D = null
 	var best_damage := -1
 	var best_distance := INF
-	for hero: Node3D in get_tree().get_nodes_in_group("hero"):
+	for hero in _heroes_here():
 		var distance := _flat(hero.global_position - global_position).length()
 		var damage: int = _damage_by.get(hero, 0)
 		if hero.fainted or distance > LEASH or damage == 0 and distance > AGGRO_RANGE and hero != _target:
@@ -139,8 +139,13 @@ func _pick_target() -> Node3D:
 	return best
 
 
+## The server runs several worlds at once; only heroes in this one count.
+func _heroes_here() -> Array[Node]:
+	return get_tree().get_nodes_in_group("hero").filter(func(hero: Node3D) -> bool: return hero.get_world_3d() == get_world_3d())
+
+
 func _hero_within(distance: float) -> bool:
-	for hero: Node3D in get_tree().get_nodes_in_group("hero"):
+	for hero in _heroes_here():
 		if hero.global_position.distance_to(global_position) < distance:
 			return true
 	return false

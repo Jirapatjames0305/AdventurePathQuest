@@ -29,6 +29,7 @@
 [ext_resource type="Script" path="res://scripts/net/remote_players.gd" id="27_remote"]
 [ext_resource type="Script" path="res://scripts/net/remote_monsters.gd" id="28_monsters"]
 [ext_resource type="Script" path="res://scripts/ui/social_hud.gd" id="29_social"]
+[ext_resource type="Script" path="res://scripts/world/world.gd" id="30_world"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat"]
 sky_top_color = Color(0.5, 0.6, 0.8, 1)
@@ -75,6 +76,7 @@ radius = 0.4
 height = 1.6
 
 [node name="Main" type="Node3D" unique_id=1426876577]
+script = ExtResource("30_world")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=898079896]
 environment = SubResource("Env")

@@ -1,8 +1,9 @@
 extends Node
 ## Second player for net_test: joins, walks, fights, tries to cheat, leaves.
 ## With "-- --twice" it only tries to log in as player A, who is already playing.
+## With "-- --channel" it reports which channel it was put in, and leaves.
 
-const RESULT := "user://test_bot_result.json"
+var result_file := "user://test_bot_result.json"
 
 func _ready() -> void:
 	Net.failed.connect(func(reason: String) -> void:
@@ -10,6 +11,16 @@ func _ready() -> void:
 		get_tree().quit())
 	if "--twice" in OS.get_cmdline_user_args():
 		Net.join_server("127.0.0.1:24599", "alice", "correct horse")
+		return
+	if "--channel" in OS.get_cmdline_user_args():
+		result_file = "user://test_channel_result.json"
+		Net.join_server("127.0.0.1:24598", "Carol", "battery staple", true)
+		await Net.joined
+		await _wait(1.0)
+		_report({"channel": Net.channel, "players": Net.players.size(), "monsters": Net.monsters.size()})
+		await _wait(3.0)
+		Net.leave()
+		get_tree().quit()
 		return
 	Net.join_server("127.0.0.1:24599", "บอท_2", "battery staple", true, "mage")
 	await Net.joined
@@ -73,7 +84,7 @@ func _ready() -> void:
 
 
 func _report(result: Dictionary) -> void:
-	var file := FileAccess.open(RESULT, FileAccess.WRITE)
+	var file := FileAccess.open(result_file, FileAccess.WRITE)
 	file.store_string(JSON.stringify(result))
 	file.close()
 

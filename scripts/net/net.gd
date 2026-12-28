@@ -15,9 +15,9 @@ signal party_changed
 signal party_invited(player_name: String)
 signal monster_event(id: int, event: String, value: Variant)
 
-const PROTOCOL := 4
+const PROTOCOL := 5
 const DEFAULT_PORT := 24565
-const MAX_PLAYERS := 50
+const MAX_PLAYERS := 120
 const SEND_RATE := 15.0
 const NAME_LENGTH := 16
 ## Fastest legal movement (the dodge roll) plus some slack for lag.
@@ -50,22 +50,29 @@ const SHARE_RANGE := 50.0
 const LOOPS := ["Idle", "Running_A", "Running_B", "Death_A"]
 const ACTIONS := ["1H_Melee_Attack_Slice_Horizontal", "Dodge_Forward"]
 
-## Everyone else (client) or everyone (server): peer id -> {name, character,
+## Everyone else in the same channel (client) or everyone (server): peer id -> {name, character,
 ## position, yaw, anim, action_id, action_time}
 var players := {}
 ## Client: living monsters, id -> {enemy, position, yaw, hp, boss}
 var monsters := {}
-## Client: our party, leader first: {id, name, level, hp, max_hp}. Empty if none.
+## Client: our party, leader first: {id, name, level, hp, max_hp,
+## where}; `where` is empty for members in the same channel. Empty if none.
 var party: Array = []
+var zone := "ravenfall"
+var channel := 1
+## Client: this zone's channels, [number, players] each. See ask_channels().
+var channels: Array = []
 var last_error := ""
 var is_server := false
 var online := false
 
 ## Server only
 var _heroes := {}  # peer id -> NetHero
-var _server_monsters := {}  # id -> Monster
+var _rooms: Array[Room] = []
+## A zone's channel is full with this many; then another one opens.
+var channel_size := 40
 var _next_monster := 1
-var _world: Node3D
+var _world: Node
 
 var _store_db := AccountStore.new()
 var _logins := {}  # peer id -> WorkerThreadPool task hashing its password
@@ -73,6 +80,7 @@ var _tries := {}  # address -> [count, start of the window]
 
 ## What to send once connected: [create, name, password, character]
 var _credentials := []
+var _moves := 0  # the server's count of our moves between rooms
 var _send_wait := 0.0
 var _party_wait := 0.0
 
@@ -143,6 +151,7 @@ func leave() -> void:
 	players.clear()
 	monsters.clear()
 	party = []
+	_moves = 0
 	_credentials = []
 	if multiplayer.multiplayer_peer:
 		multiplayer.multiplayer_peer.close()
@@ -166,7 +175,7 @@ func _end(reason: String) -> void:
 func _send_state() -> void:
 	var hero: Player = get_tree().get_first_node_in_group("player")
 	if hero:
-		_report.rpc_id(1, hero.global_position, hero.rotation.y, hero.model.current, hero.model.action_id, hero.model.action_time)
+		_report.rpc_id(1, _moves, hero.global_position, hero.rotation.y, hero.model.current, hero.model.action_id, hero.model.action_time)
 
 
 @rpc("authority", "reliable")
@@ -176,6 +185,35 @@ func _welcome(data: Dictionary) -> void:
 	GameManager.player_data.from_dict(data)
 	online = true
 	joined.emit()
+
+
+## The server put our hero in a zone's channel: at login, through a warp, by
+## changing channel, or on waking up in town.
+@rpc("authority", "reliable")
+func _entered(new_zone: String, new_channel: int, at: Vector3, moves: int) -> void:
+	zone = new_zone
+	channel = new_channel
+	channels = []
+	players.clear()
+	monsters.clear()
+	var first := _moves == 0
+	_moves = moves
+	if not first:  # the start screen opens the world after a login
+		GameManager.goto_zone(zone, at)
+
+
+## The answer arrives in `channels`.
+func ask_channels() -> void:
+	_ask_channels.rpc_id(1)
+
+
+@rpc("authority", "reliable")
+func _channels(list: Array) -> void:
+	channels = list
+
+
+func change_channel(number: int) -> void:
+	_change_channel.rpc_id(1, number)
 
 
 @rpc("authority", "reliable")
@@ -309,11 +347,11 @@ func _start_server(port: int, bind: String, folder: String) -> void:
 	Engine.max_fps = 30
 	# The server has no screen; drop the start screen the project opens with.
 	get_tree().unload_current_scene.call_deferred()
-	# Only the wilderness matters here: monsters never reach the town.
-	_world = Node3D.new()
-	_world.name = "ServerWorld"
-	_world.add_child(ForestRegion.new())
+	_world = Node.new()
+	_world.name = "Rooms"
 	get_tree().root.add_child.call_deferred(_world)
+	for name_of_zone in Zones.ALL:
+		_open_room(name_of_zone)
 	print("[Net] Server listening on %s:%d" % [bind, port])
 
 
@@ -405,22 +443,101 @@ func _enter(id: int, account_id: int, player_name: String, data: PlayerData) -> 
 		"position": Player.WAKE_SPAWN, "yaw": 0.0, "anim": "Idle", "action_id": 0, "action_time": 0.5,
 	}
 	_welcome.rpc_id(id, data.to_dict())
-	for other in players:
-		_player_joined.rpc_id(id, other, players[other])
-		_player_joined.rpc_id(other, id, info)
-	info = info.duplicate()
-	info["seen"] = Time.get_ticks_msec()
+	info["seen"] = 0
 	players[id] = info
-	for monster_id in _server_monsters:
-		_monster_added.rpc_id(id, monster_id, _monster_info(_server_monsters[monster_id]))
 	var hero := NetHero.new()
 	hero.peer = id
 	hero.account = account_id
 	hero.data = data
-	hero.position = info.position
 	_heroes[id] = hero
-	_world.add_child(hero)
+	_put(hero, _find_room(hero, "ravenfall"), Player.WAKE_SPAWN)
 	print("[Net] %s joined (%d online)" % [info.name, players.size()])
+
+
+## Opens another channel of a zone.
+func _open_room(in_zone: String) -> Room:
+	var number := 1
+	for room in _rooms:
+		if room.zone == in_zone:
+			number += 1
+	var room := Room.new(in_zone, number)
+	_rooms.append(room)
+	_world.add_child(room)
+	print("[Net] Opened %s, channel %d" % [in_zone, number])
+	return room
+
+
+## The channel for a hero coming into a zone: where their party is, else the
+## same number as before, else the first with room.
+func _find_room(hero: NetHero, in_zone: String) -> Room:
+	var open := _rooms.filter(func(room: Room) -> bool: return room.zone == in_zone and room.heroes.size() < channel_size)
+	for member: NetHero in hero.party:
+		if member != hero and member.room in open:
+			return member.room
+	for room: Room in open:
+		if hero.room and room.channel == hero.room.channel:
+			return room
+	return open[0] if open else _open_room(in_zone)
+
+
+## Moves a hero into a room and tells everyone concerned.
+func _put(hero: NetHero, room: Room, at: Vector3) -> void:
+	_take_out(hero)
+	hero.room = room
+	hero.moves += 1
+	var player: Dictionary = players[hero.peer]
+	player.position = at
+	player.anim = "Idle"
+	player.seen = Time.get_ticks_msec()
+	_entered.rpc_id(hero.peer, room.zone, room.channel, at, hero.moves)
+	for other in room.heroes:
+		_player_joined.rpc_id(hero.peer, other, players[other])
+		_player_joined.rpc_id(other, hero.peer, player)
+	for id in room.monsters:
+		_monster_added.rpc_id(hero.peer, id, _monster_info(room.monsters[id]))
+	room.heroes[hero.peer] = hero
+	hero.position = at
+	room.add_child(hero)
+
+
+func _take_out(hero: NetHero) -> void:
+	if not hero.room:
+		return
+	hero.room.remove_child(hero)
+	hero.room.heroes.erase(hero.peer)
+	for other in hero.room.heroes:
+		_player_left.rpc_id(other, hero.peer)
+
+
+@rpc("any_peer", "reliable")
+func _ask_channels() -> void:
+	var hero: NetHero = _heroes.get(multiplayer.get_remote_sender_id())
+	if hero:
+		var list := []
+		for room in _rooms:
+			if room.zone == hero.room.zone:
+				list.append([room.channel, room.heroes.size()])
+		_channels.rpc_id(hero.peer, list)
+
+
+## Only from town, so it's no way out of a fight.
+@rpc("any_peer", "reliable")
+func _change_channel(number: int) -> void:
+	var hero: NetHero = _heroes.get(multiplayer.get_remote_sender_id())
+	if not hero or hero.fainted or number == hero.room.channel:
+		return
+	if not hero.in_town():
+		_tell(hero, "You can only change channel in town")
+		return
+	for room in _rooms:
+		if room.zone == hero.room.zone and room.channel == number:
+			if room.heroes.size() >= channel_size:
+				_tell(hero, "Channel %d is full" % number)
+			elif not hero.may_talk():
+				_tell(hero, "You're changing channel too fast")
+			else:
+				_put(hero, room, Player.WAKE_SPAWN)
+			return
 
 
 func _may_try(address: String) -> bool:
@@ -449,14 +566,14 @@ func _act(action: String, id: String) -> void:
 
 
 @rpc("any_peer", "unreliable_ordered")
-func _report(position: Vector3, yaw: float, anim: String, action_id: int, action_time: float) -> void:
+func _report(moves: int, position: Vector3, yaw: float, anim: String, action_id: int, action_time: float) -> void:
 	var player: Dictionary = players.get(multiplayer.get_remote_sender_id(), {})
 	if not is_server or player.is_empty():
 		return
 	if not position.is_finite() or not is_finite(yaw) or not is_finite(action_time) or not (anim in LOOPS or anim in ACTIONS):
 		return
 	var hero: NetHero = _heroes[multiplayer.get_remote_sender_id()]
-	if hero.fainted:
+	if hero.fainted or moves != hero.moves:
 		return
 	# Too far for the time since the last good report: ignore it.
 	var now := Time.get_ticks_msec()
@@ -467,6 +584,9 @@ func _report(position: Vector3, yaw: float, anim: String, action_id: int, action
 	var rolled: bool = anim == "Dodge_Forward" and action_id != player.action_id
 	_store(player, [position, yaw, anim, action_id, clampf(action_time, 0.1, 2.0)])
 	hero.follow(position, rolled)
+	var warp := Zones.warp_at(hero.room.zone, position)
+	if warp:
+		_put(hero, _find_room(hero, warp.to), warp.arrive)
 
 
 @rpc("any_peer", "reliable")
@@ -476,7 +596,7 @@ func _swing(ids: Array) -> void:
 		return
 	var struck := {}
 	for id in ids:
-		var monster: Monster = _server_monsters.get(id) if id is int else null
+		var monster: Monster = hero.room.monsters.get(id) if id is int else null
 		if monster and not struck.has(id) and monster.global_position.distance_to(hero.global_position) < Player.SWING_REACH + REACH_SLACK:
 			struck[id] = true
 			monster.take_hit(hero.data.hit_damage(), hero)
@@ -486,17 +606,19 @@ func _swing(ids: Array) -> void:
 func add_monster(monster: Monster) -> void:
 	monster.net_id = _next_monster
 	_next_monster += 1
-	_server_monsters[monster.net_id] = monster
-	for id in players:
+	var room: Room = monster.get_viewport()
+	room.monsters[monster.net_id] = monster
+	for id in room.heroes:
 		_monster_added.rpc_id(id, monster.net_id, _monster_info(monster))
 
 
-## Something visible happened to a monster: tell everyone.
+## Something visible happened to a monster: tell everyone in the room.
 func tell_monster(monster: Monster, event: String, value: Variant) -> void:
-	for id in players:
+	var room: Room = monster.get_viewport()
+	for id in room.heroes:
 		_monster_did.rpc_id(id, monster.net_id, event, value)
 	if event == "die":
-		_server_monsters.erase(monster.net_id)
+		room.monsters.erase(monster.net_id)
 
 
 func hurt_hero(hero: NetHero, damage: int) -> void:
@@ -507,6 +629,10 @@ func hurt_hero(hero: NetHero, damage: int) -> void:
 
 ## A fainted hero got up by the fountain.
 func wake_hero(hero: NetHero) -> void:
+	if hero.room.zone != "ravenfall":
+		_put(hero, _find_room(hero, "ravenfall"), Player.WAKE_SPAWN)
+		return
+	hero.global_position = Player.WAKE_SPAWN
 	var player: Dictionary = players[hero.peer]
 	player.position = Player.WAKE_SPAWN
 	player.anim = "Idle"
@@ -525,7 +651,7 @@ func reward_kill(monster: Monster, damage_by: Dictionary) -> void:
 		var people: Array = [side]
 		if side.party:
 			people = side.party.filter(func(member: NetHero) -> bool:
-				return damage_by.has(member) or member.global_position.distance_to(monster.global_position) < SHARE_RANGE)
+				return damage_by.has(member) or member.room == monster.get_viewport() and member.global_position.distance_to(monster.global_position) < SHARE_RANGE)
 		for member: NetHero in people:
 			_reward_hero(member, monster.data, float(damage[side]) / monster.data.max_hp, people.size())
 
@@ -642,7 +768,8 @@ func _leave_party(hero: NetHero) -> void:
 func _send_party(hero: NetHero) -> void:
 	if hero.party:
 		_party.rpc_id(hero.peer, hero.party.map(func(member: NetHero) -> Dictionary:
-			return {"id": member.peer, "name": players[member.peer].name, "level": member.data.level, "hp": member.data.hp, "max_hp": member.data.max_hp}))
+			return {"id": member.peer, "name": players[member.peer].name, "level": member.data.level, "hp": member.data.hp, "max_hp": member.data.max_hp,
+				"where": "" if member.room == hero.room else "%s, channel %d" % [Zones.ALL[member.room.zone].name, member.room.channel]}))
 
 
 func _monster_info(monster: Monster) -> Dictionary:
@@ -650,21 +777,22 @@ func _monster_info(monster: Monster) -> Dictionary:
 
 
 func _send_snapshot() -> void:
-	for id in players:
-		var states := []
-		for other in players:
-			if other != id:
-				var p: Dictionary = players[other]
-				states.append([other, p.position, p.yaw, p.anim, p.action_id, p.action_time])
-		if not states.is_empty():
-			_snapshot.rpc_id(id, states)
-		var near := []
-		for monster_id in _server_monsters:
-			var monster: Monster = _server_monsters[monster_id]
-			if monster.global_position.distance_to(players[id].position) < SIGHT:
-				near.append([monster_id, monster.global_position, monster.rotation.y])
-		if not near.is_empty():
-			_monster_snapshot.rpc_id(id, near)
+	for room in _rooms:
+		for id in room.heroes:
+			var states := []
+			for other in room.heroes:
+				if other != id:
+					var p: Dictionary = players[other]
+					states.append([other, p.position, p.yaw, p.anim, p.action_id, p.action_time])
+			if not states.is_empty():
+				_snapshot.rpc_id(id, states)
+			var near := []
+			for monster_id in room.monsters:
+				var monster: Monster = room.monsters[monster_id]
+				if monster.global_position.distance_to(players[id].position) < SIGHT:
+					near.append([monster_id, monster.global_position, monster.rotation.y])
+			if not near.is_empty():
+				_monster_snapshot.rpc_id(id, near)
 
 
 func _on_peer_disconnected(id: int) -> void:
@@ -674,10 +802,9 @@ func _on_peer_disconnected(id: int) -> void:
 	_leave_party(_heroes[id])
 	players.erase(id)
 	_store_db.save_hero(_heroes[id].account, _heroes[id].data.to_dict())
+	_take_out(_heroes[id])
 	_heroes[id].queue_free()
 	_heroes.erase(id)
-	for other in players:
-		_player_left.rpc_id(other, id)
 
 
 # --- Helpers ---

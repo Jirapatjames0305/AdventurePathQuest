@@ -2,7 +2,7 @@ extends Node
 ## GameManager — autoload singleton
 ## Holds the player's state and pays out kill rewards.
 
-const SCENE_RAVENFALL := "res://scenes/main.tscn"
+const SCENE_WORLD := "res://scenes/main.tscn"
 
 ## Part of the damage needed for a kill to count for quests and Power.
 const KILL_SHARE := 0.2
@@ -17,6 +17,9 @@ signal player_changed(result: Dictionary)
 
 ## Created at declaration so scenes entering the tree before _ready can read it.
 var player_data := PlayerData.new()
+## The zone the world scene shows, and where in it the hero appears.
+var zone := "ravenfall"
+var spawn := Player.WAKE_SPAWN
 
 
 func _ready() -> void:
@@ -31,7 +34,13 @@ func _ready() -> void:
 
 
 func goto_ravenfall() -> void:
-	get_tree().change_scene_to_file(SCENE_RAVENFALL)
+	goto_zone("ravenfall", Player.WAKE_SPAWN)
+
+
+func goto_zone(new_zone: String, at: Vector3) -> void:
+	zone = new_zone
+	spawn = at
+	get_tree().change_scene_to_file(SCENE_WORLD)
 
 
 ## Pays the player for a kill. `share` is their part of the damage dealt: EXP

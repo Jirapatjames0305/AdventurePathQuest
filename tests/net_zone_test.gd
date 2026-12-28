@@ -1,0 +1,63 @@
+extends "res://tests/net_test.gd"
+## Test for channels and warps online, with a server that has one place per
+## channel and a second player. Shares its helpers with net_test.gd.
+## Run: Godot --headless res://tests/net_zone_test.tscn
+
+
+func _ready() -> void:
+	result_file = "user://test_channel_result.json"
+	folder = "user://test_server_small"
+	address = "127.0.0.1:24598"
+	summary = "channels and warps work through the server"
+	_clean()
+	await get_tree().process_frame
+	get_tree().current_scene = null  # so zone changes don't free this test
+	_spawn("res://tests/net_server.tscn", "--small")
+	await _until(func() -> bool: return FileAccess.file_exists(folder + "/server.crt"), 20.0)
+	await _wait(1.0)
+	_check(await _join("Alice", "correct horse", true) == "", "should create an account: " + Net.last_error)
+	await _test_channels()
+	await _test_warp()
+	Net.leave()
+	_finish()
+
+
+## This server has one place per channel.
+func _test_channels() -> void:
+	_spawn("res://tests/net_bot.tscn", "--channel")
+	await _until(func() -> bool: return FileAccess.file_exists(result_file), 10.0)
+	await _wait(0.2)
+	var carol: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(result_file))
+	_check(carol.get("channel") == 2.0 and carol.get("players") == 0.0 and carol.get("monsters", 0) > 40, "the next player should get a channel of their own: %s" % carol)
+	_check(Net.channel == 1 and Net.players.is_empty(), "players in another channel shouldn't be visible")
+	Net.ask_channels()
+	await _until(func() -> bool: return not Net.channels.is_empty(), 3.0)
+	_check(Net.channels == [[1, 1], [2, 1]], "both channels should be listed: %s" % [Net.channels])
+	Net.change_channel(2)
+	await _wait(0.5)
+	_check(Net.channel == 1, "a full channel should refuse")
+	await _wait(4.0)
+	Net.change_channel(2)
+	await _until(func() -> bool: return Net.channel == 2 and get_tree().current_scene is Node3D, 5.0)
+	_check(Net.channel == 2 and Net.monsters.size() > 40, "should move to channel 2 once it has room")
+
+
+func _test_warp() -> void:
+	await _wait(0.5)
+	Net.request("accept", "alpha_hunt")  # puts us near the warp, see net_server.gd
+	await _until(func() -> bool: return GameManager.spawn.x > 200.0, 3.0)
+	await _wait(1.0)
+	var hero: Player = get_tree().get_first_node_in_group("player")
+	for i in 60:
+		if Net.zone == "caves":
+			break
+		hero.global_position += (Vector3(268, hero.global_position.y, -92) - hero.global_position).limit_length(0.2)
+		await _wait(0.03)
+	await _wait(0.8)
+	hero = get_tree().get_first_node_in_group("player")
+	_check(Net.zone == "caves" and hero.global_position.x > 1000.0 and Net.monsters.size() == 23, "the warp should lead to the caves: %s, %d monsters" % [Net.zone, Net.monsters.size()])
+	_check(get_tree().get_nodes_in_group("monster").size() == 23, "the caves' monsters should be drawn")
+	await _until(func() -> bool: return Net.zone == "ravenfall", 8.0)
+	await _wait(0.8)
+	hero = get_tree().get_first_node_in_group("player")
+	_check(Net.zone == "ravenfall" and not hero.fainted and hero.global_position.distance_to(Player.WAKE_SPAWN) < 2.0, "fainting in the caves should lead home")

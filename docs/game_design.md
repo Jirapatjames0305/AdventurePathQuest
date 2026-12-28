@@ -205,7 +205,7 @@ All numbers are starting values to tune by playtesting.
 | ✅ ON2 | **Shared monsters:** the server runs AI, damage, rewards, respawns | Two players fight the same wolf |
 | ✅ ON3 | **Accounts:** login and a database replace `user://save.json` | Progress follows the account to another computer |
 | ✅ ON4 | **Social:** chat, parties, shared EXP | A party hunts together |
-| ⬜ ON5 | **Zones and channels** | Walking through a warp moves the player to another zone |
+| ✅ ON5 | **Zones and channels** | Walking through a warp moves the player to another zone |
 
 **ON1, built 2026-12-28:** `scripts/net/net.gd` (server and client), `remote_players.gd`, `remote_player.gd`, test `tests/net_test.tscn` (starts a real server and a second player).
 
@@ -232,10 +232,29 @@ All numbers are starting values to tune by playtesting.
 
 **ON4, built 2026-12-28:** chat and parties, `scripts/ui/social_hud.gd`; the rules run on the server in `scripts/net/net.gd`.
 
-- **Chat:** Enter to type, Enter to send, Esc to cancel; the hero stands still meanwhile. The button beside the box switches between everyone on the server and the party. 120 characters, 5 messages (or invitations) per 10 seconds. Nothing is stored.
-- **Party:** up to 4. F6 lists the players online with Invite; an invitation lasts 30 seconds. The leader (👑) invites and removes; if the leader leaves, the next member leads. A party ends when one member is left, and a player who disconnects leaves it.
+- **Chat:** Enter to type, Enter to send, Esc to cancel; the hero stands still meanwhile. The button beside the box switches between everyone on the server (all zones) and the party. 120 characters, 5 messages (or invitations) per 10 seconds. Nothing is stored.
+- **Party:** up to 4. F6 lists the players in the same channel with Invite; an invitation lasts 30 seconds. The leader (👑) invites and removes; if the leader leaves, the next member leads. A party ends when one member is left, and a player who disconnects leaves it.
 - **Shared reward (proposed, tune after playtests):** the party counts as one fighter against other players, so its members' damage is added up. That share is split equally between the members who fought or are within 50 m, and EXP gets +10% per extra member (two get 55% each, four get 32.5% each). Gold has no bonus. The level-gap rule then applies to each member separately. Quests and first-kill Power count for all of them if the party did enough damage.
 - **Before a public launch:** mute, report and a word filter for chat.
+
+**ON5, built 2026-12-28:** the server runs *rooms* (`scripts/net/room.gd`): one channel of one zone, each with its own physics world, heroes and monsters. Players only see, meet and fight others in the same room. Tests: `tests/zone_test.tscn` (offline), `tests/net_zone_test.tscn` (online).
+
+- **Zones** are listed with their warps in `scripts/world/zones.gd`. Each has its own stretch of coordinates. `scenes/main.tscn` is the scene for every zone; `scripts/world/world.gd` swaps the town for the zone's region.
+- **Ravenfall and Blackwood stay one zone,** so walking from the fountain into the forest still has no loading screen.
+- **Crystal Caves** (`crystal_caves.gd`), the second zone: 23 monsters in 6 camps, 2 chests, no boss yet. The warp is deep in Blackwood, past the bat camp in the far south-east. No level is required.
+
+| Crystal Caves monster (starting values) | Level | HP | Power | EXP | Gold |
+|---|---|---|---|---|---|
+| Crystal Slime | 11 | 100 | 85 | 145 | 28 |
+| Cave Bat | 12 | 85 | 90 | 155 | 30 |
+| Crystal Beetle | 13 | 150 | 100 | 185 | 36 |
+| Cave Spider | 14 | 130 | 110 | 205 | 40 |
+| Crystal Bear | 15 | 220 | 125 | 250 | 50 |
+
+- **Warps:** walk into the ring. Online the server checks the hero really stands there. Fainting in any zone leads back to the fountain, and a login always starts there.
+- **Channels:** 40 players each. When all channels of a zone are full, the server opens another. A hero goes to the channel of their party if it has room, else keeps the same number. F6 lists the channels; changing is only possible in town, so it's no way out of a fight. The Alpha Wolf lives in each channel separately.
+- **Across rooms:** chat to everyone and party chat work everywhere, and the party's HP bars show where a member is. Kills are shared only with members in the same room or who helped fight.
+- **Limits:** one server process holds at most 120 players. That number has not been load-tested.
 
 **Sharing a kill (user, 2026-12-28):** players may compete for the same monster; the reward follows the damage.
 

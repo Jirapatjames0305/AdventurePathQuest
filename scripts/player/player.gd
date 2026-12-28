@@ -57,6 +57,7 @@ func _ready() -> void:
 func _enter_tree() -> void:
 	# Set before Model's _ready so it loads the chosen hero only once.
 	$Model.character_id = GameManager.player_data.character_id
+	position = GameManager.spawn
 
 
 ## Unhandled, so clicks on buttons and panels don't swing the weapon.
@@ -73,6 +74,12 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if fainted:
 		return
+	if not Net.online:  # online the server moves heroes between zones
+		var warp := Zones.warp_at(GameManager.zone, global_position)
+		if warp:
+			set_physics_process(false)
+			GameManager.goto_zone(warp.to, warp.arrive)
+			return
 	if in_town() != _was_in_town:
 		_was_in_town = not _was_in_town
 		if _was_in_town:
@@ -224,9 +231,15 @@ func _faint() -> void:
 	_impact_left = 0.0
 	GameManager.player_data.hp = 1
 	model.play("Death_A")
-	await get_tree().create_timer(FAINT_TIME).timeout
-	global_position = WAKE_SPAWN
-	fainted = false
+	get_tree().create_timer(FAINT_TIME).timeout.connect(_wake)
+
+
+func _wake() -> void:
+	if GameManager.zone == "ravenfall":
+		global_position = WAKE_SPAWN
+		fainted = false
+	elif not Net.online:  # online the server sends the hero home
+		GameManager.goto_ravenfall()
 
 
 func _nearest_monster() -> Monster:

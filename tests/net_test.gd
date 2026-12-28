@@ -5,7 +5,11 @@ extends Node
 ## to cheat, and player A's hero survives a server crash.
 ## Run: Godot --headless res://tests/net_test.tscn
 
-const RESULT := "user://test_bot_result.json"
+var result_file := "user://test_bot_result.json"
+var folder := "user://test_server"
+var address := "127.0.0.1:24599"
+
+var summary := "accounts, cheats and shared fights work through the server"
 
 var _ok := true
 var _processes: Array[int] = []
@@ -16,7 +20,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	get_tree().current_scene = null  # losing the server changes the scene
 	_spawn("res://tests/net_server.tscn")
-	await _until(func() -> bool: return FileAccess.file_exists("user://test_server/server.crt"), 20.0)
+	await _until(func() -> bool: return FileAccess.file_exists(folder + "/server.crt"), 20.0)
 	await _wait(1.0)
 	_check(await _join("Al ice", "correct horse", true) != "", "a name with a space should be refused")
 	_check(await _join("Alice", "short", true) != "", "a short password should be refused")
@@ -49,10 +53,10 @@ func _ready() -> void:
 
 	# The same account can't play twice.
 	_spawn("res://tests/net_bot.tscn", "--twice")
-	await _until(func() -> bool: return FileAccess.file_exists(RESULT), 10.0)
+	await _until(func() -> bool: return FileAccess.file_exists(result_file), 10.0)
 	await _wait(0.2)
-	_check("already playing" in FileAccess.get_file_as_string(RESULT), "a second login should be refused: " + FileAccess.get_file_as_string(RESULT))
-	DirAccess.remove_absolute(RESULT)
+	_check("already playing" in FileAccess.get_file_as_string(result_file), "a second login should be refused: " + FileAccess.get_file_as_string(result_file))
+	DirAccess.remove_absolute(result_file)
 
 	# Player B arrives, walks about and kills it.
 	_spawn("res://tests/net_bot.tscn")
@@ -98,7 +102,7 @@ func _ready() -> void:
 	await _until(func() -> bool: return Net.players.is_empty(), 10.0)
 	_check(Net.players.is_empty(), "they should disappear on leaving")
 	_check(info.position.distance_to(Player.WAKE_SPAWN) > 2.0 and info.position.distance_to(Player.WAKE_SPAWN) < 12.0, "B should walk on from the fountain, at %s" % info.position)
-	var bot: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(RESULT))
+	var bot: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(result_file))
 	_check(bot.get("exp") == 53.0 and bot.get("gold") == 22.0, "B did 2/3: expected 53 EXP and 22 gold, got %s" % bot)
 	_check(bot.get("shared") == {"exp": 97.0, "gold": 31.0}, "B should get the same share: %s" % bot)
 	_check(bot.get("cheated") == {"gold": 31.0, "items": 0.0, "armed": false, "chests": 0.0, "accepted": true}, "cheats should change nothing: %s" % bot)
@@ -126,25 +130,25 @@ func _ready() -> void:
 	after.erase("hp")
 	_check(after == before, "the hero should survive a restart:\n%s\n%s" % [before, after])
 	Net.leave()
-	_check(not "correct horse" in FileAccess.get_file_as_bytes("user://test_server/server.db").get_string_from_ascii(), "no plain password in the database")
+	_check(not "correct horse" in FileAccess.get_file_as_bytes(folder + "/server.db").get_string_from_ascii(), "no plain password in the database")
 	_finish()
 
 
 ## Returns the reason it failed, or "".
 func _join(player_name: String, password: String, create := false) -> String:
-	Net.join_server("127.0.0.1:24599", player_name, password, create)
+	Net.join_server(address, player_name, password, create)
 	await _until(func() -> bool: return Net.online or Net.last_error != "", 15.0)
 	return "" if Net.online else Net.last_error + ("" if Net.last_error != "" else "no answer")
 
 
 func _clean() -> void:
-	if FileAccess.file_exists(RESULT):
-		DirAccess.remove_absolute(RESULT)
-	if not DirAccess.dir_exists_absolute("user://test_server"):
+	if FileAccess.file_exists(result_file):
+		DirAccess.remove_absolute(result_file)
+	if not DirAccess.dir_exists_absolute(folder):
 		return
-	for file in DirAccess.get_files_at("user://test_server"):
-		DirAccess.remove_absolute("user://test_server/" + file)
-	DirAccess.remove_absolute("user://test_server")
+	for file in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder + "/" + file)
+	DirAccess.remove_absolute(folder)
 
 
 func _spawn(scene: String, arg := "") -> void:
@@ -166,7 +170,7 @@ func _finish() -> void:
 			OS.kill(id)
 	_clean()
 	if _ok:
-		print("[TEST] PASS — accounts, cheats and shared fights work through the server")
+		print("[TEST] PASS — " + summary)
 	get_tree().quit(0 if _ok else 1)
 
 

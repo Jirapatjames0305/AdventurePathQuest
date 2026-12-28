@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## Online only: chat (Enter), the party's HP bars, invitations, and the list
-## of players to invite (F6).
+## of channels and players to invite (F6).
 
 const CHAT_LINES := 60
 const COLORS := {"all": Color(0.95, 0.93, 0.86), "party": Color(0.55, 0.85, 1.0), "system": Color(1.0, 0.82, 0.45)}
@@ -18,6 +18,7 @@ var _invite_text: Label
 var _invite_timer: Timer
 var _window: PanelContainer
 var _window_list: VBoxContainer
+var _window_title: Label
 var _listed := ""
 
 
@@ -110,6 +111,10 @@ func _refresh_party() -> void:
 		label.text = "%s%s  Lv.%d" % ["👑 " if member == Net.party[0] else "", member.name, member.level]
 		label.add_theme_font_size_override("font_size", 22)
 		_party_box.add_child(label)
+		if member.where != "":
+			var where := Label.new()
+			where.text = "📍 " + member.where
+			_party_box.add_child(where)
 		var bar := ProgressBar.new()
 		bar.custom_minimum_size = Vector2(240, 14)
 		bar.show_percentage = false
@@ -134,6 +139,8 @@ func _answer(accept: bool) -> void:
 
 func toggle_window() -> void:
 	_window.visible = not _window.visible
+	if _window.visible:
+		Net.ask_channels()
 	_listed = ""
 
 
@@ -141,15 +148,21 @@ func toggle_window() -> void:
 func _refresh_window() -> void:
 	var me := multiplayer.get_unique_id()
 	var member_ids := Net.party.map(func(member: Dictionary) -> int: return member.id)
-	var listed := str([Net.players.keys(), member_ids])
+	var hero: Player = get_tree().get_first_node_in_group("player")
+	var in_town := hero.in_town()
+	var listed := str([Net.players.keys(), member_ids, Net.channels, in_town])
 	if listed == _listed:
 		return
 	_listed = listed
 	for child in _window_list.get_children():
 		child.queue_free()
+	_window_title.text = "👥 %s, channel %d" % [Zones.ALL[Net.zone].name, Net.channel]
+	for entry in Net.channels:
+		if entry[0] != Net.channel:
+			_add_row("Channel %d  (%d players)" % entry, "Move" if in_town else "", Net.change_channel.bind(entry[0]))
 	var leading: bool = member_ids.is_empty() or member_ids[0] == me
 	if Net.players.is_empty():
-		_add_row("Nobody else is online", "", Callable())
+		_add_row("Nobody else is in this channel", "", Callable())
 	for id in Net.players:
 		if id in member_ids:
 			_add_row("👥 " + Net.players[id].name, "Remove" if leading else "", Net.party_do.bind("remove", id))
@@ -252,10 +265,9 @@ func _build_window() -> void:
 	add_child(_window)
 	var box := VBoxContainer.new()
 	_window.add_child(box)
-	var title := Label.new()
-	title.text = "👥 Players online"
-	title.add_theme_font_size_override("font_size", 26)
-	box.add_child(title)
+	_window_title = Label.new()
+	_window_title.add_theme_font_size_override("font_size", 26)
+	box.add_child(_window_title)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(460, 320)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

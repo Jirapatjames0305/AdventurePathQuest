@@ -40,6 +40,7 @@ const CAMPS := [
 const TRAILS := [
 	[Vector2(92, 0), 0], [Vector2(96, 0), 1], [1, 2], [0, 3], [Vector2(140, 0), 4],
 	[Vector2(140, 0), 5], [3, 6], [4, 7], [5, 8], [7, 9], [4, 10], [5, 11], [8, 12], [10, 13], [11, 13],
+	[12, Vector2(268, -92)],  # to the Crystal Caves
 ]
 
 ## The boss appears once this many of each have been defeated.
@@ -60,6 +61,18 @@ const TRUNK := Color(0.4, 0.27, 0.16)
 const LEAVES := [Color(0.24, 0.45, 0.2), Color(0.3, 0.52, 0.24), Color(0.2, 0.4, 0.19), Color(0.36, 0.56, 0.27)]
 const PINES := [Color(0.16, 0.34, 0.2), Color(0.2, 0.4, 0.24), Color(0.14, 0.3, 0.18)]
 const MUSHROOM := [Color(0.55, 0.85, 1.0), Color(0.85, 0.6, 1.0), Color(1.0, 0.7, 0.45)]
+
+## What to build; other zones (see crystal_caves.gd) set their own.
+var zone := "ravenfall"
+var bounds := BOUNDS
+## Everything the hero may walk in.
+var walkable := WORLD
+var camp_list := CAMPS
+var trail_list := TRAILS
+var chest_list := CHESTS
+var floor_colors := FLOOR
+var trail_color := DIRT
+var map_color := Color(0.3, 0.44, 0.26)
 
 ## Every tree: [world position, TreeFactory.Kind] — read by the minimap.
 var trees: Array = []
@@ -94,6 +107,8 @@ func _ready() -> void:
 	_build_trees()
 	_build_undergrowth()
 	_build_boundary()
+	for warp in Zones.ALL[zone].warps:
+		add_child(Warp.create(warp))
 
 
 func _process(_delta: float) -> void:
@@ -106,7 +121,7 @@ func _process(_delta: float) -> void:
 
 
 func _camp_point(ref) -> Vector2:
-	return ref if ref is Vector2 else CAMPS[ref][1]
+	return ref if ref is Vector2 else camp_list[ref][1]
 
 
 # --- Ground and trails ---
@@ -115,8 +130,8 @@ func _build_floor() -> void:
 	var noise := FastNoiseLite.new()
 	noise.frequency = 0.02
 	var ramp := Gradient.new()
-	ramp.set_color(0, FLOOR[0])
-	ramp.set_color(1, FLOOR[1])
+	ramp.set_color(0, floor_colors[0])
+	ramp.set_color(1, floor_colors[1])
 	var texture := NoiseTexture2D.new()
 	texture.noise = noise
 	texture.color_ramp = ramp
@@ -128,18 +143,18 @@ func _build_floor() -> void:
 	material.uv1_world_triplanar = true
 	material.uv1_scale = Vector3.ONE / 48.0
 	var plane := PlaneMesh.new()
-	plane.size = BOUNDS.size + Vector2(30, 30)
+	plane.size = bounds.size + Vector2(30, 30)
 	var floor := MeshInstance3D.new()
 	floor.mesh = plane
 	floor.material_override = material
-	floor.position = Vector3(BOUNDS.get_center().x + 8, 0.006, BOUNDS.get_center().y)
+	floor.position = Vector3(bounds.get_center().x + 8, 0.006, bounds.get_center().y)
 	add_child(floor)
 
 
 ## Dirt trails as rows of flattened discs, gently curved.
 func _build_trails() -> void:
 	var dirt := StandardMaterial3D.new()
-	dirt.albedo_color = DIRT
+	dirt.albedo_color = trail_color
 	dirt.roughness = 1.0
 	var disc := CylinderMesh.new()
 	disc.top_radius = 1.6
@@ -147,7 +162,7 @@ func _build_trails() -> void:
 	disc.height = 0.02
 	disc.radial_segments = 28
 	var transforms: Array[Transform3D] = []
-	for trail in TRAILS:
+	for trail in trail_list:
 		var a := _camp_point(trail[0])
 		var b := _camp_point(trail[1])
 		trails.append([a, b])
@@ -158,7 +173,7 @@ func _build_trails() -> void:
 			var t := float(i) / steps
 			var p := a.lerp(b, t) + normal * sin(t * PI) * minf(length * 0.08, 6.0)
 			transforms.append(Transform3D(Basis().scaled(Vector3(1.0, 1.0, 1.2)), Vector3(p.x, 0.012, p.y)))
-	for camp in CAMPS:
+	for camp in camp_list:
 		var c: Vector2 = camp[1]
 		var r := CLEARING_RADIUS * (1.5 if camp[0] == "alpha_wolf" else 1.0) / 1.6
 		transforms.append(Transform3D(Basis().scaled(Vector3(r, 1.0, r)), Vector3(c.x, 0.011, c.y)))
@@ -170,7 +185,7 @@ func _build_trails() -> void:
 func _build_camps() -> void:
 	var stone := StandardMaterial3D.new()
 	stone.albedo_color = Color(0.56, 0.54, 0.5)
-	for camp in CAMPS:
+	for camp in camp_list:
 		var enemy: EnemyData = load("res://data/enemies/%s.tres" % camp[0])
 		var center := Vector3(camp[1].x, 0, camp[1].y)
 		var boss: bool = camp[0] == "alpha_wolf"
@@ -258,14 +273,14 @@ func _spawn_boss() -> void:
 
 
 static func chest_spec(id: String) -> Array:
-	for spec in CHESTS:
+	for spec in CHESTS + CrystalCaves.CAVE_CHESTS:
 		if spec[0] == id:
 			return spec
 	return []
 
 
 func _build_chests() -> void:
-	for spec in CHESTS:
+	for spec in chest_list:
 		var chest := WorldChest.new()
 		chest.id = spec[0]
 		chest.position = Vector3(spec[1].x, 0, spec[1].y)
@@ -309,11 +324,14 @@ func _camp_sign(enemy: EnemyData, center: Vector3, count: int, boss: bool) -> La
 # --- Trees ---
 
 func _blocked(p: Vector2, clearance: float) -> bool:
-	if p.x < BOUNDS.position.x - 4.0:
+	if p.x < bounds.position.x - 4.0:
 		return true
 	if p.x < ROAD_END_X + 6.0 and absf(p.y) < 7.0:
 		return true  # the road from the gate
-	for camp in CAMPS:
+	for warp in Zones.ALL[zone].warps:
+		if p.distance_to(Vector2(warp.at.x, warp.at.z)) < 5.0 + clearance:
+			return true
+	for camp in camp_list:
 		var r := CLEARING_RADIUS * (1.6 if camp[0] == "alpha_wolf" else 1.0)
 		if p.distance_to(camp[1]) < r + clearance:
 			return true
@@ -321,6 +339,10 @@ func _blocked(p: Vector2, clearance: float) -> bool:
 		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, seg[0], seg[1])) < TRAIL_CLEARANCE + clearance:
 			return true
 	return false
+
+
+func _random_point() -> Vector2:
+	return Vector2(_rng.randf_range(bounds.position.x, bounds.end.x), _rng.randf_range(bounds.position.y, bounds.end.y))
 
 
 func _build_trees() -> void:
@@ -334,7 +356,7 @@ func _build_trees() -> void:
 	var cone_col: Array[Color] = []
 	while count < TREE_TARGET and tries < TREE_TARGET * 8:
 		tries += 1
-		var p := Vector2(_rng.randf_range(BOUNDS.position.x, BOUNDS.end.x), _rng.randf_range(BOUNDS.position.y, BOUNDS.end.y))
+		var p := _random_point()
 		if _blocked(p, 1.0) or _crowded(placed, p):
 			continue
 		var cell := Vector2i(floori(p.x / 6.0), floori(p.y / 6.0))
@@ -417,7 +439,7 @@ func _build_undergrowth() -> void:
 	var cap_xf: Array[Transform3D] = []
 	var cap_col: Array[Color] = []
 	for i in 260:
-		var p := Vector2(_rng.randf_range(BOUNDS.position.x, BOUNDS.end.x), _rng.randf_range(BOUNDS.position.y, BOUNDS.end.y))
+		var p := _random_point()
 		if _blocked(p, -2.0):
 			continue
 		var at := Vector3(p.x, 0, p.y)
@@ -454,10 +476,10 @@ func _build_undergrowth() -> void:
 ## Invisible walls round the whole walkable world (town + forest).
 func _build_boundary() -> void:
 	var walls := [
-		[Vector3(WORLD.size.x, 6, 2), Vector3(WORLD.get_center().x, 3, WORLD.position.y)],
-		[Vector3(WORLD.size.x, 6, 2), Vector3(WORLD.get_center().x, 3, WORLD.end.y)],
-		[Vector3(2, 6, WORLD.size.y), Vector3(WORLD.position.x, 3, WORLD.get_center().y)],
-		[Vector3(2, 6, WORLD.size.y), Vector3(WORLD.end.x, 3, WORLD.get_center().y)],
+		[Vector3(walkable.size.x, 6, 2), Vector3(walkable.get_center().x, 3, walkable.position.y)],
+		[Vector3(walkable.size.x, 6, 2), Vector3(walkable.get_center().x, 3, walkable.end.y)],
+		[Vector3(2, 6, walkable.size.y), Vector3(walkable.position.x, 3, walkable.get_center().y)],
+		[Vector3(2, 6, walkable.size.y), Vector3(walkable.end.x, 3, walkable.get_center().y)],
 	]
 	for wall in walls:
 		var shape := CollisionShape3D.new()

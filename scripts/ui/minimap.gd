@@ -28,7 +28,6 @@ const PLAYER := Color(1.0, 0.97, 0.85)
 ## Tree dots by TreeFactory.Kind (leafy, pine, blossom) and their radius in metres.
 const TREE_COLORS := [Color(0.27, 0.5, 0.22), Color(0.16, 0.36, 0.2), Color(0.96, 0.66, 0.76)]
 const TREE_RADIUS := 1.6
-const FOREST := Color(0.3, 0.44, 0.26)
 const DIRT := Color(0.66, 0.54, 0.38)
 const CAMP := Color(0.95, 0.35, 0.3)
 const BOSS := Color(0.75, 0.15, 0.55)
@@ -53,6 +52,7 @@ var _focus := Vector2.ZERO
 var _town_view := []
 var _forest_view := []
 var _forest := PackedVector2Array()
+var _forest_color: Color
 var _trails: Array = []  # [Vector2, Vector2] map space
 ## Each: {"at": Vector2, "label": String, "boss": bool}
 var _camps: Array[Dictionary] = []
@@ -168,7 +168,8 @@ func _collect() -> void:
 			pond.append(_uv(park.to_global(Vector3(cos(a) * Park.POND_RADII.x, 0, sin(a) * Park.POND_RADII.y))))
 		_ponds.append(pond)
 	for forest in get_tree().get_nodes_in_group("forest_region"):
-		var r: Rect2 = forest.BOUNDS
+		var r: Rect2 = forest.bounds
+		_forest_color = forest.map_color
 		_forest_view = _fit(r.grow_individual(-2, 2, 2, 2))
 		for c in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
 			_forest.append(_uv(Vector3(c.x, 0, c.y)))
@@ -208,7 +209,7 @@ func _draw_map() -> void:
 	var center := size / 2.0
 	_map.draw_set_transform(center - _focus * _scale, 0.0, Vector2.ONE * _scale)
 	if not _forest.is_empty():
-		_map.draw_colored_polygon(_forest, FOREST)
+		_map.draw_colored_polygon(_forest, _forest_color)
 	for trail in _trails:
 		_map.draw_line(trail[0], trail[1], DIRT, 3.0)
 	_map.draw_colored_polygon(_wall, GRASS)

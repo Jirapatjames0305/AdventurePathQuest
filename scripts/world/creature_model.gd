@@ -20,6 +20,12 @@ const KINDS := {
 	"treant": {"fur": Color(0.42, 0.3, 0.19), "belly": Color(0.32, 0.55, 0.25), "eye": Color(1.0, 0.85, 0.3), "scale": 1.3},
 	"bat": {"fur": Color(0.3, 0.24, 0.32), "belly": Color(0.5, 0.38, 0.45), "eye": Color(1.0, 0.85, 0.3), "scale": 0.9},
 	"beetle": {"fur": Color(0.18, 0.45, 0.32), "belly": Color(0.15, 0.15, 0.17), "eye": Color(0.9, 0.9, 0.5), "scale": 1.1},
+	# Recoloured for the Crystal Caves; "base" is the shape.
+	"crystal_slime": {"base": "slime", "fur": Color(0.35, 0.65, 1.0), "belly": Color(0.75, 0.92, 1.0), "eye": Color(0.08, 0.1, 0.2), "scale": 1.25},
+	"cave_bat": {"base": "bat", "fur": Color(0.55, 0.5, 0.75), "belly": Color(0.75, 0.65, 0.85), "eye": Color(0.4, 1.0, 0.9), "scale": 1.1},
+	"crystal_beetle": {"base": "beetle", "fur": Color(0.55, 0.3, 0.8), "belly": Color(0.22, 0.2, 0.3), "eye": Color(0.5, 1.0, 0.95), "scale": 1.3},
+	"cave_spider": {"base": "spider", "fur": Color(0.75, 0.75, 0.85), "belly": Color(0.4, 0.75, 0.9), "eye": Color(0.3, 0.9, 1.0), "scale": 1.3},
+	"crystal_bear": {"base": "bear", "fur": Color(0.35, 0.45, 0.65), "belly": Color(0.6, 0.8, 0.95), "eye": Color(0.5, 1.0, 1.0), "scale": 1.7},
 }
 
 var _body: Node3D
@@ -35,7 +41,7 @@ func _ready() -> void:
 	var data: Dictionary = KINDS.get(kind, KINDS.wolf)
 	_body = Node3D.new()
 	add_child(_body)
-	match kind:
+	match data.get("base", kind):
 		"boar": _build_boar(data)
 		"slime": _build_slime(data)
 		"shroom": _build_shroom(data)
@@ -53,8 +59,9 @@ func _process(delta: float) -> void:
 	if _dead:
 		return
 	_time += delta
-	var base: float = KINDS.get(kind, KINDS.wolf).scale
-	match kind:
+	var data: Dictionary = KINDS.get(kind, KINDS.wolf)
+	var base: float = data.scale
+	match data.get("base", kind):
 		"slime":
 			var squash := sin(_time * 3.2) * 0.12
 			_body.scale = Vector3(base * (1.0 - squash * 0.5), base * (1.0 + squash), base * (1.0 - squash * 0.5))
