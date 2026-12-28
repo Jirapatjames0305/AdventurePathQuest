@@ -5,7 +5,7 @@ extends Node3D
 ## shroom (walking mushroom), spider, bear, treant, bat, beetle.
 ## Faces +Z. Idle breathing / head bob (slimes squash, bats hover and flap),
 ## plus tween-driven attack (lunge), hit (recoil + red flash) and death
-## (topple + sink) for the combat stage.
+## (topple + sink).
 
 @export var kind := "wolf"
 

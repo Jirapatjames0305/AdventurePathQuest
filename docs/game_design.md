@@ -78,7 +78,7 @@ The old gate trigger that opened the world map is gone; walking out of the gate 
 | ✅ OW3 | **Monster AI:** wander, aggro, chase, telegraphed attack, leash, HP bars, hit reactions, death | A wolf notices you, attacks, and can be killed |
 | ✅ OW4 | **Rewards & death:** gold / EXP / Power / quest progress on kill, level-up burst, respawn timers (faint → wake in town was built in OW3) | A full hunt loop works with the guild quests |
 | ✅ OW5 | **Boss & treasure:** Alpha Wolf lair with its unlock rule, boss attack pattern, world chests opened with F | Boss fight works; chests give their rewards once |
-| ⬜ OW6 | **Clean-up:** remove the combat scene, node map logic and world-map travel that no longer apply; update tests to the new loop | Old turn-based code is gone; tests cover the real-time loop |
+| ✅ OW6 | **Clean-up:** remove the combat scene, node map logic and world-map travel that no longer apply; update tests to the new loop | Old turn-based code is gone; tests cover the real-time loop |
 
 ### Reference games (2026-10-20): Genshin, Yulgang, Ragnarok, Cabal
 
@@ -124,7 +124,6 @@ All numbers are starting values to tune by playtesting.
 - Saves level, EXP, Power, HP, gold, items, equipment, quests, chests and boss state.
 - Loading always starts the hero in town.
 - **Built 2026-12-28:** `scripts/systems/save_manager.gd`, one slot in `user://save.json`, test `tests/save_test.tscn`. It also saves on the first kill of each kind and on opening a chest; the timer is 60 s. The start screen offers Continue, and New Game asks before replacing a save. An unreadable save is kept as `save.json.broken`.
-- Not saved: the old node map's progress, which goes away in OW6.
 
 **Offline hunting (after save):** before quitting, the player sends the hero to a camp. Nothing runs while the game is closed; the next launch works out the result from the elapsed time and shows a summary to claim.
 
@@ -182,7 +181,7 @@ All numbers are starting values to tune by playtesting.
 | Slam | 1.1 s, red circle of 4 m | ×2 (18) | Leave the circle or roll as it lands |
 | Charge | 0.9 s, red lane of 9 m | ×1.5 (14) | Step out of the lane |
 
-- **HP is 600** (was 90): real-time hits would have ended the fight in seconds. The old turn-based boss fight shares this data and is now close to unwinnable; it goes away in OW6.
+- **HP is 600** (was 90): real-time hits would have ended the fight in seconds.
 - **Chests:** five, in camp clearings, opened once with F.
 
 | Chest | Gold | Item |
@@ -197,7 +196,7 @@ All numbers are starting values to tune by playtesting.
 
 ### Open questions
 
-- Keep the painted world map as a **fast-travel / overview** screen (e.g. on M), or remove it?
+- Is a **fast-travel / overview** map (e.g. on M) wanted later? The painted one was removed in OW6 because it only led to the old scenes; it is in git history (`scripts/world/world_map.gd`).
 - Hero attack style per class (Knight melee arc, Mage projectile…) or one melee attack for all for now?
 
 ---
@@ -276,6 +275,6 @@ Each step has a **goal**, a **change**, and a **done check**. ⬜ = not started,
 ### Working rules
 
 - Do one step at a time, and only move on after reviewing the screenshot.
-- Every step must keep `tests/loop_test.tscn` passing.
+- Every step must keep all tests in `tests/` passing.
 - When a step is done, tick ✅ in this table and add the date.
 - Any step can be tweaked or reordered after review.

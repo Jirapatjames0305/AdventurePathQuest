@@ -302,13 +302,6 @@ size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 20
 text = "🎒 Bag"
 
-[node name="ForestButton" type="Button" parent="RavenfallUI/ActionBar"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 20
-text = "🌲 Enter Blackwood"
-
 [node name="ShopPanel" type="PanelContainer" parent="RavenfallUI"]
 unique_name_in_owner = true
 visible = false

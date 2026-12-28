@@ -1,12 +1,11 @@
 extends CanvasLayer
-## Ravenfall town UI overlay — stats, rest, shops, bag, forest entrance.
+## Ravenfall town UI overlay — stats, rest, shops, bag.
 
 @onready var stats_label: Label = %StatsLabel
 @onready var rest_button: Button = %RestButton
 @onready var potion_shop_button: Button = %PotionShopButton
 @onready var blacksmith_button: Button = %BlacksmithButton
 @onready var bag_button: Button = %BagButton
-@onready var forest_button: Button = %ForestButton
 @onready var shop_panel: PanelContainer = %ShopPanel
 @onready var shop_title: Label = %ShopTitle
 @onready var shop_gold: Label = %ShopGold
@@ -19,7 +18,6 @@ func _ready() -> void:
 	potion_shop_button.pressed.connect(_open_shop.bind("potion"))
 	blacksmith_button.pressed.connect(_open_shop.bind("smith"))
 	bag_button.pressed.connect(_open_bag)
-	forest_button.pressed.connect(GameManager.goto_blackwood)
 	close_shop_button.pressed.connect(shop_panel.hide)
 	shop_panel.hide()
 	_refresh()

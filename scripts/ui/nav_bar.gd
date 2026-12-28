@@ -1,6 +1,6 @@
 extends CanvasLayer
-## Bottom navbar: F1–F10 (or click) open everything that was hidden from the
-## town screen — status, bag, rest, the old shops, the world map — and
+## Bottom navbar: F1–F5 and F7–F10 (or click) open everything that was hidden from the
+## town screen — status, bag, rest, the shops — and
 ## toggle the design/HUD layers (grid, coordinates, minimap, compass).
 ## Toggle buttons show as pressed while their layer is on.
 
@@ -15,7 +15,6 @@ const ITEMS := [
 	[KEY_F3, "🛏️ Rest", "rest", false],
 	[KEY_F4, "🧪 Potions", "potion", false],
 	[KEY_F5, "⚒️ Smith", "smith", false],
-	[KEY_F6, "🗺️ World", "world", false],
 	[KEY_F7, "🗺️ Grid", "grid", true],
 	[KEY_F8, "📍 Coords", "coords", true],
 	[KEY_F9, "🧭 Minimap", "minimap", true],
@@ -74,7 +73,6 @@ func _run(action: String) -> void:
 			_town_ui.rest()
 			var player := GameManager.player_data
 			show_toast("🛏️ Rested — HP %d/%d" % [player.hp, player.max_hp])
-		"world": GameManager.goto_world_map()
 		"grid": _grid.set_grid_visible(not _grid.visible)
 		"coords": _grid.set_coords_visible(not _grid.coords_visible())
 		"minimap": _minimap.visible = not _minimap.visible

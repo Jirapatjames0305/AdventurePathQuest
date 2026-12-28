@@ -1,24 +1,13 @@
 extends Node
 ## GameManager — autoload singleton
-## Holds global game state and drives the core loop:
-## Ravenfall -> Blackwood -> Enemy Selection -> Auto Combat -> Reward -> Ravenfall
+## Holds the player's state and pays out kill rewards.
 
 const SCENE_RAVENFALL := "res://scenes/main.tscn"
-const SCENE_BLACKWOOD := "res://scenes/world/forest/blackwood.tscn"
-const SCENE_COMBAT := "res://scenes/combat/combat.tscn"
-const SCENE_WORLD_MAP := "res://scenes/world/world_map.tscn"
 
 signal enemy_defeated(enemy: EnemyData)
 
-## Where the hero appears when Ravenfall loads: "" = by the fountain,
-## "gate" = just inside the town gate (coming back from the world map).
-var town_entry := ""
-
 ## Created at declaration so scenes entering the tree before _ready can read it.
 var player_data := PlayerData.new()
-
-## Enemy chosen in Blackwood, consumed by the combat scene.
-var current_enemy: EnemyData
 
 
 func _ready() -> void:
@@ -32,23 +21,8 @@ func _ready() -> void:
 	])
 
 
-func goto_ravenfall(entry := "") -> void:
-	town_entry = entry
+func goto_ravenfall() -> void:
 	get_tree().change_scene_to_file(SCENE_RAVENFALL)
-
-
-func goto_world_map() -> void:
-	get_tree().change_scene_to_file(SCENE_WORLD_MAP)
-
-
-func goto_blackwood() -> void:
-	get_tree().change_scene_to_file(SCENE_BLACKWOOD)
-
-
-func start_combat(enemy: EnemyData, node_id: String = "") -> void:
-	current_enemy = enemy
-	MapManager.current_node_id = node_id
-	get_tree().change_scene_to_file(SCENE_COMBAT)
 
 
 ## Gold and EXP for every kill; Power (50% of the enemy's) only for the first

@@ -4,7 +4,7 @@ extends Resource
 
 @export var display_name: String = "Enemy"
 @export var emoji: String = "👾"
-## CreatureModel kind used on the Blackwood map and the combat stage.
+## CreatureModel kind.
 @export_enum("wolf", "alpha", "boar", "slime", "shroom", "spider", "bear", "treant", "bat", "beetle") var model: String = "wolf"
 @export var power: int = 10
 @export var max_hp: int = 30

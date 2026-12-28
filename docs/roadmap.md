@@ -55,7 +55,7 @@ fights monsters in real time where they stand. Full spec and the OW1–OW6 plan:
 - [x] OW3 Monster AI (wander, aggro, chase, telegraphed attack, leash, HP bars, death; hero faints and wakes in town) — 2026-12-28
 - [x] OW4 Rewards and respawn; rest and shops (F3–F5) only in town — 2026-12-28
 - [x] OW5 Boss lair and world treasure — 2026-12-28
-- [ ] OW6 Remove the old turn-based / node-map code, update tests
+- [x] OW6 Remove the old turn-based / node-map code, update tests — 2026-12-28
 
 After OW4 ([design](game_design.md#farming-skills-save-and-offline-hunting-2026-12-28)):
 
