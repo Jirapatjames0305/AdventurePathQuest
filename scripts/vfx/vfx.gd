@@ -48,9 +48,9 @@ static func level_up(parent: Node, at: Vector3) -> void:
 	damage_number(parent, at + Vector3(0, 2.3, 0), "LEVEL UP!", GOLD)
 
 
-## Red ring racing outwards, for a ground slam.
-static func shockwave(parent: Node, at: Vector3, radius: float) -> void:
-	_ring(parent, at + Vector3(0, 0.1, 0), Color(1.0, 0.35, 0.2), 0.5, radius, 0.35)
+## Ring racing outwards, for a ground slam.
+static func shockwave(parent: Node, at: Vector3, radius: float, color := Color(1.0, 0.35, 0.2)) -> void:
+	_ring(parent, at + Vector3(0, 0.1, 0), color, 0.5, radius, 0.35)
 
 
 ## Gold coins popping out plus twinkles, for opening a chest.

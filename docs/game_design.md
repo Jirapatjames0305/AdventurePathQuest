@@ -116,6 +116,16 @@ All numbers are starting values to tune by playtesting.
 
 - Cooldowns only, no MP. Farming without skills must work, just slower.
 - All four heroes share one set at first; class-specific skills come later.
+- **Built 2026-12-28:** `scripts/player/skills.gd` holds the numbers, `player.gd` plays them, `hero_hud.gd` shows them above the navbar. Tests: `tests/skill_test.tscn`, `tests/net_zone_test.tscn`.
+
+| Skill (starting values) | Damage | Hits |
+|---|---|---|
+| Q Sweep | 1.5× a normal hit | Everything within 3.5 m, all round |
+| E Dash Strike | 2× | Dashes up to 6 m to the nearest monster, then hits within 2.5 m |
+| R Finisher | 6× | Within 4 m in front, after a 0.5 s wind-up |
+
+- A skill cuts a normal swing short. A dodge cancels a skill, and its cooldown is still spent. The dash gives no invulnerability.
+- Online the server checks level, cooldown, reach and damage; other players see the move and its effect. Cooldowns carry over between zones.
 
 **Save (after OW4, part of the MVP):**
 

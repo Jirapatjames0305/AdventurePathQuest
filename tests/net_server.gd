@@ -3,7 +3,7 @@ extends Node
 ## fountain. Whoever accepts "boar_trouble" is struck down on the spot. The
 ## first party gets a second treant, killed by its second member alone.
 ## Accepting "alpha_hunt" puts a hero near the warp; three seconds in the caves
-## strike them down. With "-- --small" a channel holds one player.
+## strike them down. With "--small", "wolf_cull" gives level 7 and a still treant. With "-- --small" a channel holds one player.
 
 var _party_kill := false
 var _in_caves := 0.0
@@ -22,6 +22,12 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	for hero: NetHero in Net._heroes.values():
+		if hero.data.quests.get("wolf_cull", {}).get("state", 0) == QuestManager.State.ACTIVE and hero.data.level < 7 and Net.channel_size == 1:
+			hero.data.level = 7
+			var target := Monster.create(load("res://data/enemies/treant_sapling.tres"))
+			target.position = Vector3(6.5, 0, 0)
+			hero.room.add_child(target)
+			target.set_physics_process(false)
 		if hero.party.size() == 2 and not _party_kill:
 			_party_kill = true
 			var treant := Monster.create(load("res://data/enemies/treant_sapling.tres"))

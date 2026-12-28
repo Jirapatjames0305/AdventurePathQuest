@@ -36,6 +36,10 @@ func _ready() -> void:
 	_action_id = info.action_id
 
 
+func _show_impact(id: String) -> void:
+	Skills.show_impact(id, self)
+
+
 func _process(delta: float) -> void:
 	var weight := 1.0 - exp(-SMOOTHING * delta)
 	if global_position.distance_to(info.position) > JUMP_DISTANCE:
@@ -46,6 +50,11 @@ func _process(delta: float) -> void:
 		_action_id = info.action_id
 		if info.anim in Net.ACTIONS:
 			_model.play_timed(info.anim, info.action_time)
+			for id in Skills.ALL:
+				if Skills.ALL[id].anim == info.anim:
+					# Their dash lands as it arrives, 0.2 s before the end.
+					var impact: float = info.action_time * Skills.ALL[id].impact if id != "dash" else info.action_time - 0.2
+					get_tree().create_timer(maxf(impact, 0.05)).timeout.connect(_show_impact.bind(id))
 	elif info.anim != _anim and info.anim in Net.LOOPS:
 		_model.play(info.anim)
 	_anim = info.anim

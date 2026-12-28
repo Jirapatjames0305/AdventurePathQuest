@@ -15,7 +15,7 @@ signal party_changed
 signal party_invited(player_name: String)
 signal monster_event(id: int, event: String, value: Variant)
 
-const PROTOCOL := 5
+const PROTOCOL := 6
 const DEFAULT_PORT := 24565
 const MAX_PLAYERS := 120
 const SEND_RATE := 15.0
@@ -48,7 +48,8 @@ const INVITE_SECONDS := 30.0
 ## Party members this close to a kill share its reward.
 const SHARE_RANGE := 50.0
 const LOOPS := ["Idle", "Running_A", "Running_B", "Death_A"]
-const ACTIONS := ["1H_Melee_Attack_Slice_Horizontal", "Dodge_Forward"]
+const ACTIONS := ["1H_Melee_Attack_Slice_Horizontal", "Dodge_Forward",
+	"2H_Melee_Attack_Spin", "1H_Melee_Attack_Stab", "2H_Melee_Attack_Chop"]
 
 ## Everyone else in the same channel (client) or everyone (server): peer id -> {name, character,
 ## position, yaw, anim, action_id, action_time}
@@ -238,10 +239,10 @@ func _snapshot(states: Array) -> void:
 			_store(players[state[0]], state.slice(1))
 
 
-## The local hero's weapon landed on these monsters; the server decides.
-func swing(struck: Array[Monster]) -> void:
+## The local hero's swing or skill landed on these monsters; the server decides.
+func swing(struck: Array[Monster], skill: String) -> void:
 	if not struck.is_empty():
-		_swing.rpc_id(1, struck.map(func(monster: Monster) -> int: return monster.net_id))
+		_swing.rpc_id(1, struck.map(func(monster: Monster) -> int: return monster.net_id), skill)
 
 
 @rpc("authority", "reliable")
@@ -590,16 +591,18 @@ func _report(moves: int, position: Vector3, yaw: float, anim: String, action_id:
 
 
 @rpc("any_peer", "reliable")
-func _swing(ids: Array) -> void:
+func _swing(ids: Array, skill: String) -> void:
 	var hero: NetHero = _heroes.get(multiplayer.get_remote_sender_id())
-	if not hero or ids.size() > MAX_TARGETS or not hero.may_swing():
+	if not hero or ids.size() > MAX_TARGETS or not (hero.may_swing() if skill == "" else hero.may_use(skill)):
 		return
+	var reach: float = Player.SWING_REACH if skill == "" else Skills.ALL[skill].reach
+	var damage := hero.data.hit_damage() if skill == "" else Skills.damage(skill, hero.data)
 	var struck := {}
 	for id in ids:
 		var monster: Monster = hero.room.monsters.get(id) if id is int else null
-		if monster and not struck.has(id) and monster.global_position.distance_to(hero.global_position) < Player.SWING_REACH + REACH_SLACK:
+		if monster and not struck.has(id) and monster.global_position.distance_to(hero.global_position) < reach + REACH_SLACK:
 			struck[id] = true
-			monster.take_hit(hero.data.hit_damage(), hero)
+			monster.take_hit(damage, hero)
 
 
 ## Called by monsters as they appear on the server.

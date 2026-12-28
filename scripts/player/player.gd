@@ -25,6 +25,8 @@ const FAINT_TIME := 2.0
 ## By the fountain, where a fainted hero wakes up.
 const WAKE_SPAWN := Vector3(4.5, 1.0, 0.0)
 
+## Skill id -> when it can be used again (ms). Kept across zone changes.
+static var skill_ready := {}
 ## Set while a shop / quest window is open so the hero stands still.
 static var input_locked := false
 
@@ -40,6 +42,10 @@ var _dodge_buffered := false
 var _swing_left := 0.0
 var _impact_left := 0.0
 var _swing_yaw := 0.0
+## The skill being played ("" = a normal swing) and the one pressed.
+var _skill := ""
+var _skill_buffered := ""
+var _dash_left := 0.0
 var _dodge_left := 0.0
 var _dodge_wait := 0.0
 var _dodge_direction := Vector3.ZERO
@@ -69,6 +75,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		_attack_buffered = true
 	elif event.is_action_pressed("dodge") and _dodge_wait <= 0.0:
 		_dodge_buffered = true
+	else:
+		for id in Skills.ALL:
+			if event.is_action_pressed(Skills.ALL[id].action):
+				if GameManager.player_data.level < Skills.ALL[id].level:
+					get_tree().call_group("toaster", "show_toast", "🔒 %s unlocks at Lv.%d" % [Skills.ALL[id].name, Skills.ALL[id].level])
+				elif skill_wait(id) <= 0.0:
+					_skill_buffered = id
 
 
 func _physics_process(delta: float) -> void:
@@ -95,6 +108,9 @@ func _physics_process(delta: float) -> void:
 	if _dodge_left > 0.0:
 		direction = _dodge_direction
 		speed = DODGE_SPEED
+	elif _dash_left > 0.0:
+		direction = Vector3(sin(_swing_yaw), 0.0, cos(_swing_yaw))
+		speed = Skills.DASH_SPEED
 	elif _swing_left > 0.0:
 		speed = MOVE_SPEED * SWING_MOVE_FACTOR
 	velocity.x = direction.x * speed
@@ -125,6 +141,7 @@ func _physics_process(delta: float) -> void:
 func _update_combat(delta: float, direction: Vector3) -> void:
 	_swing_left -= delta
 	_dodge_left -= delta
+	_dash_left -= delta
 	_dodge_wait -= delta
 	invulnerable = _dodge_left > 0.0
 	if input_locked or not Input.is_action_pressed("attack"):
@@ -132,6 +149,7 @@ func _update_combat(delta: float, direction: Vector3) -> void:
 	if input_locked:
 		_attack_buffered = false
 		_dodge_buffered = false
+		_skill_buffered = ""
 	if _impact_left > 0.0:
 		_impact_left -= delta
 		if _impact_left <= 0.0:
@@ -139,6 +157,9 @@ func _update_combat(delta: float, direction: Vector3) -> void:
 	if _dodge_buffered:
 		_dodge_buffered = false
 		_start_dodge(direction)
+	elif _skill_buffered != "" and _dodge_left <= 0.0 and (_skill == "" or _swing_left <= 0.0):
+		_start_skill(_skill_buffered, direction)
+		_skill_buffered = ""
 	elif (_attack_held or _attack_buffered) and _swing_left <= 0.0 and _dodge_left <= 0.0:
 		_attack_buffered = false
 		_start_swing(direction)
@@ -148,6 +169,7 @@ func _update_combat(delta: float, direction: Vector3) -> void:
 func _start_dodge(direction: Vector3) -> void:
 	_swing_left = 0.0
 	_impact_left = 0.0
+	_dash_left = 0.0
 	_dodge_left = DODGE_TIME
 	_dodge_wait = DODGE_COOLDOWN
 	invulnerable = true
@@ -156,29 +178,66 @@ func _start_dodge(direction: Vector3) -> void:
 
 
 func _start_swing(direction: Vector3) -> void:
+	_skill = ""
 	_swing_left = GameManager.player_data.swing_time()
 	_impact_left = _swing_left * SWING_IMPACT
-	_swing_yaw = rotation.y
-	var target := _nearest_monster()
-	var toward := _flat_to(target) if target else direction
-	if toward.length_squared() > 0.001:
-		_swing_yaw = atan2(toward.x, toward.z)
+	_aim(_nearest_monster(), direction)
 	model.play_timed("1H_Melee_Attack_Slice_Horizontal", _swing_left)
 
 
+## Turns to the target, else the way the hero is moving (or facing).
+func _aim(target: Monster, direction: Vector3) -> void:
+	_swing_yaw = rotation.y
+	var toward := _flat_to(target) if target else direction
+	if toward.length_squared() > 0.001:
+		_swing_yaw = atan2(toward.x, toward.z)
+
+
+## Seconds until a skill can be used again.
+static func skill_wait(id: String) -> float:
+	return maxf(0.0, (skill_ready.get(id, 0) - Time.get_ticks_msec()) / 1000.0)
+
+
+## Skills cut a normal swing short; only a dodge cuts a skill short.
+func _start_skill(id: String, direction: Vector3) -> void:
+	var spec: Dictionary = Skills.ALL[id]
+	_skill = id
+	skill_ready[id] = Time.get_ticks_msec() + int(spec.cooldown * 1000)
+	if id == "dash":
+		var target := _nearest_monster(Skills.DASH_RANGE + spec.reach)
+		_aim(target, direction)
+		# Stops just short of the target.
+		var distance := clampf(_flat_to(target).length() - 1.2, 0.5, Skills.DASH_RANGE) if target else Skills.DASH_RANGE
+		_dash_left = distance / Skills.DASH_SPEED
+		_impact_left = _dash_left
+		_swing_left = _dash_left + 0.2
+	else:
+		_aim(_nearest_monster(spec.reach), direction)
+		_swing_left = spec.time
+		_impact_left = spec.time * spec.impact
+	model.play_timed(spec.anim, _swing_left)
+
+
 func _land_blow() -> void:
+	var reach := SWING_REACH
+	var half_arc := SWING_HALF_ARC
+	if _skill != "":
+		reach = Skills.ALL[_skill].reach
+		half_arc = deg_to_rad(Skills.ALL[_skill].half_arc)
+		Skills.show_impact(_skill, self)
 	var facing := Vector3(sin(_swing_yaw), 0.0, cos(_swing_yaw))
 	var struck: Array[Monster] = []
 	for monster: Monster in get_tree().get_nodes_in_group("monster"):
 		var offset := _flat_to(monster)
-		if offset.length() > SWING_REACH or offset.length() > 0.5 and facing.angle_to(offset) > SWING_HALF_ARC:
+		if offset.length() > reach or offset.length() > 0.5 and facing.angle_to(offset) > half_arc:
 			continue
 		struck.append(monster)
 	if Net.online:
-		Net.swing(struck)
+		Net.swing(struck, _skill)
 		return
+	var data := GameManager.player_data
 	for monster in struck:
-		monster.take_hit(GameManager.player_data.hit_damage(), self)
+		monster.take_hit(data.hit_damage() if _skill == "" else Skills.damage(_skill, data), self)
 
 
 ## A monster's strike connects.
@@ -227,8 +286,10 @@ func _faint() -> void:
 	_attack_held = false
 	_attack_buffered = false
 	_dodge_buffered = false
+	_skill_buffered = ""
 	_swing_left = 0.0
 	_impact_left = 0.0
+	_dash_left = 0.0
 	GameManager.player_data.hp = 1
 	model.play("Death_A")
 	get_tree().create_timer(FAINT_TIME).timeout.connect(_wake)
@@ -242,9 +303,9 @@ func _wake() -> void:
 		GameManager.goto_ravenfall()
 
 
-func _nearest_monster() -> Monster:
+func _nearest_monster(within := TARGET_RANGE) -> Monster:
 	var best: Monster = null
-	var best_distance := TARGET_RANGE
+	var best_distance := within
 	for monster: Monster in get_tree().get_nodes_in_group("monster"):
 		var distance := _flat_to(monster).length()
 		if distance < best_distance:

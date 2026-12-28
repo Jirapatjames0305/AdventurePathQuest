@@ -71,7 +71,7 @@ Other work ([design](game_design.md#farming-skills-save-and-offline-hunting-2026
 
 - [x] Save / load (part of the MVP) — 2026-12-28
 - [ ] Offline hunting (needs server time; ON3 is done)
-- [ ] Skills Q / E / R (after ON2, so they are built on the server)
+- [x] Skills Q / E / R, checked by the server — 2026-12-28
 
 ## Phase 3 — Data-Driven Content (superseded by the direction change above)
 

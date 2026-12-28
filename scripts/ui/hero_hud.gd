@@ -1,11 +1,14 @@
 extends CanvasLayer
-## Hero HUD, bottom-left: level, HP bar, EXP bar and the potion hotkey (1).
+## Hero HUD. Bottom-left: level, HP bar, EXP bar and the potion hotkey (1).
+## Above the navbar: the skills (Q, E, R) with their cooldowns.
 
 var _level: Label
 var _bar: ProgressBar
 var _hp: Label
 var _exp: ProgressBar
 var _potions: Label
+var _slots := {}  # skill id -> {icon, shade, text}
+var _level_seen: int = GameManager.player_data.level
 
 @onready var _town_ui = get_node("../RavenfallUI")
 
@@ -13,6 +16,7 @@ var _potions: Label
 func _ready() -> void:
 	layer = 15
 	_build()
+	_build_skills()
 
 
 func _process(_delta: float) -> void:
@@ -27,11 +31,67 @@ func _process(_delta: float) -> void:
 	_exp.value = player.experience
 	_hp.text = "%d / %d" % [player.hp, player.max_hp]
 	_potions.text = "[1] 🧪 ×%d" % count
+	for id in _slots:
+		_update_slot(id, player.level)
+	_level_seen = player.level
+
+
+func _update_slot(id: String, level: int) -> void:
+	var skill: Dictionary = Skills.ALL[id]
+	var slot: Dictionary = _slots[id]
+	var locked: bool = level < skill.level
+	var wait := Player.skill_wait(id)
+	slot.shade.anchor_top = 0.0 if locked else 1.0 - wait / skill.cooldown
+	slot.icon.modulate.a = 0.35 if locked else 1.0
+	slot.text.text = "Lv.%d" % skill.level if locked else ("%d" % ceili(wait) if wait > 0.0 else "")
+	if not locked and _level_seen < skill.level:
+		get_tree().call_group("toaster", "show_toast", "%s New skill: %s  [%s]" % [skill.icon, skill.name, skill.key])
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("use_potion") and not Player.input_locked:
 		_town_ui.quick_potion()
+
+
+func _build_skills() -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.anchor_left = 0.5
+	row.anchor_right = 0.5
+	row.anchor_top = 1.0
+	row.anchor_bottom = 1.0
+	row.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	row.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	row.offset_bottom = -112
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(row)
+	for id in Skills.ALL:
+		var slot := Panel.new()
+		slot.custom_minimum_size = Vector2(76, 76)
+		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(slot)
+		var icon := _slot_label(slot, Skills.ALL[id].icon, 34, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER)
+		var shade := ColorRect.new()
+		shade.color = Color(0, 0, 0, 0.6)
+		shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.add_child(shade)
+		var text := _slot_label(slot, "", 26, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER)
+		_slot_label(slot, " " + Skills.ALL[id].key, 20, HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_TOP)
+		_slots[id] = {"icon": icon, "shade": shade, "text": text}
+
+
+func _slot_label(slot: Panel, text: String, size: int, horizontal: HorizontalAlignment, vertical: VerticalAlignment) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_outline_color", Color.BLACK)
+	label.add_theme_constant_override("outline_size", 6)
+	label.horizontal_alignment = horizontal
+	label.vertical_alignment = vertical
+	label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	slot.add_child(label)
+	return label
 
 
 func _build() -> void:

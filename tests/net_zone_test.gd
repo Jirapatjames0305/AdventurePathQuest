@@ -1,5 +1,5 @@
 extends "res://tests/net_test.gd"
-## Test for channels and warps online, with a server that has one place per
+## Test for channels, skills and warps online, with a server that has one place per
 ## channel and a second player. Shares its helpers with net_test.gd.
 ## Run: Godot --headless res://tests/net_zone_test.tscn
 
@@ -8,7 +8,7 @@ func _ready() -> void:
 	result_file = "user://test_channel_result.json"
 	folder = "user://test_server_small"
 	address = "127.0.0.1:24598"
-	summary = "channels and warps work through the server"
+	summary = "channels, skills and warps work through the server"
 	_clean()
 	await get_tree().process_frame
 	get_tree().current_scene = null  # so zone changes don't free this test
@@ -17,6 +17,7 @@ func _ready() -> void:
 	await _wait(1.0)
 	_check(await _join("Alice", "correct horse", true) == "", "should create an account: " + Net.last_error)
 	await _test_channels()
+	await _test_skills()
 	await _test_warp()
 	Net.leave()
 	_finish()
@@ -40,6 +41,41 @@ func _test_channels() -> void:
 	Net.change_channel(2)
 	await _until(func() -> bool: return Net.channel == 2 and get_tree().current_scene is Node3D, 5.0)
 	_check(Net.channel == 2 and Net.monsters.size() > 40, "should move to channel 2 once it has room")
+
+
+func _test_skills() -> void:
+	await _wait(0.5)
+	Net.request("accept", "wolf_cull")  # level 7 and a treant, see net_server.gd
+	await _wait(0.4)
+	var treant := 0
+	for id in Net.monsters:
+		if Net.monsters[id].position.x < 50.0:
+			treant = id
+	_check(treant != 0, "the treant should appear")
+	# The key still refuses: this client doesn't know about level 7 yet.
+	await _tap(KEY_Q)
+	await _wait(0.6)
+	_check(Net.monsters[treant].hp == 120, "a locked skill should do nothing")
+	Net.request("rest", "")
+	await _wait(0.4)
+	await _tap(KEY_Q)
+	await _wait(0.7)
+	_check(Net.monsters[treant].hp == 105, "Sweep should do 15 damage, left %d HP" % Net.monsters[treant].hp)
+	Net._swing.rpc_id(1, [treant], "sweep")
+	Net._swing.rpc_id(1, [treant], "no such skill")
+	await _wait(0.4)
+	_check(Net.monsters[treant].hp == 105, "the server should refuse a skill during its cooldown")
+	await _tap(KEY_R)
+	await _wait(1.0)
+	_check(Net.monsters[treant].hp == 45, "Finisher should do 60 damage, left %d HP" % Net.monsters[treant].hp)
+	# Dash from 7 m away.
+	var hero: Player = get_tree().get_first_node_in_group("player")
+	for i in 24:
+		hero.global_position.x -= 0.2
+		await _wait(0.03)
+	await _tap(KEY_E)
+	await _wait(0.8)
+	_check(Net.monsters[treant].hp == 25, "Dash Strike should do 20 damage, left %d HP" % Net.monsters[treant].hp)
 
 
 func _test_warp() -> void:
