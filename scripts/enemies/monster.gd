@@ -68,10 +68,13 @@ func _ready() -> void:
 	_goal = _home
 	_wait = randf_range(0.5, 4.0)
 	var size := 1.4 if boss else 1.0
-	_radius = CreatureModel.KINDS[data.model].get("radius", 1.0 if boss else 0.55)
+	var look: Dictionary = CreatureModel.KINDS[data.model]
+	_radius = look.get("radius", 1.0 if boss else 0.55)
 	_model = CreatureModel.new()
 	_model.kind = data.model
 	_model.scale = Vector3.ONE * size
+	if Net.is_server:
+		_model.process_mode = Node.PROCESS_MODE_DISABLED  # nobody watches it there
 	add_child(_model)
 	var cylinder := CylinderShape3D.new()
 	cylinder.radius = _radius
@@ -80,7 +83,7 @@ func _ready() -> void:
 	shape.shape = cylinder
 	shape.position.y = 1.0
 	add_child(shape)
-	_build_overhead(1.6 * size * CreatureModel.KINDS[data.model].scale + 0.3)
+	_build_overhead(look.get("top", 1.6) * size * look.scale + 0.3)
 	if puppet:
 		_refresh_bar()
 	if Net.is_server:
@@ -184,7 +187,6 @@ func show_event(event: String, value: Variant) -> void:
 			_model.wind_up(value)
 		"attack":
 			_alert.hide()
-			_model.attack()
 			Sound.play_at(_voice() + "_attack", global_position)
 		"hurt":
 			hp = value[0]

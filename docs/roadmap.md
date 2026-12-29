@@ -96,7 +96,7 @@ all tests. Not planned: outdoor light shafts, motion blur, realism.
 - [x] 2. Forest floor: grass, flowers, ferns, bushes and fallen logs; clearings and trails stay bare. Only what is near the view is drawn, trees included
 - [x] Players zoom out to 20 (a camp and its surroundings); 60 only in development builds
 - [ ] 3. Trees and rocks. Done: 2 pines and 3 rocks. Open: leafy trees, whose first new shape had leaves too sharp for our look
-- [ ] 4. Monsters modelled and animated in Blender, the wolf first
+- [x] 4. Monsters modelled and animated in Blender: all 16 kinds — 2026-12-29
 - [ ] 5. Caves: varied pillars, rubble, crystal glow, light shafts
 - [ ] 6. Town: wood and cloth surfaces, small props, reflections in the fountain
 

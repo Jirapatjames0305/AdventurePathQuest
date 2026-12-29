@@ -136,7 +136,6 @@ func show_event(event: String, value: Variant) -> void:
 				Vfx.crystal_spikes(get_parent(), spot, SPIKES_RADIUS)
 				Sound.play_at("skill_magic", spot)
 		"slam":
-			_model.attack()
 			Vfx.shockwave(get_parent(), global_position, kit.slam_radius)
 			Sound.play_at("golem_slam", global_position)
 		"charge":
