@@ -10,6 +10,7 @@ Rule: only add files whose licence is stated on the author's own page, prefer CC
 |---|---|
 | `assets/enemies/crystal_golem.glb`: Crystal Caves boss, 2.6 m tall, faces +Z. Animations: Idle, Walk, Punch, Slam, Roar, Hit, Death | `Blender --background --factory-startup --python assets/source/make_models.py -- golem` |
 | `assets/props/drops/*.glb`: 11 monster materials, 3 potions, 2 swords, gold. `assets/icons/items/*.png`: the same 17 as 256 px icons, to replace the emoji | same script with `items` |
+| `assets/environments/forest/*.glb`: 2 pines, 3 rocks. Import them with "generate LODs" off, or the whole forest is simplified | `Blender --background --factory-startup --python assets/source/make_forest.py` |
 | `audio/sfx/level_up.ogg`, `audio/ambience/fountain.ogg` | `python3 assets/source/make_sounds.py` (needs `pip install soundfile`) |
 
 | Material | Dropped by |

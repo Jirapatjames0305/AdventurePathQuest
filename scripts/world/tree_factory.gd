@@ -3,8 +3,8 @@ extends RefCounted
 ## Builds the town's low-poly trees from primitives, each with a trunk
 ## collider. Shared by the park and the town scatter so all trees match.
 ## Kinds: leafy (lumpy crown of clustered balls, lit lighter on top and darker
-## underneath, trunk with root flare and branches), pine (stacked, slightly
-## twisted tiers with a tip) and blossom (pink / white flowering crown).
+## underneath, trunk with root flare and branches), pine (a model with jagged,
+## drooping tiers) and blossom (pink / white flowering crown).
 ## Materials are cached per colour.
 
 const TRUNK := Color(0.42, 0.28, 0.17)
@@ -17,6 +17,9 @@ const BLOSSOM_CHANCE := 0.1
 ## Crown shading: top lumps lighter, bottom lumps darker (fake ambient light).
 const TOP_LIGHT := 0.14
 const BOTTOM_DARK := 0.2
+## The models' own shading only darkens, so their colours start brighter.
+const CROWN_BRIGHT := 1.4
+const TRUNK_BRIGHT := 1.2
 
 var _materials := {}
 
@@ -67,20 +70,29 @@ func round_tree(parent: Node3D, body: StaticBody3D, at: Vector3, size: float, rn
 	_trunk_collider(body, at, 0.35 * size)
 
 
-## Pine: short trunk, four stacked cone tiers (each turned a little and
-## alternating shade) and a narrow tip.
+## Pine: one of the modelled ones (assets/source/make_forest.py), turned and
+## picked by where it stands.
 func pine(parent: Node3D, body: StaticBody3D, at: Vector3, size: float, rng: RandomNumberGenerator = null) -> void:
 	var base: Color = PINES[rng.randi() % PINES.size()] if rng else PINES[0]
-	_cylinder(parent, 0.14 * size, 0.24 * size, 1.3 * size, _material(TRUNK), at, 7)
-	var tiers := 4
-	for n in tiers:
-		var radius := (1.6 - n * 0.32) * size
-		var height := (1.5 - n * 0.12) * size
-		var shade := base.darkened(BOTTOM_DARK * 0.6) if n % 2 == 0 else base.lightened(TOP_LIGHT * 0.6)
-		var tier := _cylinder(parent, radius * 0.18, radius, height, _material(shade), at + Vector3.UP * (0.9 + n * 0.85) * size, 9)
-		tier.rotation.y = n * 0.4
-	_cylinder(parent, 0.0, 0.32 * size, 0.9 * size, _material(base.lightened(TOP_LIGHT)), at + Vector3.UP * (0.9 + tiers * 0.85) * size, 7)
+	for part in [["trunk", TRUNK * TRUNK_BRIGHT], ["crown", base * CROWN_BRIGHT]]:
+		var material := _material(part[1])
+		material.set_shader_parameter("use_instance_color", true)  # the model's own shading
+		var piece := _mesh(parent, model_mesh(pine_model(at), part[0]), material, at)
+		piece.scale = Vector3.ONE * size
+		piece.rotation.y = at.x * 7.0
 	_trunk_collider(body, at, 0.3 * size)
+
+
+static func pine_model(at: Vector3) -> String:
+	return "pine_a" if posmod(int(at.x * 10.0), 2) == 0 else "pine_b"
+
+
+## A part of a model from assets/environments/forest, free to be given a material.
+static func model_mesh(model: String, part: String) -> Mesh:
+	var scene: Node = load("res://assets/environments/forest/%s.glb" % model).instantiate()
+	var mesh: Mesh = scene.find_child(part, true, false).mesh.duplicate()
+	scene.free()
+	return mesh
 
 
 func _ball(parent: Node3D, at: Vector3, radius: float, color: Color) -> void:

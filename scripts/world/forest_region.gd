@@ -60,6 +60,7 @@ const DIRT := Color(0.46, 0.35, 0.23)
 const TRUNK := Color(0.4, 0.27, 0.16)
 const LEAVES := [Color(0.24, 0.45, 0.2), Color(0.3, 0.52, 0.24), Color(0.2, 0.4, 0.19), Color(0.36, 0.56, 0.27)]
 const PINES := [Color(0.16, 0.34, 0.2), Color(0.2, 0.4, 0.24), Color(0.14, 0.3, 0.18)]
+const FIELDSTONE := Color(0.56, 0.56, 0.58)
 const MUSHROOM := [Color(0.55, 0.85, 1.0), Color(0.85, 0.6, 1.0), Color(1.0, 0.7, 0.45)]
 
 ## What to build; other zones (see crystal_caves.gd) set their own.
@@ -356,8 +357,7 @@ func _build_trees() -> void:
 	var trunk_xf: Array[Transform3D] = []
 	var ball_xf: Array[Transform3D] = []
 	var ball_col: Array[Color] = []
-	var cone_xf: Array[Transform3D] = []
-	var cone_col: Array[Color] = []
+	var pines := {}  # model -> [transforms, colours]
 	while count < TREE_TARGET and tries < TREE_TARGET * 8:
 		tries += 1
 		var p := _random_point()
@@ -371,7 +371,11 @@ func _build_trees() -> void:
 		var at := Vector3(p.x, 0, p.y)
 		var size := _rng.randf_range(0.9, 1.5)
 		if _rng.randf() < 0.55:
-			_pine(at, size, trunk_xf, cone_xf, cone_col)
+			var model := TreeFactory.pine_model(at)
+			if not pines.has(model):
+				pines[model] = [[] as Array[Transform3D], [] as Array[Color]]
+			pines[model][0].append(Transform3D(Basis(Vector3.UP, at.x * 7.0).scaled(Vector3.ONE * size), at))
+			pines[model][1].append(PINES[_rng.randi() % PINES.size()] * TreeFactory.CROWN_BRIGHT)
 			trees.append([at, TreeFactory.Kind.PINE])
 		else:
 			_leafy(at, size, trunk_xf, ball_xf, ball_col)
@@ -389,12 +393,11 @@ func _build_trees() -> void:
 	ball.radial_segments = 9
 	ball.rings = 5
 	add_child(_multimesh(ball, _foliage_material(), ball_xf, ball_col))
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.18
-	cone.bottom_radius = 1.0
-	cone.height = 1.0
-	cone.radial_segments = 9
-	add_child(_multimesh(cone, _foliage_material(), cone_xf, cone_col))
+	for model in pines:
+		var bark := _foliage_material(TRUNK * TreeFactory.TRUNK_BRIGHT)
+		bark.set_shader_parameter("use_instance_color", true)  # the model's own shading
+		add_child(_multimesh(TreeFactory.model_mesh(model, "trunk"), bark, pines[model][0]))
+		add_child(_multimesh(TreeFactory.model_mesh(model, "crown"), _foliage_material(), pines[model][0], pines[model][1]))
 
 
 func _crowded(placed: Dictionary, p: Vector2) -> bool:
@@ -405,17 +408,6 @@ func _crowded(placed: Dictionary, p: Vector2) -> bool:
 				if other.distance_to(p) < TREE_SPACING:
 					return true
 	return false
-
-
-func _pine(at: Vector3, size: float, trunk_xf: Array[Transform3D], cone_xf: Array[Transform3D], cone_col: Array[Color]) -> void:
-	trunk_xf.append(Transform3D(Basis().scaled(Vector3(0.24, 1.3, 0.24) * size), at + Vector3.UP * 0.65 * size))
-	var base: Color = PINES[_rng.randi() % PINES.size()]
-	for n in 4:
-		var radius := (1.6 - n * 0.32) * size
-		var height := (1.5 - n * 0.12) * size
-		var basis := Basis(Vector3.UP, n * 0.4).scaled(Vector3(radius, height, radius))
-		cone_xf.append(Transform3D(basis, at + Vector3.UP * ((0.9 + n * 0.85) * size + height / 2.0)))
-		cone_col.append(base.darkened(0.12) if n % 2 == 0 else base.lightened(0.08))
 
 
 func _leafy(at: Vector3, size: float, trunk_xf: Array[Transform3D], ball_xf: Array[Transform3D], ball_col: Array[Color]) -> void:
@@ -439,7 +431,7 @@ func _leafy(at: Vector3, size: float, trunk_xf: Array[Transform3D], ball_xf: Arr
 
 ## Rocks and glowing mushroom clusters on the forest floor.
 func _build_undergrowth() -> void:
-	var rock_xf: Array[Transform3D] = []
+	var rocks := {"rock_a": [] as Array[Transform3D], "rock_mossy": [] as Array[Transform3D], "rock_group": [] as Array[Transform3D]}
 	var cap_xf: Array[Transform3D] = []
 	var cap_col: Array[Color] = []
 	for i in 260:
@@ -449,21 +441,18 @@ func _build_undergrowth() -> void:
 		var at := Vector3(p.x, 0, p.y)
 		if i % 2 == 0:
 			var r := _rng.randf_range(0.3, 0.8)
-			rock_xf.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(r, r * 0.65, r * 0.85)), at + Vector3.UP * 0.1))
+			rocks.values()[i / 2 % 3].append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * r), at))
 		else:
 			var color: Color = MUSHROOM[_rng.randi() % MUSHROOM.size()]
 			for n in _rng.randi_range(1, 3):
 				var offset := Vector3(_rng.randf_range(-0.3, 0.3), _rng.randf_range(0.18, 0.32), _rng.randf_range(-0.3, 0.3))
 				cap_xf.append(Transform3D(Basis().scaled(Vector3(0.15, 0.09, 0.15)), at + offset))
 				cap_col.append(color)
-	var rock := SphereMesh.new()
-	rock.radius = 1.0
-	rock.height = 2.0
-	rock.radial_segments = 7
-	rock.rings = 4
-	var rock_mat := StandardMaterial3D.new()
-	rock_mat.albedo_color = Color(0.5, 0.5, 0.52)
-	add_child(_multimesh(rock, rock_mat, rock_xf))
+	for model in rocks:
+		var stone: Array[Color] = []
+		stone.resize(rocks[model].size())
+		stone.fill(FIELDSTONE)
+		add_child(_multimesh(TreeFactory.model_mesh(model, "rock"), _vertex_color_material(), rocks[model], stone))
 	var cap := SphereMesh.new()
 	cap.radius = 1.0
 	cap.height = 2.0
