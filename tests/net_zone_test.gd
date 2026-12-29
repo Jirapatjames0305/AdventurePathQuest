@@ -116,6 +116,8 @@ func _test_warp() -> void:
 	await _until(func() -> bool: return GameManager.spawn.x > 200.0, 3.0)
 	await _wait(1.0)
 	var hero: Player = get_tree().get_first_node_in_group("player")
+	var seen := {}
+	Net.monster_event.connect(func(_id: int, event: String, _value: Variant) -> void: seen[event] = true)
 	for i in 60:
 		if Net.zone == "caves":
 			break
@@ -123,8 +125,14 @@ func _test_warp() -> void:
 		await _wait(0.03)
 	await _wait(0.8)
 	hero = get_tree().get_first_node_in_group("player")
-	_check(Net.zone == "caves" and hero.global_position.x > 1000.0 and Net.monsters.size() == 23, "the warp should lead to the caves: %s, %d monsters" % [Net.zone, Net.monsters.size()])
-	_check(get_tree().get_nodes_in_group("monster").size() == 23, "the caves' monsters should be drawn")
+	var full := GameManager.player_data.hp
+	_check(Net.zone == "caves" and hero.global_position.x > 1000.0 and Net.monsters.size() == 24, "the warp should lead to the caves: %s, %d monsters" % [Net.zone, Net.monsters.size()])
+	_check(get_tree().get_nodes_in_group("monster").size() == 24, "the caves' monsters should be drawn")
+	# The test server put the Crystal Golem 6.5 m away: its crystals reach.
+	await _until(func() -> bool: return seen.has("erupt"), 2.5)
+	await _wait(0.2)
+	_check(seen.has("spikes") and seen.has("erupt"), "the golem's crystals should be shown, saw %s" % [seen.keys()])
+	_check(GameManager.player_data.hp == full - 27, "the crystals should do 27 damage, did %d" % (full - GameManager.player_data.hp))
 	await _until(func() -> bool: return Net.zone == "ravenfall", 8.0)
 	await _wait(0.8)
 	hero = get_tree().get_first_node_in_group("player")

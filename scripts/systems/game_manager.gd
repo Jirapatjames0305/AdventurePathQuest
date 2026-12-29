@@ -51,7 +51,7 @@ func goto_zone(new_zone: String, at: Vector3) -> void:
 ## Quest progress and Power need a fair share, so a single tap isn't enough.
 ## Power (50% of the enemy's) comes only with the first kill of each kind.
 func apply_victory_rewards(enemy: EnemyData, share := 1.0, people := 1) -> Dictionary:
-	var counts := share >= (BOSS_KILL_SHARE if enemy.model == "alpha" else KILL_SHARE)
+	var counts := share >= (BOSS_KILL_SHARE if enemy.boss else KILL_SHARE)
 	var part := share / people
 	var kills: int = player_data.kills.get(enemy.display_name, 0)
 	var reward := {

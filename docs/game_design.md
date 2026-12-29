@@ -213,6 +213,24 @@ Damage is in normal hits; all are starting values.
 | Brown Bear camp | 100 | Elixir |
 | Alpha Wolf's lair (locked until it is defeated) | 150 | Elixir |
 
+### Crystal Golem (built 2026-12-29)
+
+The Crystal Caves' boss, Lv. 15, in the far south corner (1131, 30). Data: `data/enemies/crystal_golem.tres`; moves: `KITS` in `boss_monster.gd`; tests: `tests/boss_test.tscn`, `tests/net_zone_test.tscn`. All numbers are starting values.
+
+- **Slow and heavy:** walks at 4 m/s and never charges, but keeping away doesn't help: its crystals reach 14 m.
+- **Moves, repeating:** punch, punch, slam, punch, crystals. If its target is more than 6 m away it uses the crystals instead. Below 50% HP the pauses are 40% shorter, like the Alpha's.
+
+| Move | Warning | Damage | How to avoid |
+|---|---|---|---|
+| Punch | 0.6 s, "!" | ×1 (18) | Step aside or back |
+| Slam | 1.3 s, red circle of 5 m | ×2.5 (45) | Leave the circle or roll as it lands |
+| Crystals | 1.2 s, red circle of 2.2 m under **every** hero within 14 m | ×1.5 (27) | Keep moving; heroes standing together share the circles, not the damage |
+
+- **8000 HP:** at 3000 a Lv. 15 hero with the best sword, only holding attack and never dodging, won in 18 s and lost 162 of 380 HP. At 8000 the same fight takes 49 s and costs 504 HP, so a hero alone has to dodge or drink. Skills shorten it.
+- **Always in its lair**, no condition. Online it respawns 5 minutes after dying, offline it stays defeated, both like the Alpha.
+- **Reward:** 600 EXP, 80 gold, 90 Power (first kill), and its hoard: 300 gold and an Elixir. No drops until those are built.
+- Marked `boss = true` in its data, which also keeps it out of offline hunting and lowers the damage share a kill needs to 5%.
+
 - Kills and opened chests live in `PlayerData` (`kills`, `opened_chests`), ready for the save system.
 
 ### Online: MMO with zones (2026-12-28)
@@ -264,7 +282,7 @@ Damage is in normal hits; all are starting values.
 
 - **Zones** are listed with their warps in `scripts/world/zones.gd`. Each has its own stretch of coordinates. `scenes/main.tscn` is the scene for every zone; `scripts/world/world.gd` swaps the town for the zone's region.
 - **Ravenfall and Blackwood stay one zone,** so walking from the fountain into the forest still has no loading screen.
-- **Crystal Caves** (`crystal_caves.gd`), the second zone: 23 monsters in 6 camps, 2 chests, no boss yet. The warp is deep in Blackwood, past the bat camp in the far south-east. No level is required.
+- **Crystal Caves** (`crystal_caves.gd`), the second zone: 23 monsters in 6 camps, the [Crystal Golem](#crystal-golem-built-2026-12-29) in its lair, 3 chests. The warp is deep in Blackwood, past the bat camp in the far south-east. No level is required.
 
 | Crystal Caves monster (starting values) | Level | HP | Power | EXP | Gold |
 |---|---|---|---|---|---|
@@ -403,7 +421,7 @@ Ideas only: nothing here is built or decided beyond what is written. New feature
 
 | Item | What it is | To decide first |
 |---|---|---|
-| Crystal Caves boss | A Lv. 15 boss for the second zone | Its moves; whether it respawns every 5 minutes like the Alpha Wolf |
+| Guild quest for the Crystal Golem | Like "Hunt the Alpha", for the second zone | Reward; the quest board says "In Blackwood" for every quest and would need the zone |
 | Monster drops | Common materials, also from offline hunting | What materials are for (crafting, selling or upgrades) |
 
 **Before a public launch**

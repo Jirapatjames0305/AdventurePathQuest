@@ -73,6 +73,7 @@ Other work ([design](game_design.md#farming-skills-save-and-offline-hunting-2026
 - [x] Offline hunting: chosen at Captain Aldric, paid at login by server time — 2026-12-28
 - [x] Skills Q / E / R, checked by the server — 2026-12-28
 - [x] Each class has its own Q / E / R — 2026-12-29
+- [x] Crystal Golem, the boss of the Crystal Caves — 2026-12-29
 - [x] Better ground, light and colour ([what and why](assets.md#visual-quality)) — 2026-12-29
 - [x] Sound effects, music and ambience, with volume sliders on F12 ([design](game_design.md#sound-2026-12-29)) — 2026-12-29
 
@@ -91,7 +92,6 @@ Gameplay:
 
 Assets for these are prepared, see [assets.md](assets.md) (2026-12-29).
 
-- [ ] A boss for the Crystal Caves (Crystal Golem model ready)
 - [ ] Monster drops (11 materials, models and icons ready)
 - [ ] Item icons instead of emoji (icons ready)
 - [ ] A bundled font with Thai letters

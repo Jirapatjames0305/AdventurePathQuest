@@ -2,12 +2,17 @@ class_name CreatureModel
 extends Node3D
 ## Low-poly monsters built from primitives, in the same chunky style as the
 ## town. Kinds: wolf, alpha (bigger, darker, red eyes, mane), boar, slime,
-## shroom (walking mushroom), spider, bear, treant, bat, beetle.
+## shroom (walking mushroom), spider, bear, treant, bat, beetle. The golem is
+## the exception: a modelled .glb with its own animations.
 ## Faces +Z. Idle breathing / head bob (slimes squash, bats hover and flap),
 ## plus tween-driven attack (lunge), hit (recoil + red flash) and death
 ## (topple + sink).
 
 @export var kind := "wolf"
+
+const GOLEM := "res://assets/enemies/crystal_golem.glb"
+## Golem animation -> the second at which its blow lands.
+const BLOWS := {"Punch": 0.53, "Slam": 1.07, "Roar": 0.8}
 
 const KINDS := {
 	"wolf": {"fur": Color(0.55, 0.55, 0.6), "belly": Color(0.82, 0.8, 0.78), "eye": Color(0.12, 0.1, 0.08), "scale": 1.0},
@@ -26,6 +31,7 @@ const KINDS := {
 	"crystal_beetle": {"base": "beetle", "fur": Color(0.55, 0.3, 0.8), "belly": Color(0.22, 0.2, 0.3), "eye": Color(0.5, 1.0, 0.95), "scale": 1.3},
 	"cave_spider": {"base": "spider", "fur": Color(0.75, 0.75, 0.85), "belly": Color(0.4, 0.75, 0.9), "eye": Color(0.3, 0.9, 1.0), "scale": 1.3},
 	"crystal_bear": {"base": "bear", "fur": Color(0.35, 0.45, 0.65), "belly": Color(0.6, 0.8, 0.95), "eye": Color(0.5, 1.0, 1.0), "scale": 1.7},
+	"golem": {"scale": 1.6, "radius": 1.4},
 }
 
 var _body: Node3D
@@ -35,6 +41,9 @@ var _time := 0.0
 var _dead := false
 var _wings: Array[Node3D] = []
 var _lunge: Tween
+var _anim: AnimationPlayer
+var _last_at := Vector3.ZERO
+var _foot := 0
 
 
 func _ready() -> void:
@@ -50,6 +59,7 @@ func _ready() -> void:
 		"treant": _build_treant(data)
 		"bat": _build_bat(data)
 		"beetle": _build_beetle(data)
+		"golem": _build_golem()
 		_: _build_wolf(data)
 	_body.scale = Vector3.ONE * data.scale
 	_time = randf() * TAU
@@ -69,6 +79,8 @@ func _process(delta: float) -> void:
 			_body.position.y = sin(_time * 2.6) * 0.15
 			for i in _wings.size():
 				_wings[i].rotation.z = sin(_time * 14.0) * 0.6 * (1.0 if i == 0 else -1.0)
+		"golem":
+			_walk_golem(delta)
 		_:
 			_body.scale.y = base * (1.0 + sin(_time * 2.4) * 0.025)
 	if _head:
@@ -77,6 +89,8 @@ func _process(delta: float) -> void:
 
 ## Leans back before a lunge, as a warning.
 func wind_up(duration: float) -> void:
+	if _anim:
+		return  # see start_move()
 	_new_lunge().tween_property(_body, "position:z", -0.45, duration).set_ease(Tween.EASE_OUT)
 
 
@@ -89,6 +103,8 @@ func _new_lunge() -> Tween:
 
 ## Lunge toward +Z and back.
 func attack() -> void:
+	if _anim:
+		return
 	var tween := _new_lunge()
 	tween.tween_property(_body, "position:z", 0.9, 0.14).set_ease(Tween.EASE_OUT)
 	tween.tween_property(_body, "position:z", 0.0, 0.22).set_ease(Tween.EASE_IN_OUT)
@@ -96,7 +112,7 @@ func attack() -> void:
 
 ## Flash red and, unless `recoil` is off, jerk back.
 func hit(recoil := true) -> void:
-	if recoil:
+	if recoil and not _anim:
 		var tween := _new_lunge()
 		tween.tween_property(_body, "position:z", -0.35, 0.08)
 		tween.tween_property(_body, "position:z", 0.0, 0.2)
@@ -112,10 +128,33 @@ func hit(recoil := true) -> void:
 ## Topple onto its side and sink a little.
 func die() -> void:
 	_dead = true
+	if _anim:
+		_anim.play("Death", 0.1)
+		return
 	var tween := create_tween()
 	tween.set_parallel(true)
 	tween.tween_property(_body, "rotation:z", PI / 2.0, 0.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)
 	tween.tween_property(_body, "position:y", -0.15, 0.5)
+
+
+## Golem only: plays a boss move so that its blow lands after `windup` seconds.
+func start_move(move: String, windup: float) -> void:
+	if _anim and move != "":
+		_anim.play(move, 0.1, BLOWS[move] / windup)
+
+
+## Walks while it is being moved, unless it is in the middle of a move.
+func _walk_golem(delta: float) -> void:
+	var speed := global_position.distance_to(_last_at) / delta
+	_last_at = global_position
+	if _anim.is_playing() and _anim.current_animation not in ["Idle", "Walk"]:
+		return
+	_anim.play("Walk" if speed > 0.5 else "Idle", 0.2)
+	var foot := int(_anim.current_animation_position / _anim.current_animation_length * 2.0)
+	if foot != _foot:
+		_foot = foot
+		if _anim.current_animation == "Walk":
+			Sound.play_at("golem_step", global_position)
 
 
 func _material(color: Color, emissive := false) -> StandardMaterial3D:
@@ -345,6 +384,23 @@ func _build_bat(data: Dictionary) -> void:
 		membrane.size = Vector3(0.75, 0.04, 0.45)
 		_part(membrane, wing, Vector3(side * 0.38, 0, -0.05), pivot)
 		_wings.append(pivot)
+
+
+func _build_golem() -> void:
+	var golem: Node3D = load(GOLEM).instantiate()
+	golem.scale = Vector3.ONE * 1.6 / 2.6  # as tall as the others before their own scale
+	_body.add_child(golem)
+	_anim = golem.find_child("AnimationPlayer", true, false)
+	for clip in ["Idle", "Walk"]:
+		_anim.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+	_last_at = global_position
+	# Its own copy of the stone, so a hit flashes only this golem.
+	for part: MeshInstance3D in golem.find_children("*", "MeshInstance3D", true, false):
+		for i in part.mesh.get_surface_count():
+			var material: StandardMaterial3D = part.mesh.surface_get_material(i).duplicate()
+			part.set_surface_override_material(i, material)
+			if not material.emission_enabled:
+				_materials.append(material)
 
 
 func _build_beetle(data: Dictionary) -> void:

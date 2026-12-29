@@ -3,8 +3,8 @@ extends Node
 ## fountain (not with "--small"). Whoever accepts "boar_trouble" is struck
 ## down on the spot (with "--small": loses 20 HP). The
 ## first party gets a second treant, killed by its second member alone.
-## Accepting "alpha_hunt" puts a hero near the warp; three seconds in the caves
-## strike them down. With "--small", "wolf_cull" gives level 7 and a still treant. With "-- --small" a channel holds one player.
+## Accepting "alpha_hunt" puts a hero near the warp; the Crystal
+## Golem then waits for them in the caves, and three seconds there strike them down. With "--small", "wolf_cull" gives level 7 and a still treant. With "-- --small" a channel holds one player.
 
 var _party_kill := false
 var _in_caves := 0.0
@@ -41,6 +41,11 @@ func _process(delta: float) -> void:
 			hero.data.quests.erase("alpha_hunt")
 			Net._put(hero, hero.room, Vector3(262, 1, -92))
 		if hero.room.zone == "caves" and not hero.fainted:
+			if _in_caves == 0.0:
+				for monster: Monster in hero.room.monsters.values():
+					if monster.boss:
+						monster.global_position = Vector3(hero.global_position.x, 0, 6.5)
+						monster._home = monster.global_position
 			_in_caves += delta
 			if _in_caves > 3.0:
 				hero.take_hit(9999)

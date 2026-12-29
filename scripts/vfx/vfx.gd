@@ -3,7 +3,7 @@ extends RefCounted
 ## One-shot visual effects (roadmap V10). Each spawns under `parent` at a
 ## local position and frees itself when done.
 ## hit_spark · damage_number · heal_glow · level_up · chest_sparkle · missile ·
-## explosion · knives · guard
+## explosion · knives · guard · crystal_spikes
 
 const SPARK := Color(1.0, 0.85, 0.45)
 const HEAL := Color(0.45, 1.0, 0.55)
@@ -145,6 +145,37 @@ static func guard(hero: Node3D, seconds: float) -> void:
 	var tween := shell.create_tween()
 	tween.tween_property(material, "albedo_color:a", 0.0, 0.3).set_delay(seconds - 0.3)
 	tween.tween_callback(shell.queue_free)
+
+
+## Crystals shooting up out of the ground and sinking back.
+static func crystal_spikes(parent: Node, at: Vector3, radius: float) -> void:
+	var color := Color(0.4, 0.7, 1.0)
+	_ring(parent, at + Vector3(0, 0.1, 0), color, 0.5, radius, 0.35)
+	_burst(parent, at + Vector3(0, 0.3, 0), color, 30, 0.6, 3.0, 6.0, 0.08, Vector3(0, -9.0, 0), 50.0, radius * 0.5)
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 0.2
+	material.emission_enabled = true
+	material.emission = Color(0.25, 0.45, 1.0)
+	for i in 7:
+		var shape := CylinderMesh.new()
+		shape.top_radius = 0.0
+		shape.bottom_radius = 0.35
+		shape.height = 2.4 if i == 0 else 1.6
+		shape.radial_segments = 5
+		shape.material = material
+		var shard := MeshInstance3D.new()
+		shard.mesh = shape
+		var out := Vector3.ZERO if i == 0 else Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 6.0)
+		shard.rotation = Vector3(out.z, 0, -out.x) * 0.35  # leans outwards
+		var up := at + out * radius * 0.65 + Vector3(0, shape.height * 0.4, 0)
+		var down := up - Vector3(0, shape.height, 0)
+		shard.position = down
+		parent.add_child(shard)
+		var tween := shard.create_tween()
+		tween.tween_property(shard, "position", up, 0.1).set_ease(Tween.EASE_OUT)
+		tween.tween_property(shard, "position", down, 0.35).set_delay(0.5)
+		tween.tween_callback(shard.queue_free)
 
 
 static func _burst(parent: Node, at: Vector3, color: Color, amount: int, lifetime: float,

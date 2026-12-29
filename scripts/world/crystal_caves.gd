@@ -12,11 +12,13 @@ const CAVE_CAMPS := [
 	["crystal_slime", Vector2(1076, -44), 4],
 	["cave_spider", Vector2(1096, 36), 4],
 	["crystal_bear", Vector2(1128, -20), 2],
+	["crystal_golem", Vector2(1131, 30), 1],
 ]
-const CAVE_TRAILS := [[Vector2(1006, 0), 0], [Vector2(1006, 0), 1], [Vector2(1006, 0), 2], [0, 3], [1, 4], [2, 5], [4, 5]]
+const CAVE_TRAILS := [[Vector2(1006, 0), 0], [Vector2(1006, 0), 1], [Vector2(1006, 0), 2], [0, 3], [1, 4], [2, 5], [4, 5], [4, 6], [5, 6]]
 const CAVE_CHESTS := [
 	["crystal_vein", Vector2(1076, -51), 120, ["greater_potion"], ""],
 	["crystal_den", Vector2(1134, -20), 180, ["elixir"], ""],
+	["golem_hoard", Vector2(1139, 30), 300, ["elixir"], "Crystal Golem"],
 ]
 const CRYSTALS := [Color(0.35, 0.75, 1.0), Color(0.7, 0.45, 1.0), Color(0.35, 1.0, 0.8)]
 const ROCK := Color(0.36, 0.35, 0.4)
@@ -29,6 +31,10 @@ func _init() -> void:
 	camp_list = CAVE_CAMPS
 	trail_list = CAVE_TRAILS
 	chest_list = CAVE_CHESTS
+	lair = "crystal_golem"
+	lair_key = {}
+	lair_guard = ""
+	lair_stone = ROCK
 	floor_colors = [Color(0.21, 0.21, 0.26), Color(0.29, 0.28, 0.35)]
 	trail_color = Color(0.42, 0.39, 0.42)
 	floor_texture = "cave_floor"

@@ -30,7 +30,7 @@ func _ready() -> void:
 	_check(hero.global_position.distance_to(Vector3(1014, 1, 0)) < 1.0, "should arrive beside the warp, at %s" % hero.global_position)
 	_check(not world.has_node("TownWall") and not world.has_node("ForestRegion") and not hero.in_town(), "the town should be gone")
 	var monsters := get_tree().get_nodes_in_group("monster")
-	_check(monsters.size() == 23, "23 monsters should live in the caves, not %d" % monsters.size())
+	_check(monsters.size() == 24, "24 monsters should live in the caves, not %d" % monsters.size())
 	for monster: Monster in monsters:
 		_check(monster.data.level >= 11 and monster.data.level <= 15, "%s has the wrong level" % monster.data.display_name)
 		monster.set_physics_process(false)

@@ -177,7 +177,7 @@ func _collect() -> void:
 			_trails.append([_uv(Vector3(seg[0].x, 0, seg[0].y)), _uv(Vector3(seg[1].x, 0, seg[1].y))])
 		for camp in forest.camps:
 			var enemy: EnemyData = camp.enemy
-			_camps.append({"at": _uv(camp.center), "label": enemy.display_name, "boss": enemy.model == "alpha"})
+			_camps.append({"at": _uv(camp.center), "label": enemy.display_name, "boss": enemy.boss})
 	for source in get_tree().get_nodes_in_group("tree_source"):
 		for tree in source.trees:
 			_trees.append([_uv(tree[0]), tree[1]])

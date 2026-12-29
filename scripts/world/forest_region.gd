@@ -43,7 +43,7 @@ const TRAILS := [
 	[12, Vector2(268, -92)],  # to the Crystal Caves
 ]
 
-## The boss appears once this many of each have been defeated.
+## Offline the boss appears once this many of each have been defeated.
 const LAIR_KEY := {"Forest Wolf": 3, "Wild Boar": 2}
 ## [id, position (x, z), gold, items, guardian to defeat first]. All stand in
 ## camp clearings, so no tree can cover them.
@@ -70,6 +70,11 @@ var walkable := WORLD
 var camp_list := CAMPS
 var trail_list := TRAILS
 var chest_list := CHESTS
+## The camp that is the boss's lair, what it takes to open it, and who guards it.
+var lair := "alpha_wolf"
+var lair_key := LAIR_KEY
+var lair_guard := "forest_wolf"
+var lair_stone := Color(0.56, 0.54, 0.5)
 var floor_colors := FLOOR
 ## Ground textures, see GroundMaterial.
 var floor_texture := "grass"
@@ -86,6 +91,7 @@ var trails: Array = []
 
 var _lair_sign: Label3D
 var _lair_center: Vector3
+var _lair_name := ""
 var _boss: Monster
 var _boss_yaw := 0.0
 var _rng := RandomNumberGenerator.new()
@@ -164,7 +170,7 @@ func _build_trails() -> void:
 			transforms.append(Transform3D(Basis().scaled(Vector3(1.0, 1.0, 1.2)), Vector3(p.x, 0.012, p.y)))
 	for camp in camp_list:
 		var c: Vector2 = camp[1]
-		var r := CLEARING_RADIUS * (1.5 if camp[0] == "alpha_wolf" else 1.0) / 1.6
+		var r := CLEARING_RADIUS * (1.5 if camp[0] == lair else 1.0) / 1.6
 		transforms.append(Transform3D(Basis().scaled(Vector3(r, 1.0, r)), Vector3(c.x, 0.011, c.y)))
 	add_child(_multimesh(disc, GroundMaterial.create_disc(trail_texture, trail_color, disc.top_radius), transforms))
 
@@ -173,16 +179,17 @@ func _build_trails() -> void:
 
 func _build_camps() -> void:
 	var stone := StandardMaterial3D.new()
-	stone.albedo_color = Color(0.56, 0.54, 0.5)
+	stone.albedo_color = lair_stone
 	for camp in camp_list:
 		var enemy: EnemyData = load("res://data/enemies/%s.tres" % camp[0])
 		var center := Vector3(camp[1].x, 0, camp[1].y)
-		var boss: bool = camp[0] == "alpha_wolf"
+		var boss: bool = camp[0] == lair
 		var spots := _camp_spots(camp[2], 4.5 if not boss else 0.0)
 		for i in camp[2]:
 			var yaw := _rng.randf() * TAU
 			if boss:
 				_lair_center = center
+				_lair_name = enemy.display_name
 				_boss_yaw = yaw
 				continue  # appears when the lair unlocks
 			if Net.online:
@@ -193,8 +200,8 @@ func _build_camps() -> void:
 			add_child(monster)
 		if boss:
 			# Guards and a ring of standing stones round the lair.
-			for g in 0 if Net.online else 2:
-				var guard := Monster.create(load("res://data/enemies/forest_wolf.tres"))
+			for g in 0 if Net.online or lair_guard == "" else 2:
+				var guard := Monster.create(load("res://data/enemies/%s.tres" % lair_guard))
 				guard.position = center + Vector3(-4.0, 0, (g * 2 - 1) * 5.0)
 				guard.rotation.y = -PI / 2.0
 				add_child(guard)
@@ -221,41 +228,41 @@ func _on_enemy_defeated(enemy: EnemyData) -> void:
 	var waiting := _boss == null
 	_refresh_lair()
 	if waiting and _boss:
-		get_tree().call_group("toaster", "show_toast", "👑 The Alpha Wolf has come to its lair!")
-	elif enemy.display_name == "Alpha Wolf":
-		get_tree().call_group("toaster", "show_toast", "🏆 The Alpha Wolf is defeated!")
+		get_tree().call_group("toaster", "show_toast", "👑 The %s has come to its lair!" % _lair_name)
+	elif enemy.display_name == _lair_name:
+		get_tree().call_group("toaster", "show_toast", "🏆 The %s is defeated!" % _lair_name)
 
 
 ## Locked (sign shows what is left) → boss present → defeated for good.
 func _refresh_lair() -> void:
 	var kills := GameManager.player_data.kills
 	if Net.online:
-		_lair_sign.text = "👑 Alpha Wolf"
+		_lair_sign.text = "👑 " + _lair_name
 		return
 	if Net.is_server:
 		_spawn_boss()  # shared by everyone, so nobody's kills can lock it
 		return
-	if kills.has("Alpha Wolf"):
-		_lair_sign.text = "🏆 Alpha Wolf defeated"
+	if kills.has(_lair_name):
+		_lair_sign.text = "🏆 %s defeated" % _lair_name
 		return
 	var left := PackedStringArray()
-	for kind in LAIR_KEY:
+	for kind in lair_key:
 		var done: int = kills.get(kind, 0)
-		if done < LAIR_KEY[kind]:
-			left.append("%s %d/%d" % [kind, done, LAIR_KEY[kind]])
+		if done < lair_key[kind]:
+			left.append("%s %d/%d" % [kind, done, lair_key[kind]])
 	# Smaller and lower while locked, so the long text fits the screen.
 	_lair_sign.font_size = 64 if left.is_empty() else 36
 	_lair_sign.position.y = 6.0 if left.is_empty() else 2.8
 	if not left.is_empty():
-		_lair_sign.text = "🔒 Alpha Wolf\nDefeat: " + "  ·  ".join(left)
+		_lair_sign.text = "🔒 %s\nDefeat: " % _lair_name + "  ·  ".join(left)
 		return
-	_lair_sign.text = "👑 Alpha Wolf"
+	_lair_sign.text = "👑 " + _lair_name
 	if _boss == null:
 		_spawn_boss()
 
 
 func _spawn_boss() -> void:
-	_boss = Monster.create(load("res://data/enemies/alpha_wolf.tres"), true)
+	_boss = Monster.create(load("res://data/enemies/%s.tres" % lair), true)
 	_boss.position = _lair_center
 	_boss.rotation.y = _boss_yaw
 	add_child(_boss)
@@ -321,7 +328,7 @@ func _blocked(p: Vector2, clearance: float) -> bool:
 		if p.distance_to(Vector2(warp.at.x, warp.at.z)) < 5.0 + clearance:
 			return true
 	for camp in camp_list:
-		var r := CLEARING_RADIUS * (1.6 if camp[0] == "alpha_wolf" else 1.0)
+		var r := CLEARING_RADIUS * (1.6 if camp[0] == lair else 1.0)
 		if p.distance_to(camp[1]) < r + clearance:
 			return true
 	for seg in trails:

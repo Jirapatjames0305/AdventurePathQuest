@@ -15,7 +15,7 @@ signal party_changed
 signal party_invited(player_name: String)
 signal monster_event(id: int, event: String, value: Variant)
 
-const PROTOCOL := 9
+const PROTOCOL := 10
 const DEFAULT_PORT := 24565
 const MAX_PLAYERS := 120
 const SEND_RATE := 15.0

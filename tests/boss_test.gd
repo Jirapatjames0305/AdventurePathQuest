@@ -1,5 +1,5 @@
 extends Node
-## Headless test for OW5: lair unlock, boss moves and permanent death, chests.
+## Headless test for the bosses: lair unlock, moves and permanent death, chests.
 ## Run: Godot --headless res://tests/boss_test.tscn
 
 var _ok := true
@@ -82,14 +82,66 @@ func _ready() -> void:
 	for chest: WorldChest in get_tree().get_nodes_in_group("chest"):
 		_check(chest.is_open == (chest.id == "alpha_hoard"), "chest %s has the wrong state after a reload" % chest.id)
 
+	world.free()
+	await _test_golem()
+
 	if _ok:
 		print("[TEST] PASS — lair unlock, boss moves and chests work")
 	get_tree().quit(0 if _ok else 1)
 
 
+## The Crystal Golem: always in its lair, slow, with crystals for those who
+## keep away.
+func _test_golem() -> void:
+	GameManager.zone = "caves"
+	GameManager.spawn = Vector3(1131, 1, 20)
+	var world: Node3D = load("res://scenes/main.tscn").instantiate()
+	add_child(world)
+	var hero: Player = world.get_node("Player")
+	var data := GameManager.player_data
+	var golem: BossMonster = null
+	for other: Monster in get_tree().get_nodes_in_group("monster"):
+		if other.boss:
+			golem = other
+		else:
+			other.free()
+	_check(golem != null and golem.data.display_name == "Crystal Golem", "the golem should be in its lair without a condition")
+	var hit := golem.data.hit_damage()
+	data.level = 15
+	golem.take_hit(1, hero)
+
+	# From 10 m it strikes with crystals; standing still hurts, walking on doesn't.
+	for walks in [false, true]:
+		golem.global_position = golem._home
+		golem._attack_wait = 0.0
+		hero.global_position = golem._home + Vector3(-10, 0.8, 0)
+		data.hp = 1000
+		await _until(func() -> bool: return golem.state == Monster.State.WINDUP, 1.0)
+		_check(golem._move == BossMonster.Move.SPIKES and golem._spike_marks.size() == 1, "the golem should mark the hero's spot from afar")
+		if walks:
+			hero.global_position += Vector3(0, 0, 3.0)
+		await _until(func() -> bool: return golem.state != Monster.State.WINDUP, 2.0)
+		_check(data.hp == (1000 if walks else 1000 - roundi(hit * 1.5)), "crystals (walks: %s) left HP %d" % [walks, data.hp])
+		_check(golem._spike_marks.is_empty(), "the marks should go once the crystals are up")
+
+	# Its slam is wider and harder than the Alpha's.
+	golem.global_position = golem._home
+	hero.global_position = golem._home + Vector3(0, 0.8, 4.5)
+	data.hp = 1000
+	await _force(golem, BossMonster.Move.SLAM)
+	await _until(func() -> bool: return golem.state != Monster.State.WINDUP, 2.0)
+	_check(data.hp == 1000 - roundi(hit * 2.5), "the golem's slam left HP %d" % data.hp)
+
+	golem.take_hit(9999, hero)
+	_check(data.kills.get("Crystal Golem") == 1 and "Crystal Golem" not in OfflineHunt.targets().map(func(enemy: EnemyData) -> String: return enemy.display_name), "a boss counts as a kill but can't be hunted offline")
+	var gold := data.gold
+	GameManager.act("chest", "golem_hoard")
+	_check(data.gold == gold + 300, "the golem's hoard should open once it is defeated")
+
+
 ## Makes the boss start a given move now.
 func _force(boss: BossMonster, move: BossMonster.Move) -> void:
-	boss._step = BossMonster.PATTERN.find(move)
+	boss._step = boss.kit.pattern.find(move)
 	boss._start_attack()
 	await get_tree().physics_frame
 

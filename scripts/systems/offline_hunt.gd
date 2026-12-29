@@ -16,7 +16,7 @@ static func targets() -> Array[EnemyData]:
 	var found: Array[EnemyData] = []
 	for camp in ForestRegion.CAMPS + CrystalCaves.CAVE_CAMPS:
 		var enemy: EnemyData = load("res://data/enemies/%s.tres" % camp[0])
-		if enemy.model != "alpha" and not enemy in found:
+		if not enemy.boss and not enemy in found:
 			found.append(enemy)
 	return found
 

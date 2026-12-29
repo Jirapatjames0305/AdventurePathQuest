@@ -68,7 +68,7 @@ func _ready() -> void:
 	_goal = _home
 	_wait = randf_range(0.5, 4.0)
 	var size := 1.4 if boss else 1.0
-	_radius = 1.0 if boss else 0.55
+	_radius = CreatureModel.KINDS[data.model].get("radius", 1.0 if boss else 0.55)
 	_model = CreatureModel.new()
 	_model.kind = data.model
 	_model.scale = Vector3.ONE * size

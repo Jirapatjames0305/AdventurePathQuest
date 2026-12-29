@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+model = "golem"
+boss = true
+display_name = "Crystal Golem"
+emoji = "💎👑"
+level = 15
+power = 180
+max_hp = 8000
+speed = 30
+gold_reward = 80
+exp_reward = 600
+description = "The caves' oldest crystals, grown around something that walks."

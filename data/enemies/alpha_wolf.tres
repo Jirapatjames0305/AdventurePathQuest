@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 model = "alpha"
+boss = true
 display_name = "Alpha Wolf"
 emoji = "🐺👑"
 level = 10

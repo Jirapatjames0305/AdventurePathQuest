@@ -8,7 +8,9 @@ const LEVEL_GAP := 5
 @export var display_name: String = "Enemy"
 @export var emoji: String = "👾"
 ## CreatureModel kind.
-@export_enum("wolf", "alpha", "boar", "slime", "shroom", "spider", "bear", "treant", "bat", "beetle", "crystal_slime", "cave_bat", "crystal_beetle", "cave_spider", "crystal_bear") var model: String = "wolf"
+@export_enum("wolf", "alpha", "boar", "slime", "shroom", "spider", "bear", "treant", "bat", "beetle", "crystal_slime", "cave_bat", "crystal_beetle", "cave_spider", "crystal_bear", "golem") var model: String = "wolf"
+## Lives in a lair, one at a time; see BossMonster.
+@export var boss := false
 @export var level: int = 1
 @export var power: int = 10
 @export var max_hp: int = 30
