@@ -1,6 +1,7 @@
 extends Node
 ## Test server for net_test: a normal server plus one treant beside the
-## fountain. Whoever accepts "boar_trouble" is struck down on the spot. The
+## fountain (not with "--small"). Whoever accepts "boar_trouble" is struck
+## down on the spot (with "--small": loses 20 HP). The
 ## first party gets a second treant, killed by its second member alone.
 ## Accepting "alpha_hunt" puts a hero near the warp; three seconds in the caves
 ## strike them down. With "--small", "wolf_cull" gives level 7 and a still treant. With "-- --small" a channel holds one player.
@@ -15,6 +16,8 @@ func _ready() -> void:
 		Net.channel_size = 1
 	get_tree().set_deferred("current_scene", null)  # so the server keeps this scene
 	Net._start_server(24598 if small else 24599, "127.0.0.1", "user://test_server_small" if small else "user://test_server")
+	if small:
+		return
 	var treant := Monster.create(load("res://data/enemies/treant_sapling.tres"))
 	treant.position = Vector3(6.5, 0, 0)
 	Net._rooms[0].add_child(treant)
@@ -43,4 +46,4 @@ func _process(delta: float) -> void:
 				hero.take_hit(9999)
 		if hero.data.quests.get("boar_trouble", {}).get("state", 0) == QuestManager.State.ACTIVE:
 			hero.data.quests.erase("boar_trouble")
-			hero.take_hit(9999)
+			hero.take_hit(20 if Net.channel_size == 1 else 9999)

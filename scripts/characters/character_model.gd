@@ -39,9 +39,12 @@ const CHARACTERS := {
 
 const LOOPING := ["Idle", "Running_A", "Running_B", "Walking_A", "2H_Melee_Idle"]
 const BLEND_TIME := 0.2
-## Heard as these start. The Finisher is heard when it lands (Skills).
+## Heard as these start. The heavy blows are heard when they land (Skills).
 const ACTION_SOUNDS := {"1H_Melee_Attack_Slice_Horizontal": "swing", "Dodge_Forward": "dodge",
-	"2H_Melee_Attack_Spin": "skill_sweep", "1H_Melee_Attack_Stab": "skill_dash"}
+	"2H_Melee_Attack_Spin": "skill_sweep", "2H_Melee_Attack_Spinning": "skill_sweep",
+	"1H_Melee_Attack_Stab": "skill_dash", "Jump_Full_Short": "dodge", "Block_Attack": "skill_shield",
+	"Spellcast_Shoot": "skill_fire", "Spellcast_Long": "skill_fire", "Dodge_Backward": "skill_magic",
+	"Throw": "skill_arrow", "Dualwield_Melee_Attack_Chop": "swing"}
 ## The part of the running animations at which the first foot lands; the other
 ## one lands half a round later.
 const FOOTFALL := 0.12

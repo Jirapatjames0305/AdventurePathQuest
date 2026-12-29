@@ -15,7 +15,7 @@ signal party_changed
 signal party_invited(player_name: String)
 signal monster_event(id: int, event: String, value: Variant)
 
-const PROTOCOL := 8
+const PROTOCOL := 9
 const DEFAULT_PORT := 24565
 const MAX_PLAYERS := 120
 const SEND_RATE := 15.0
@@ -52,7 +52,10 @@ const INVITE_SECONDS := 30.0
 const SHARE_RANGE := 50.0
 const LOOPS := ["Idle", "Running_A", "Running_B", "Death_A"]
 const ACTIONS := ["1H_Melee_Attack_Slice_Horizontal", "Dodge_Forward",
-	"2H_Melee_Attack_Spin", "1H_Melee_Attack_Stab", "2H_Melee_Attack_Chop"]
+	"2H_Melee_Attack_Spin", "Block_Attack", "2H_Melee_Attack_Chop",
+	"Spellcast_Shoot", "Dodge_Backward", "Spellcast_Long",
+	"Throw", "1H_Melee_Attack_Stab", "Dualwield_Melee_Attack_Chop",
+	"2H_Melee_Attack_Spinning", "Jump_Full_Short"]
 
 ## Everyone else in the same channel (client) or everyone (server): peer id -> {name, character,
 ## position, yaw, anim, action_id, action_time}
@@ -622,14 +625,22 @@ func _swing(ids: Array, skill: String) -> void:
 	var hero: NetHero = _heroes.get(multiplayer.get_remote_sender_id())
 	if not hero or ids.size() > MAX_TARGETS or not (hero.may_swing() if skill == "" else hero.may_use(skill)):
 		return
-	var reach: float = Player.SWING_REACH if skill == "" else Skills.ALL[skill].reach
+	var reach: float = Player.SWING_REACH if skill == "" else Skills.full_reach(skill)
 	var damage := hero.data.hit_damage() if skill == "" else Skills.damage(skill, hero.data)
+	var spec: Dictionary = Skills.ALL.get(skill, {})
+	var first: Monster = null
 	var struck := {}
-	for id in ids:
+	for id in ids.slice(0, spec.get("targets", MAX_TARGETS)):
 		var monster: Monster = hero.room.monsters.get(id) if id is int else null
 		if monster and not struck.has(id) and monster.global_position.distance_to(hero.global_position) < reach + REACH_SLACK:
+			# An area skill can't hit monsters on opposite sides of the hero.
+			if first and spec.has("area") and monster.global_position.distance_to(first.global_position) > spec.area * 2.0 + REACH_SLACK:
+				continue
+			first = first if first else monster
 			struck[id] = true
 			monster.take_hit(damage, hero)
+	if struck and spec.has("guard"):
+		hero.guard(spec.guard)
 
 
 ## Called by monsters as they appear on the server.

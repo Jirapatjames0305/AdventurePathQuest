@@ -1,5 +1,5 @@
 extends Node
-## Headless test for the skills Q, E and R, offline, with real key events.
+## Headless test for every class's skills Q, E and R, offline, with real key events.
 ## Run: Godot --headless res://tests/skill_test.tscn
 
 var _ok := true
@@ -10,8 +10,13 @@ func _ready() -> void:
 		var model := CharacterModel.new()
 		model.character_id = id
 		add_child(model)
-		for skill in Skills.ALL.values():
+		var anims := ["1H_Melee_Attack_Slice_Horizontal", "Dodge_Forward"]
+		_check(Skills.OF[id].map(func(skill: String) -> String: return Skills.ALL[skill].key) == ["Q", "E", "R"], "%s should have a Q, an E and an R" % id)
+		for skill_id in Skills.OF[id]:
+			var skill: Dictionary = Skills.ALL[skill_id]
 			_check(model._anim.has_animation(skill.anim) and skill.anim in Net.ACTIONS, "%s can't play %s" % [id, skill.name])
+			_check(skill.anim not in anims, "%s has two moves that look the same: %s" % [id, skill.name])
+			anims.append(skill.anim)
 		model.free()
 
 	var world: Node3D = load("res://scenes/main.tscn").instantiate()
@@ -58,7 +63,13 @@ func _ready() -> void:
 	back.free()
 	await _tap(KEY_E)
 	await _wait(0.7)
-	_check(far.hp == 580, "E should do 20, left %d" % far.hp)
+	_check(far.hp == 585, "E should do 15, left %d" % far.hp)
+	data.hp = 100
+	hero.take_hit(20)
+	_check(data.hp == 90, "a Shield Charge that hits should halve damage, left %d HP" % data.hp)
+	hero._guard_until = 0
+	hero.take_hit(20)
+	_check(data.hp == 70, "full damage once the guard is over, left %d HP" % data.hp)
 	var gap := far.global_position.distance_to(hero.global_position)
 	_check(gap > 0.8 and gap < 3.0, "E should end beside the monster, %.1f m away" % gap)
 
@@ -67,13 +78,18 @@ func _ready() -> void:
 	await _tap(KEY_R)
 	await _tap(KEY_SPACE)
 	await _wait(1.0)
-	_check(far.hp == 580, "a dodge should cancel the finisher")
+	_check(far.hp == 585, "a dodge should cancel the finisher")
 	Player.skill_ready.clear()
 	Player.input_locked = true
 	await _tap(KEY_Q)
 	await _wait(0.6)
 	_check(Player.skill_wait("sweep") == 0.0, "no skills while a window is open")
 	Player.input_locked = false
+
+	far.free()
+	await _test_mage(world, hero)
+	await _test_rogue(world, hero)
+	await _test_barbarian(world, hero)
 
 	# Zone changes make a new hero; cooldowns stay.
 	Player.skill_ready["finisher"] = Time.get_ticks_msec() + 20000
@@ -83,8 +99,85 @@ func _ready() -> void:
 	_check(Player.skill_wait("finisher") > 19.0, "a cooldown should survive a zone change")
 
 	if _ok:
-		print("[TEST] PASS — skills Q, E and R work")
+		print("[TEST] PASS — every class's Q, E and R work")
 	get_tree().quit(0 if _ok else 1)
+
+
+## Puts the hero back at the start as this class, facing +X.
+func _become(hero: Player, id: String) -> void:
+	GameManager.player_data.character_id = id
+	hero.global_position = Vector3(100, 0.8, 0)
+	hero.rotation.y = PI / 2.0
+	Player.skill_ready.clear()
+
+
+func _test_mage(world: Node3D, hero: Player) -> void:
+	_become(hero, "mage")
+	var near := _monster(world, Vector3(108, 0, 0))
+	var beside := _monster(world, Vector3(110, 0, 0))
+	var behind := _monster(world, Vector3(90.5, 0, 0))
+	await _tap(KEY_Q)
+	# It follows its target until it lands.
+	near.global_position.z = 2.0
+	await _wait(0.6)
+	_check(near.hp == 585 and beside.hp == 600 and behind.hp == 600, "Fireball should follow and hit only its target's surroundings: %s" % [[near.hp, beside.hp, behind.hp]])
+	beside.global_position = Vector3(110, 0, 2)
+	await _tap(KEY_R)
+	await _wait(1.2)
+	_check(near.hp == 535 and beside.hp == 550 and behind.hp == 600, "Meteor should do 50 around its target: %s" % [[near.hp, beside.hp, behind.hp]])
+	Player.skill_ready.clear()
+	await _tap(KEY_R)
+	near.free()  # e.g. killed by someone else
+	await _wait(1.2)
+	_check(beside.hp == 500, "a Meteor should land where its target was, left %d" % beside.hp)
+	behind.global_position = Vector3(102.5, 0, 0)
+	hero.global_position = Vector3(100, 0.8, 0)
+	await _tap(KEY_E)
+	await _wait(0.6)
+	_check(behind.hp == 580, "Arcane Burst should do 20, left %d" % behind.hp)
+	_check(hero.global_position.x < 96.0 and hero.global_position.x > 94.0, "Arcane Burst should jump 5 m back, now at %.1f" % hero.global_position.x)
+	beside.free()
+	behind.free()
+
+
+func _test_rogue(world: Node3D, hero: Player) -> void:
+	_become(hero, "rogue")
+	var near := _monster(world, Vector3(102, 0, 0))
+	var next := _monster(world, Vector3(102.6, 0, 0.8))
+	var far := _monster(world, Vector3(106, 0, 1))
+	var side := _monster(world, Vector3(100, 0, 5))
+	await _tap(KEY_Q)
+	await _wait(0.6)
+	_check(near.hp == 585 and far.hp == 585 and side.hp == 600, "Fan of Knives should hit everything ahead: %s" % [[near.hp, far.hp, side.hp]])
+	await _tap(KEY_R)
+	await _wait(0.6)
+	_check(near.hp == 505 and next.hp == 585, "Assassinate should do 80 to the nearest only: %s" % [[near.hp, next.hp]])
+	for monster in [near, next, side]:
+		monster.free()
+	far.global_position = Vector3(110, 0, 0)
+	await _tap(KEY_E)
+	await _wait(0.8)
+	_check(far.hp == 565, "Shadow Dash should reach 10 m away and do 20, left %d" % far.hp)
+	far.free()
+
+
+func _test_barbarian(world: Node3D, hero: Player) -> void:
+	_become(hero, "barbarian")
+	var near := _monster(world, Vector3(104, 0, 0))
+	var back := _monster(world, Vector3(94.5, 0, 0))
+	await _tap(KEY_Q)
+	await _wait(0.6)
+	_check(near.hp == 587 and back.hp == 600, "Whirlwind should do 13 within 4.5 m: %s" % [[near.hp, back.hp]])
+	await _tap(KEY_R)
+	await _wait(1.0)
+	_check(near.hp == 542 and back.hp == 555, "Earthquake should do 45 within 6 m: %s" % [[near.hp, back.hp]])
+	back.global_position = Vector3(108, 0, 0)
+	near.global_position = Vector3(107, 0, 1)
+	await _tap(KEY_E)
+	await _wait(0.8)
+	_check(near.hp == 526 and back.hp == 539, "Leap Slam should do 16 to all where it lands: %s" % [[near.hp, back.hp]])
+	near.free()
+	back.free()
 
 
 func _monster(world: Node3D, at: Vector3) -> Monster:

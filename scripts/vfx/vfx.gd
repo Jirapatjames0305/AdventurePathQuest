@@ -2,7 +2,8 @@ class_name Vfx
 extends RefCounted
 ## One-shot visual effects (roadmap V10). Each spawns under `parent` at a
 ## local position and frees itself when done.
-## hit_spark · damage_number · heal_glow · level_up · chest_sparkle
+## hit_spark · damage_number · heal_glow · level_up · chest_sparkle · missile ·
+## explosion · knives · guard
 
 const SPARK := Color(1.0, 0.85, 0.45)
 const HEAL := Color(0.45, 1.0, 0.55)
@@ -58,6 +59,92 @@ static func chest_sparkle(parent: Node, at: Vector3) -> void:
 	_burst(parent, at, GOLD, 30, 1.0, 3.0, 5.0, 0.09, Vector3(0, -7.0, 0), 35.0)
 	_burst(parent, at + Vector3(0, 0.4, 0), Color(1, 1, 0.85), 24, 1.6, 0.4, 1.2, 0.05, Vector3(0, 0.6, 0), 180.0, 0.9)
 	_flash_light(parent, at + Vector3(0, 0.8, 0), GOLD, 4.0, 1.0)
+
+
+## A ball of fire that reaches the place `goal` returns `arrives` seconds from
+## now, in view for the last `flight` of them. Emptying `aimed` calls it off.
+static func missile(parent: Node, from: Vector3, goal: Callable, aimed: Dictionary, arrives: float, flight: float, size: float) -> void:
+	flight = minf(flight, arrives)
+	var ball := MeshInstance3D.new()
+	var core := SphereMesh.new()
+	core.radius = size * 0.6
+	core.height = size * 1.2
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = Color(1.0, 0.45, 0.08)
+	core.material = material
+	ball.mesh = core
+	ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ball.position = from
+	ball.hide()
+	var trail := GPUParticles3D.new()
+	trail.amount = 24
+	trail.lifetime = 0.35
+	trail.local_coords = false
+	var process := ParticleProcessMaterial.new()
+	process.gravity = Vector3.ZERO
+	process.angle_max = 360.0
+	process.color_ramp = fade_ramp([0.0, 1.0], [0.8, 0.0])
+	trail.process_material = process
+	trail.draw_pass_1 = sprite_quad("flame_04", size * 2.0, Color(1.0, 0.45, 0.15), true)
+	ball.add_child(trail)
+	parent.add_child(ball)
+	var tween := ball.create_tween()
+	tween.tween_interval(maxf(arrives - flight, 0.01))
+	tween.tween_callback(ball.show)
+	tween.tween_method(func(part: float) -> void:
+		if aimed.is_empty():
+			ball.hide()
+		else:
+			ball.position = from.lerp(goal.call() + Vector3(0, 0.6, 0), part), 0.0, 1.0, flight)
+	tween.tween_callback(ball.queue_free)
+
+
+## Flash, ring and flying sparks filling `radius` on the ground.
+static func explosion(parent: Node, at: Vector3, radius: float, color: Color) -> void:
+	_ring(parent, at + Vector3(0, 0.1, 0), color, 0.5, radius, 0.35)
+	_burst(parent, at + Vector3(0, 0.4, 0), color, 50, 0.5, radius, radius * 2.0, 0.1, Vector3(0, -6.0, 0), 90.0, 0.4)
+	_flash_light(parent, at + Vector3(0, 1.0, 0), color, 5.0, 0.4)
+
+
+## Blades flying out in a fan.
+static func knives(parent: Node, at: Vector3, ahead: Vector3, reach: float, half_arc: float) -> void:
+	for i in 7:
+		var way := ahead.rotated(Vector3.UP, deg_to_rad(lerpf(-half_arc, half_arc, i / 6.0)))
+		var blade := MeshInstance3D.new()
+		var shape := PrismMesh.new()
+		shape.size = Vector3(0.16, 0.6, 0.04)
+		var material := StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.albedo_color = Color(0.85, 0.95, 1.0)
+		shape.material = material
+		blade.mesh = shape
+		blade.basis = Basis(Vector3.UP.cross(way), way, Vector3.UP)  # flat, point first
+		blade.position = at + way * 0.6
+		parent.add_child(blade)
+		var tween := blade.create_tween()
+		tween.tween_property(blade, "position", at + way * reach, 0.22)
+		tween.tween_callback(blade.queue_free)
+
+
+## A shell of light round the hero while it takes less damage.
+static func guard(hero: Node3D, seconds: float) -> void:
+	var shell := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 1.1
+	sphere.height = 2.2
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	material.albedo_color = Color(0.35, 0.65, 1.0, 0.22)
+	sphere.material = material
+	shell.mesh = sphere
+	shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hero.add_child(shell)
+	var tween := shell.create_tween()
+	tween.tween_property(material, "albedo_color:a", 0.0, 0.3).set_delay(seconds - 0.3)
+	tween.tween_callback(shell.queue_free)
 
 
 static func _burst(parent: Node, at: Vector3, color: Color, amount: int, lifetime: float,

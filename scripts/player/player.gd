@@ -46,6 +46,12 @@ var _swing_yaw := 0.0
 var _skill := ""
 var _skill_buffered := ""
 var _dash_left := 0.0
+## 1 = towards the target, -1 = away from it.
+var _dash_sign := 1.0
+## Where an area skill comes down, see Skills.aim().
+var _aimed := {}
+## Half damage until then (ms).
+var _guard_until := 0
 var _dodge_left := 0.0
 var _dodge_wait := 0.0
 var _dodge_direction := Vector3.ZERO
@@ -76,10 +82,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("dodge") and _dodge_wait <= 0.0:
 		_dodge_buffered = true
 	else:
-		for id in Skills.ALL:
-			if event.is_action_pressed(Skills.ALL[id].action):
-				if GameManager.player_data.level < Skills.ALL[id].level:
-					get_tree().call_group("toaster", "show_toast", "🔒 %s unlocks at Lv.%d" % [Skills.ALL[id].name, Skills.ALL[id].level])
+		for id in Skills.OF[GameManager.player_data.character_id]:
+			var key: Dictionary = Skills.KEYS[Skills.ALL[id].key]
+			if event.is_action_pressed(key.action):
+				if GameManager.player_data.level < key.level:
+					get_tree().call_group("toaster", "show_toast", "🔒 %s unlocks at Lv.%d" % [Skills.ALL[id].name, key.level])
 					Sound.play("ui_error")
 				elif skill_wait(id) <= 0.0:
 					_skill_buffered = id
@@ -110,7 +117,7 @@ func _physics_process(delta: float) -> void:
 		direction = _dodge_direction
 		speed = DODGE_SPEED
 	elif _dash_left > 0.0:
-		direction = Vector3(sin(_swing_yaw), 0.0, cos(_swing_yaw))
+		direction = Vector3(sin(_swing_yaw), 0.0, cos(_swing_yaw)) * _dash_sign
 		speed = Skills.DASH_SPEED
 	elif _swing_left > 0.0:
 		speed = MOVE_SPEED * SWING_MOVE_FACTOR
@@ -171,6 +178,7 @@ func _start_dodge(direction: Vector3) -> void:
 	_swing_left = 0.0
 	_impact_left = 0.0
 	_dash_left = 0.0
+	_aimed.clear()
 	_dodge_left = DODGE_TIME
 	_dodge_wait = DODGE_COOLDOWN
 	invulnerable = true
@@ -182,7 +190,7 @@ func _start_swing(direction: Vector3) -> void:
 	_skill = ""
 	_swing_left = GameManager.player_data.swing_time()
 	_impact_left = _swing_left * SWING_IMPACT
-	_aim(_nearest_monster(), direction)
+	_aim(nearest_monster(self), direction)
 	model.play_timed("1H_Melee_Attack_Slice_Horizontal", _swing_left)
 
 
@@ -203,36 +211,53 @@ static func skill_wait(id: String) -> float:
 func _start_skill(id: String, direction: Vector3) -> void:
 	var spec: Dictionary = Skills.ALL[id]
 	_skill = id
-	skill_ready[id] = Time.get_ticks_msec() + int(spec.cooldown * 1000)
-	if id == "dash":
-		var target := _nearest_monster(Skills.DASH_RANGE + spec.reach)
+	skill_ready[id] = Time.get_ticks_msec() + int(Skills.KEYS[spec.key].cooldown * 1000)
+	_dash_sign = 1.0
+	if spec.has("dash"):
+		var target := nearest_monster(self, spec.dash + spec.reach)
 		_aim(target, direction)
 		# Stops just short of the target.
-		var distance := clampf(_flat_to(target).length() - 1.2, 0.5, Skills.DASH_RANGE) if target else Skills.DASH_RANGE
+		var distance := clampf(_flat_to(target).length() - 1.2, 0.5, spec.dash) if target else spec.dash as float
 		_dash_left = distance / Skills.DASH_SPEED
 		_impact_left = _dash_left
 		_swing_left = _dash_left + 0.2
 	else:
-		_aim(_nearest_monster(spec.reach), direction)
+		_aim(nearest_monster(self, spec.reach), direction)
 		_swing_left = spec.time
-		_impact_left = spec.time * spec.impact
+		_impact_left = maxf(spec.time * spec.impact, 0.01)
+		if spec.has("retreat"):
+			_dash_left = spec.retreat / Skills.DASH_SPEED
+			_dash_sign = -1.0
+	_aimed = Skills.aim(id, self, Vector3(sin(_swing_yaw), 0.0, cos(_swing_yaw)))
+	Skills.show_start(id, self, _aimed, _impact_left)
 	model.play_timed(spec.anim, _swing_left)
 
 
 func _land_blow() -> void:
 	var reach := SWING_REACH
 	var half_arc := SWING_HALF_ARC
-	if _skill != "":
-		reach = Skills.ALL[_skill].reach
-		half_arc = deg_to_rad(Skills.ALL[_skill].half_arc)
-		Skills.show_impact(_skill, self)
+	var centre := global_position
+	var spec: Dictionary = Skills.ALL.get(_skill, {})
+	if spec:
+		reach = spec.get("area", spec.reach)
+		half_arc = deg_to_rad(spec.get("half_arc", 180.0))
+		if spec.has("area"):
+			centre = Skills.spot(_aimed)
+		Skills.show_impact(_skill, self, _aimed)
 	var facing := Vector3(sin(_swing_yaw), 0.0, cos(_swing_yaw))
 	var struck: Array[Monster] = []
 	for monster: Monster in get_tree().get_nodes_in_group("monster"):
-		var offset := _flat_to(monster)
+		var offset := monster.global_position - centre
+		offset.y = 0.0
 		if offset.length() > reach or offset.length() > 0.5 and facing.angle_to(offset) > half_arc:
 			continue
 		struck.append(monster)
+	if struck.size() > spec.get("targets", INF):
+		struck.sort_custom(func(a: Monster, b: Monster) -> bool: return _flat_to(a).length() < _flat_to(b).length())
+		struck.resize(spec.targets)
+	if struck and spec.has("guard"):
+		_guard_until = Time.get_ticks_msec() + int(spec.guard * 1000)
+		Vfx.guard(self, spec.guard)
 	if Net.online:
 		Net.swing(struck, _skill)
 		return
@@ -245,6 +270,8 @@ func _land_blow() -> void:
 func take_hit(damage: int) -> void:
 	if invulnerable or fainted:
 		return
+	if Time.get_ticks_msec() < _guard_until:
+		damage = ceili(damage / 2.0)
 	GameManager.player_data.take_damage(damage)
 	show_hurt(damage, not GameManager.player_data.is_alive())
 
@@ -298,6 +325,7 @@ func _faint() -> void:
 	_swing_left = 0.0
 	_impact_left = 0.0
 	_dash_left = 0.0
+	_aimed.clear()
 	GameManager.player_data.hp = 1
 	model.play("Death_A")
 	get_tree().create_timer(FAINT_TIME).timeout.connect(_wake)
@@ -311,11 +339,12 @@ func _wake() -> void:
 		GameManager.goto_ravenfall()
 
 
-func _nearest_monster(within := TARGET_RANGE) -> Monster:
+static func nearest_monster(hero: Node3D, within := TARGET_RANGE) -> Monster:
 	var best: Monster = null
 	var best_distance := within
-	for monster: Monster in get_tree().get_nodes_in_group("monster"):
-		var distance := _flat_to(monster).length()
+	for monster: Monster in hero.get_tree().get_nodes_in_group("monster"):
+		var offset := monster.global_position - hero.global_position
+		var distance := Vector2(offset.x, offset.z).length()
 		if distance < best_distance:
 			best_distance = distance
 			best = monster

@@ -76,7 +76,9 @@ func _select(index: int) -> void:
 		(choice_bar.get_child(i) as Button).set_pressed_no_signal(i == _index)
 	var info := CharacterModel.info(model.character_id)
 	name_label.text = "%s %s" % [info.emoji, info.name]
-	blurb_label.text = info.blurb
+	var skills: Array = Skills.OF[model.character_id].map(func(id: String) -> String:
+		return "[%s] %s %s" % [Skills.ALL[id].key, Skills.ALL[id].icon, Skills.ALL[id].name])
+	blurb_label.text = info.blurb + "\n" + "   ".join(skills)
 
 
 func _build_continue(save: Dictionary) -> void:

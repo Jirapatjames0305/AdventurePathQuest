@@ -41,13 +41,14 @@ func _process(_delta: float) -> void:
 
 func _update_slot(id: String, level: int) -> void:
 	var skill: Dictionary = Skills.ALL[id]
+	var key: Dictionary = Skills.KEYS[skill.key]
 	var slot: Dictionary = _slots[id]
-	var locked: bool = level < skill.level
+	var locked: bool = level < key.level
 	var wait := Player.skill_wait(id)
-	slot.shade.anchor_top = 0.0 if locked else 1.0 - wait / skill.cooldown
+	slot.shade.anchor_top = 0.0 if locked else 1.0 - wait / key.cooldown
 	slot.icon.modulate.a = 0.35 if locked else 1.0
-	slot.text.text = "Lv.%d" % skill.level if locked else ("%d" % ceili(wait) if wait > 0.0 else "")
-	if not locked and _level_seen < skill.level:
+	slot.text.text = "Lv.%d" % key.level if locked else ("%d" % ceili(wait) if wait > 0.0 else "")
+	if not locked and _level_seen < key.level:
 		get_tree().call_group("toaster", "show_toast", "%s New skill: %s  [%s]" % [skill.icon, skill.name, skill.key])
 
 
@@ -69,7 +70,7 @@ func _build_skills() -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(row)
 	_skill_row = row
-	for id in Skills.ALL:
+	for id in Skills.OF[GameManager.player_data.character_id]:
 		var slot := Panel.new()
 		slot.custom_minimum_size = Vector2(76, 76)
 		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE

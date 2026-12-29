@@ -108,24 +108,30 @@ All numbers are starting values to tune by playtesting.
 
 **Skills (after OW3, once monsters gang up on the hero):** pressed by hand, usable while attack is held, aimed at the current target.
 
-| Key | Skill | Use | Cooldown | Unlock |
-|---|---|---|---|---|
-| Q | Sweep around the hero | 3+ monsters close by | 5 s | Lv.2 |
-| E | Dash strike | Open a fight, reach the next group | 8 s | Lv.4 |
-| R | Heavy finisher | Bosses, elites, big groups | 30 s | Lv.7 |
+| Key | Use | Cooldown | Unlock |
+|---|---|---|---|
+| Q | Several monsters at once | 5 s | Lv.2 |
+| E | Move: open a fight, or get out of one | 8 s | Lv.4 |
+| R | Bosses, elites, big groups | 30 s | Lv.7 |
 
 - Cooldowns only, no MP. Farming without skills must work, just slower.
-- All four heroes share one set at first; class-specific skills come later.
-- **Built 2026-12-28:** `scripts/player/skills.gd` holds the numbers, `player.gd` plays them, `hero_hud.gd` shows them above the navbar. Tests: `tests/skill_test.tscn`, `tests/net_zone_test.tscn`.
+- **Built 2026-12-28** with one set for all heroes; **each class got its own set 2026-12-29**. `scripts/player/skills.gd` holds the numbers, `player.gd` plays them, `hero_hud.gd` shows them above the navbar. Tests: `tests/skill_test.tscn`, `tests/net_zone_test.tscn`.
 
-| Skill (starting values) | Damage | Hits |
-|---|---|---|
-| Q Sweep | 1.5× a normal hit | Everything within 3.5 m, all round |
-| E Dash Strike | 2× | Dashes up to 6 m to the nearest monster, then hits within 2.5 m |
-| R Finisher | 6× | Within 4 m in front, after a 0.5 s wind-up |
+Damage is in normal hits; all are starting values.
+
+| Class | Q | E | R |
+|---|---|---|---|
+| **Knight**, holds the line | **Sweep** 1.5×, 3.5 m all round | **Shield Charge** 1.5×, dashes up to 6 m, hits within 2.5 m; if it hits, half damage taken for 3 s | **Finisher** 6×, 4 m in front |
+| **Mage**, from afar | **Fireball** 1.5×, 2.5 m around a monster up to 9 m away | **Arcane Burst** 2×, 3.5 m all round, then jumps 5 m back | **Meteor** 5×, 3.5 m around a monster up to 10 m away |
+| **Rogue**, one target and speed | **Fan of Knives** 1.5×, 7 m ahead in a 70° fan | **Shadow Dash** 2×, dashes up to 9 m, hits within 2.5 m | **Assassinate** 8×, the nearest monster within 3.5 m only |
+| **Barbarian**, big groups | **Whirlwind** 1.3×, 4.5 m all round | **Leap Slam** 1.6×, leaps up to 6 m, hits within 3.5 m | **Earthquake** 4.5×, 6 m all round |
+
+- Classes differ in skills only. Stats, the normal attack and its reach are the same for all, so weapons, offline hunting and monsters need no balancing per class. A Mage still fights close up between skills.
+- Fireball and Meteor follow their target until they land. With no monster in reach they come down 5 m ahead.
+- The start screen lists each hero's skills. A hero's class can't be changed later.
 
 - A skill cuts a normal swing short. A dodge cancels a skill, and its cooldown is still spent. The dash gives no invulnerability.
-- Online the server checks level, cooldown, reach and damage; other players see the move and its effect. Cooldowns carry over between zones.
+- Online the server checks class, level, cooldown, reach, number of targets and damage, and halves the damage a guarding Knight takes; other players see the move and its effect. Cooldowns carry over between zones.
 
 **Save (after OW4, part of the MVP):**
 
@@ -397,7 +403,6 @@ Ideas only: nothing here is built or decided beyond what is written. New feature
 
 | Item | What it is | To decide first |
 |---|---|---|
-| Class skills | Knight, Mage, Rogue and Barbarian get different Q / E / R; today all four share the same three | Whether classes also differ in stats and range |
 | Crystal Caves boss | A Lv. 15 boss for the second zone | Its moves; whether it respawns every 5 minutes like the Alpha Wolf |
 | Monster drops | Common materials, also from offline hunting | What materials are for (crafting, selling or upgrades) |
 

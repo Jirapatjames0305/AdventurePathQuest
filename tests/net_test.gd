@@ -158,8 +158,8 @@ func _ready() -> void:
 
 
 ## Returns the reason it failed, or "".
-func _join(player_name: String, password: String, create := false) -> String:
-	Net.join_server(address, player_name, password, create)
+func _join(player_name: String, password: String, create := false, character := "knight") -> String:
+	Net.join_server(address, player_name, password, create, character)
 	await _until(func() -> bool: return Net.online or Net.last_error != "", 15.0)
 	return "" if Net.online else Net.last_error + ("" if Net.last_error != "" else "no answer")
 
