@@ -48,6 +48,7 @@ func _ready() -> void:
 	if not save.is_empty():
 		_build_continue(save)
 	_build_online()
+	_build_sound_button()
 	Net.joined.connect(_on_joined)
 	Net.failed.connect(_on_join_failed)
 	_online_status.text = Net.last_error
@@ -118,6 +119,16 @@ func _build_online() -> void:
 	_online_status = Label.new()
 	_online_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	row.add_sibling(_online_status)
+
+
+func _build_sound_button() -> void:
+	var button := Button.new()
+	button.text = "🔊 Sound  [F12]"
+	button.focus_mode = Control.FOCUS_NONE
+	button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 24)
+	button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	button.pressed.connect(Sound.toggle_window)
+	$UI.add_child(button)
 
 
 func _field(hint: String, text: String, length: int) -> LineEdit:

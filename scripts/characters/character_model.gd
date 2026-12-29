@@ -39,6 +39,12 @@ const CHARACTERS := {
 
 const LOOPING := ["Idle", "Running_A", "Running_B", "Walking_A", "2H_Melee_Idle"]
 const BLEND_TIME := 0.2
+## Heard as these start. The Finisher is heard when it lands (Skills).
+const ACTION_SOUNDS := {"1H_Melee_Attack_Slice_Horizontal": "swing", "Dodge_Forward": "dodge",
+	"2H_Melee_Attack_Spin": "skill_sweep", "1H_Melee_Attack_Stab": "skill_dash"}
+## The part of the running animations at which the first foot lands; the other
+## one lands half a round later.
+const FOOTFALL := 0.12
 
 @export var character_id := "knight"
 
@@ -50,10 +56,21 @@ var action_time := 0.5
 
 var _anim: AnimationPlayer
 var _dust: GPUParticles3D
+var _foot := 0
 
 
 func _ready() -> void:
 	set_character(character_id)
+
+
+func _process(_delta: float) -> void:
+	if not current.begins_with("Running"):
+		return
+	var part := _anim.current_animation_position / _anim.current_animation_length
+	var foot := int(fposmod(part - FOOTFALL, 1.0) * 2.0)
+	if foot != _foot:
+		_foot = foot
+		Sound.play_at("step", global_position)
 
 
 static func ids() -> Array:
@@ -102,6 +119,7 @@ func play_timed(anim_name: String, duration: float) -> void:
 	action_id += 1
 	action_time = duration
 	_dust.emitting = false
+	Sound.play_at(ACTION_SOUNDS.get(anim_name, ""), global_position)
 	_anim.play(anim_name, 0.08, _anim.get_animation(anim_name).length / duration)
 	_anim.seek(0.0)
 

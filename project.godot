@@ -23,6 +23,7 @@ ShopManager="*res://scripts/systems/shop_manager.gd"
 QuestManager="*res://scripts/systems/quest_manager.gd"
 SaveManager="*res://scripts/systems/save_manager.gd"
 Net="*res://scripts/net/net.gd"
+Sound="*res://scripts/systems/sound.gd"
 
 [display]
 

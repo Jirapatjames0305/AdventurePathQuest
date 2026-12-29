@@ -85,9 +85,18 @@ func show_event(event: String, value: Variant) -> void:
 		"mark":
 			_slam_mark.visible = value == Move.SLAM
 			_charge_mark.visible = value == Move.CHARGE
+			if value != Move.CLAW:
+				Sound.play_at("alpha_roar", global_position)
 		"slam":
 			_model.attack()
 			Vfx.shockwave(get_parent(), global_position, SLAM_RADIUS)
+			Sound.play_at("golem_slam", global_position)
+		"charge":
+			Sound.play_at("wolf_attack", global_position)
+		"die":
+			var hero: Player = get_tree().get_first_node_in_group("player")
+			if hero and hero.global_position.distance_to(global_position) < Sound.BOSS_RANGE:
+				Sound.victory()
 	if event in ["slam", "charge", "attack", "die"]:
 		_alert.hide()
 		_slam_mark.hide()

@@ -91,12 +91,14 @@ func _open(npc: Npc) -> void:
 	_dialog_title.add_theme_color_override("font_color", npc.marker_color.lightened(0.3))
 	_refresh()
 	_dialog.show()
+	Sound.play("ui_open")
 
 
 func _close() -> void:
 	_open_npc = null
 	Player.input_locked = false
 	_dialog.hide()
+	Sound.play("ui_close")
 
 
 func _refresh() -> void:

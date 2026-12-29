@@ -379,13 +379,24 @@ Each step has a **goal**, a **change**, and a **done check**. ⬜ = not started,
 - When a step is done, tick ✅ in this table and add the date.
 - Any step can be tweaked or reordered after review.
 
+### Sound (2026-12-29)
+
+Code: `scripts/systems/sound.gd` (autoload `Sound`). Files: [assets.md](assets.md).
+
+- **Music follows the hero:** start screen and town, forest, caves, a boss fight (a hurt boss within 25 m), and a fanfare when the boss falls. It fades over 1.5 s.
+- **World sounds** (blows, skills, steps, monsters, other players) come from where they happen, fade with distance and stop at 28 m. The hero is the listener, not the camera. The same sound within 50 ms plays once, so a skill that hits five monsters is one blow.
+- **Hero and menu sounds** (hurt, level-up, coins, potion, quests, buttons) are the same everywhere. For menu actions `GameManager.perform()` names the sound, so online it plays only when the server has agreed.
+- **Volume:** F12, or the button on the start screen: music and effects apart, remembered on this computer. Not F11, which macOS uses to show the desktop.
+- The server plays nothing.
+
+New sound: put `<name>.ogg` in `audio/sfx/` and call `Sound.play("<name>")` or `Sound.play_at("<name>", position)`. `tests/sound_test.tscn` fails if a file is missing.
+
 ### Planned, not started (2026-12-29)
 
 Ideas only: nothing here is built or decided beyond what is written. New features are written down here first and built after the user agrees.
 
 | Item | What it is | To decide first |
 |---|---|---|
-| Sound | Effects for hits, skills, level-up, menus; music for the town, forest and caves | Where the sounds come from, and their licence |
 | Class skills | Knight, Mage, Rogue and Barbarian get different Q / E / R; today all four share the same three | Whether classes also differ in stats and range |
 | Crystal Caves boss | A Lv. 15 boss for the second zone | Its moves; whether it respawns every 5 minutes like the Alpha Wolf |
 | Monster drops | Common materials, also from offline hunting | What materials are for (crafting, selling or upgrades) |

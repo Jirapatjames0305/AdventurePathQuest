@@ -38,6 +38,8 @@ func goto_ravenfall() -> void:
 
 
 func goto_zone(new_zone: String, at: Vector3) -> void:
+	if new_zone != zone:
+		Sound.play("warp")
 	zone = new_zone
 	spawn = at
 	get_tree().change_scene_to_file(SCENE_WORLD)
@@ -81,29 +83,32 @@ func act(action: String, id := "") -> void:
 
 
 ## The rules for each action, applied to player_data. Returns what to show:
-## "healed", "level_ups" and "found" (text for an opened chest).
+## "healed", "level_ups", "found" (text for an opened chest) and "sound".
 func perform(action: String, id: String) -> Dictionary:
 	match action:
 		"rest":
 			player_data.heal(player_data.max_hp)
-			return {"healed": true}
+			return {"healed": true, "sound": "skill_heal"}
 		"drink":
-			return {"healed": player_data.use_best_potion() if id == "" else player_data.use_potion(id)}
+			var healed := player_data.use_best_potion() if id == "" else player_data.use_potion(id)
+			return {"healed": healed, "sound": "potion" if healed else ""}
 		"buy":
 			var item := PlayerData.find_item(id)
-			if item:
-				ShopManager.buy(item)
+			if item and ShopManager.buy(item):
+				return {"sound": "coins"}
 		"equip":
 			if player_data.has_item(id):
 				player_data.equip_weapon(player_data.inventory[id].item)
+				return {"sound": "equip"}
 		"hunt":
 			var prey := OfflineHunt.find(id)
 			if prey and OfflineHunt.unlocked(player_data, prey):
 				player_data.hunting = id
 		"accept":
 			QuestManager.accept(id)
+			return {"sound": "quest_accept"}
 		"claim":
-			return {"level_ups": QuestManager.claim(id)}
+			return {"level_ups": QuestManager.claim(id), "sound": "quest_done"}
 		"chest":
 			return {"found": _open_chest(id)}
 	return {}

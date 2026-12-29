@@ -185,11 +185,13 @@ func show_event(event: String, value: Variant) -> void:
 		"attack":
 			_alert.hide()
 			_model.attack()
+			Sound.play_at(_voice() + "_attack", global_position)
 		"hurt":
 			hp = value[0]
 			_refresh_bar()
 			_model.hit(value[2])
 			var at := global_position + Vector3.UP
+			Sound.play_at("hit", at)
 			Vfx.hit_spark(get_parent(), at)
 			Vfx.damage_number(get_parent(), at + Vector3.UP * 0.8, "-%d" % value[1])
 		"heal":
@@ -204,10 +206,16 @@ func show_event(event: String, value: Variant) -> void:
 			if _tag:
 				_tag.queue_free()
 			_model.die()
+			Sound.play_at(_voice() + "_die", global_position)
 			var tween := create_tween()
 			tween.tween_property(_model, "position:y", -2.5, 0.8).set_delay(1.2)
 			if puppet:
 				tween.tween_callback(queue_free)
+
+
+## Cave monsters sound like their forest relatives, the Alpha like a wolf.
+func _voice() -> String:
+	return "wolf" if data.model == "alpha" else data.model.trim_prefix("crystal_").trim_prefix("cave_")
 
 
 func _refresh_bar() -> void:

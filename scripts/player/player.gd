@@ -80,6 +80,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if event.is_action_pressed(Skills.ALL[id].action):
 				if GameManager.player_data.level < Skills.ALL[id].level:
 					get_tree().call_group("toaster", "show_toast", "🔒 %s unlocks at Lv.%d" % [Skills.ALL[id].name, Skills.ALL[id].level])
+					Sound.play("ui_error")
 				elif skill_wait(id) <= 0.0:
 					_skill_buffered = id
 
@@ -252,6 +253,7 @@ func show_hurt(damage: int, faints: bool) -> void:
 	var at := global_position + Vector3.UP * 0.4
 	Vfx.hit_spark(get_parent(), at, Color(1.0, 0.45, 0.35))
 	Vfx.damage_number(get_parent(), at + Vector3.UP * 0.9, "-%d" % damage, Color(1.0, 0.35, 0.3))
+	Sound.play("faint" if faints else "hero_hurt")
 	if faints:
 		_faint()
 
@@ -263,7 +265,7 @@ func collect_reward(enemy: EnemyData, share := 1.0) -> void:
 
 func _on_player_changed(result: Dictionary) -> void:
 	if result.get("level_ups", 0) > 0:
-		Vfx.level_up(get_parent(), global_position - Vector3(0, 0.8, 0))
+		_show_level_up()
 
 
 func show_reward(reward: Dictionary) -> void:
@@ -272,8 +274,14 @@ func show_reward(reward: Dictionary) -> void:
 	Vfx.damage_number(get_parent(), at + Vector3.UP * 0.6, "+%d Gold" % reward.gold, Vfx.GOLD)
 	if reward.power > 0:
 		Vfx.damage_number(get_parent(), at + Vector3.UP * 1.2, "+%d Power" % reward.power, Color(1.0, 0.6, 0.45))
+	Sound.play("coins")
 	if reward.level_ups > 0:
-		Vfx.level_up(get_parent(), global_position - Vector3(0, 0.8, 0))
+		_show_level_up()
+
+
+func _show_level_up() -> void:
+	Vfx.level_up(get_parent(), global_position - Vector3(0, 0.8, 0))
+	Sound.play("level_up")
 
 
 func in_town() -> bool:

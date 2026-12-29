@@ -29,5 +29,6 @@ static func show_impact(id: String, hero: Node3D) -> void:
 		"sweep": Vfx.shockwave(hero.get_parent(), feet, ALL.sweep.reach, Color(0.5, 0.85, 1.0))
 		"dash": Vfx.hit_spark(hero.get_parent(), hero.global_position + hero.global_basis.z, Color(0.6, 0.9, 1.0))
 		"finisher":
+			Sound.play_at("skill_finisher", hero.global_position)
 			Vfx.shockwave(hero.get_parent(), feet + hero.global_basis.z * 1.5, 3.0, Vfx.GOLD)
 			Vfx.hit_spark(hero.get_parent(), hero.global_position + hero.global_basis.z * 1.5)

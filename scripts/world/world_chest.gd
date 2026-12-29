@@ -27,4 +27,5 @@ func prompt() -> String:
 func _on_player_changed(_result: Dictionary) -> void:
 	if not is_open and GameManager.player_data.opened_chests.has(id):
 		open()
+		Sound.play("chest_open")
 		Vfx.chest_sparkle(self, Vector3(0, 0.7, 0))

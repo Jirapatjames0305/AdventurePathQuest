@@ -94,6 +94,7 @@ func _on_chatted(channel: String, player_name: String, text: String) -> void:
 	if _log.get_paragraph_count() > CHAT_LINES:
 		_log.remove_paragraph(0)
 	_log_plate.show()
+	Sound.play("chat")
 	# add_text, not BBCode: players must not be able to style their messages.
 	_log.push_color(COLORS[channel])
 	_log.add_text(text if channel == "system" else "%s%s: %s" % ["[Party] " if channel == "party" else "", player_name, text])
@@ -130,6 +131,7 @@ func _refresh_party() -> void:
 func _on_invited(player_name: String) -> void:
 	_invite_text.text = "%s invites you to a party" % player_name
 	_invite.show()
+	Sound.play("invite")
 	_invite_timer.start(Net.INVITE_SECONDS)
 
 
@@ -142,6 +144,7 @@ func _answer(accept: bool) -> void:
 
 func toggle_window() -> void:
 	_window.visible = not _window.visible
+	Sound.play("ui_open" if _window.visible else "ui_close")
 	if _window.visible:
 		Net.ask_channels()
 	_listed = ""

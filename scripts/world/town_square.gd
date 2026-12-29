@@ -116,6 +116,14 @@ func _build_fountain() -> void:
 	fountain.add_child(_water(0.42, 3.24))
 	fountain.add_child(_spray(Vector3(0, 3.25, 0), 1.6, 40))
 	fountain.add_child(_spray(Vector3(0, 2.4, 0), 2.4, 60))
+	var splash := AudioStreamPlayer3D.new()
+	splash.stream = preload("res://audio/ambience/fountain.ogg")
+	splash.bus = "Effects"
+	splash.volume_db = -14.0
+	splash.unit_size = 5.0
+	splash.max_distance = 22.0
+	splash.autoplay = true
+	fountain.add_child(splash)
 
 	var body := StaticBody3D.new()
 	var shape := CollisionShape3D.new()

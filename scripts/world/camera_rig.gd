@@ -31,6 +31,10 @@ func _ready() -> void:
 	camera.position.z = maxf(camera.position.z, zoom_max * 1.6)
 	camera.far = maxf(camera.far, camera.position.z + zoom_max * 4.0)
 	_build_zoom_buttons()
+	# The camera is far behind the hero; sounds are heard from the hero's place.
+	var listener := AudioListener3D.new()
+	add_child(listener)
+	listener.make_current()
 
 
 func _process(delta: float) -> void:

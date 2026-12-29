@@ -1,5 +1,5 @@
 extends CanvasLayer
-## Bottom navbar: F1–F10 (or click) open everything that was hidden from the
+## Bottom navbar: F1–F10 and F12 (or click) open everything that was hidden from the
 ## town screen — status, bag, rest, the shops — and
 ## toggle the design/HUD layers (grid, coordinates, minimap, compass).
 ## Toggle buttons show as pressed while their layer is on.
@@ -20,6 +20,7 @@ const ITEMS := [
 	[KEY_F8, "📍 Coords", "coords", true],
 	[KEY_F9, "🧭 Minimap", "minimap", true],
 	[KEY_F10, "✴️ Compass", "compass", true],
+	[KEY_F12, "🔊 Sound", "sound", false],
 ]
 
 ## Services that need the hero inside the town wall.
@@ -64,6 +65,7 @@ func _run(action: String) -> void:
 		var hero: Player = get_tree().get_first_node_in_group("player")
 		if hero.fainted or not hero.in_town():
 			show_toast("🏰 Only available in town")
+			Sound.play("ui_error")
 			_sync()
 			return
 	match action:
@@ -83,6 +85,7 @@ func _run(action: String) -> void:
 		"coords": _grid.set_coords_visible(not _grid.coords_visible())
 		"minimap": _minimap.visible = not _minimap.visible
 		"compass": _compass.visible = not _compass.visible
+		"sound": Sound.toggle_window()
 	_sync()
 
 
@@ -90,8 +93,10 @@ func _run(action: String) -> void:
 func _toggle_panel(open: Callable) -> void:
 	if _town_ui.panel_visible():
 		_town_ui.close_panel()
+		Sound.play("ui_close")
 	else:
 		open.call()
+		Sound.play("ui_open")
 
 
 ## Pressed state of the toggle buttons follows what's actually on screen.
@@ -140,7 +145,7 @@ func _build() -> void:
 		button.text = "%s\n%s" % [OS.get_keycode_string(item[0]), item[1]]
 		button.toggle_mode = item[3]
 		button.focus_mode = Control.FOCUS_NONE
-		button.custom_minimum_size = Vector2(118, 62)
+		button.custom_minimum_size = Vector2(106, 62)
 		button.add_theme_font_size_override("font_size", 16)
 		button.pressed.connect(_run.bind(item[2]))
 		row.add_child(button)
