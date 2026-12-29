@@ -7,10 +7,12 @@ var _bar: ProgressBar
 var _hp: Label
 var _exp: ProgressBar
 var _potions: Label
+var _skill_row: HBoxContainer
 var _slots := {}  # skill id -> {icon, shade, text}
 var _level_seen: int = GameManager.player_data.level
 
 @onready var _town_ui = get_node("../RavenfallUI")
+@onready var _npc_window = get_node("../NpcInteraction")
 
 
 func _ready() -> void:
@@ -31,6 +33,7 @@ func _process(_delta: float) -> void:
 	_exp.value = player.experience
 	_hp.text = "%d / %d" % [player.hp, player.max_hp]
 	_potions.text = "[1] 🧪 ×%d" % count
+	_skill_row.visible = not _npc_window.is_open()  # a long window reaches down here
 	for id in _slots:
 		_update_slot(id, player.level)
 	_level_seen = player.level
@@ -65,6 +68,7 @@ func _build_skills() -> void:
 	row.offset_bottom = -112
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(row)
+	_skill_row = row
 	for id in Skills.ALL:
 		var slot := Panel.new()
 		slot.custom_minimum_size = Vector2(76, 76)

@@ -73,6 +73,34 @@ Other work ([design](game_design.md#farming-skills-save-and-offline-hunting-2026
 - [x] Offline hunting: chosen at Captain Aldric, paid at login by server time — 2026-12-28
 - [x] Skills Q / E / R, checked by the server — 2026-12-28
 
+Fixes after the first full playthrough with a slow connection — 2026-12-29:
+
+- [x] A hero no longer stays behind and gets hit when the "leaving" message is lost
+- [x] A camp's sign no longer covers the reward text
+- [x] Captain Aldric's window no longer overlaps the skill bar
+
+### Planned, not started
+
+Nothing here is built. Each item needs the user's go-ahead first. Details and
+open questions: [game_design.md → Planned](game_design.md#planned-not-started-2026-12-29).
+
+Gameplay:
+
+- [ ] Sound effects and music
+- [ ] Skills that differ by class
+- [ ] A boss for the Crystal Caves
+- [ ] Monster drops (materials)
+
+Before a public launch:
+
+- [ ] Playtest on two real computers
+- [ ] Load test with many players
+- [ ] Password reset
+- [ ] Database backups
+- [ ] Chat: mute, report, word filter
+- [ ] Limit on how often a player may send requests
+- [ ] Login limit that suits players sharing one internet address
+
 ## Phase 3 — Data-Driven Content (superseded by the direction change above)
 
 Maps as data files, Blackwood expanded to 10–15 nodes with branching routes,

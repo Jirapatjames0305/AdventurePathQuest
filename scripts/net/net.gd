@@ -15,7 +15,7 @@ signal party_changed
 signal party_invited(player_name: String)
 signal monster_event(id: int, event: String, value: Variant)
 
-const PROTOCOL := 7
+const PROTOCOL := 8
 const DEFAULT_PORT := 24565
 const MAX_PLAYERS := 120
 const SEND_RATE := 15.0
@@ -38,6 +38,9 @@ const MAX_TRIES := 10
 const TRY_WINDOW := 60000
 ## A connection that hasn't logged in by then is dropped.
 const LOGIN_SECONDS := 20.0
+## A player who vanishes without a goodbye is out after this long. Loading a
+## zone also keeps a client silent, so not too short.
+const SILENCE_MS := 10000
 const CERT_NAME := "the-frontier"
 ## The server's certificate, shipped with the game so clients know it's really
 ## the server they send a password to. Copied from the server's data folder.
@@ -98,6 +101,11 @@ func _ready() -> void:
 		_start_server(int(_arg(args, "--port", str(DEFAULT_PORT))), _arg(args, "--bind", "127.0.0.1"), _arg(args, "--data", "user://server"))
 
 
+func _exit_tree() -> void:
+	if not is_server:
+		leave()
+
+
 func _process(delta: float) -> void:
 	if not is_server and not online:
 		return
@@ -150,6 +158,8 @@ func join_server(address: String, player_name: String, password: String, create 
 
 
 func leave() -> void:
+	if online and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
+		_say_goodbye()
 	online = false
 	players.clear()
 	monsters.clear()
@@ -159,6 +169,15 @@ func leave() -> void:
 	if multiplayer.multiplayer_peer:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = null
+
+
+## Closing sends a single packet; if it is lost, the hero stands there and gets
+## hit. So say it a few times, and close after those had time to arrive.
+func _say_goodbye() -> void:
+	for i in 3:
+		_goodbye.rpc_id(1)
+		(multiplayer.multiplayer_peer as ENetMultiplayerPeer).host.flush()
+	OS.delay_msec(50)
 
 
 func _on_connected() -> void:
@@ -379,6 +398,7 @@ func _server_tls(folder: String) -> TLSOptions:
 
 
 func _on_peer_connected(id: int) -> void:
+	(multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(id).set_timeout(0, SILENCE_MS / 2, SILENCE_MS)
 	await get_tree().create_timer(LOGIN_SECONDS).timeout
 	if not players.has(id) and id in multiplayer.get_peers():
 		multiplayer.multiplayer_peer.disconnect_peer(id)
@@ -431,7 +451,7 @@ func _finish_login(id: int, create: bool, player_name: String, character: String
 		player_name = account.name
 		for hero: NetHero in _heroes.values():
 			if hero.account == account_id:
-				_refuse.rpc_id(id, "This account is already playing. After a lost connection, wait half a minute.")
+				_refuse.rpc_id(id, "This account is already playing. After a lost connection, wait ten seconds.")
 				return
 		var saved := _store_db.load_hero(account_id)
 		if saved.is_empty():
@@ -803,6 +823,11 @@ func _send_snapshot() -> void:
 					near.append([monster_id, monster.global_position, monster.rotation.y])
 			if not near.is_empty():
 				_monster_snapshot.rpc_id(id, near)
+
+
+@rpc("any_peer", "unreliable")
+func _goodbye() -> void:
+	_on_peer_disconnected(multiplayer.get_remote_sender_id())
 
 
 func _on_peer_disconnected(id: int) -> void:

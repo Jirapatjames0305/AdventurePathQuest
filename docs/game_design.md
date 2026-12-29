@@ -228,6 +228,7 @@ All numbers are starting values to tune by playtesting.
 - Start a server: `Godot --headless --path . -- --server`. It accepts only this computer by default; add `--bind=*` for the local network and `--port=` for a port other than UDP 24565.
 - Clients join from the start screen. Each sends its position 15 times a second. The server rejects malformed reports and moves faster than 14 m/s (plus 3 m slack), then sends everyone a snapshot.
 - Losing the server returns the player to the start screen with the reason.
+- **Leaving (fixed 2026-12-29):** a client says goodbye three times before it closes, because on a slow connection a single message was sometimes lost and the hero stood there being hit for 17–33 s. A client that crashes or loses its connection is removed after about 10–13 s (`Net.SILENCE_MS`).
 
 **ON2, built 2026-12-28:** the server builds `ForestRegion` and simulates every monster; clients show puppets (`scripts/net/remote_monsters.gd`). Heroes on the server are `scripts/net/net_hero.gd`.
 
@@ -377,3 +378,27 @@ Each step has a **goal**, a **change**, and a **done check**. ⬜ = not started,
 - Every step must keep all tests in `tests/` passing.
 - When a step is done, tick ✅ in this table and add the date.
 - Any step can be tweaked or reordered after review.
+
+### Planned, not started (2026-12-29)
+
+Ideas only: nothing here is built or decided beyond what is written. New features are written down here first and built after the user agrees.
+
+| Item | What it is | To decide first |
+|---|---|---|
+| Sound | Effects for hits, skills, level-up, menus; music for the town, forest and caves | Where the sounds come from, and their licence |
+| Class skills | Knight, Mage, Rogue and Barbarian get different Q / E / R; today all four share the same three | Whether classes also differ in stats and range |
+| Crystal Caves boss | A Lv. 15 boss for the second zone | Its moves; whether it respawns every 5 minutes like the Alpha Wolf |
+| Monster drops | Common materials, also from offline hunting | What materials are for (crafting, selling or upgrades) |
+
+**Before a public launch**
+
+| Item | Why |
+|---|---|
+| Two real computers | Online play has only run on one computer; the slow connection was simulated (160 ms there and back, 2% loss) |
+| Load test | At most 2 people have fought together so far; a channel is meant to hold 40 |
+| Password reset | There is no e-mail address on file, so a forgotten password loses the hero |
+| Database backups | All heroes are in one file |
+| Chat: mute, report, word filter | Players can't protect themselves from abuse |
+| Request limit | One client could flood the server |
+| Login limit | 10 logins a minute per internet address, successful ones included, so an internet café or school could be locked out |
+| Joining on a slow connection | Took 3–7 s with the simulated line, against about 3 s without it. The server sometimes logs `TLS handshake error: -30464` while a client connects; every client still got in |

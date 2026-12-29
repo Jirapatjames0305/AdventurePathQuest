@@ -61,6 +61,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func is_open() -> bool:
+	return _open_npc != null
+
+
 func _find_nearest() -> Npc:
 	var best: Npc = null
 	var best_distance := INTERACT_RANGE

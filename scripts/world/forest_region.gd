@@ -76,7 +76,7 @@ var map_color := Color(0.3, 0.44, 0.26)
 
 ## Every tree: [world position, TreeFactory.Kind] — read by the minimap.
 var trees: Array = []
-## Every camp: {"enemy": EnemyData, "center": Vector3}
+## Every camp: {"enemy": EnemyData, "center": Vector3, "sign": Label3D}
 var camps: Array = []
 ## Trail segments [from, to] in world XZ — read by the minimap.
 var trails: Array = []
@@ -118,6 +118,10 @@ func _process(_delta: float) -> void:
 			return
 	for material in _foliage:
 		material.set_shader_parameter("focus_point", _player.global_position + Vector3.UP * 0.6)
+	# Inside a camp its sign would cover the rewards; the monsters have tags.
+	for camp in camps:
+		if camp.sign != _lair_sign:
+			camp.sign.visible = _player.global_position.distance_to(camp.center) > CLEARING_RADIUS
 
 
 func _camp_point(ref) -> Vector2:
@@ -225,7 +229,7 @@ func _build_camps() -> void:
 			_refresh_lair()
 			if not Net.is_server:
 				GameManager.enemy_defeated.connect(_on_enemy_defeated)
-		camps.append({"enemy": enemy, "center": center})
+		camps.append({"enemy": enemy, "center": center, "sign": sign})
 
 
 func _on_enemy_defeated(enemy: EnemyData) -> void:
