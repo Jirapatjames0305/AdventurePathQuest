@@ -129,6 +129,29 @@ func _ready() -> void:
 	before.erase("hp")  # saved when a player leaves, so lost in a crash
 	after.erase("hp")
 	_check(after == before, "the hero should survive a restart:\n%s\n%s" % [before, after])
+	_check(Net.hunted.is_empty(), "nothing hunted without a target")
+	Net.leave()
+	await _wait(1.0)
+
+	# An hour away, set to hunt wolves: an eighth of a level.
+	var store := AccountStore.new()
+	store.open(folder + "/server.db")
+	var account: int = store.find("alice").id
+	var hero := store.load_hero(account)
+	hero.hunting = "Forest Wolf"
+	hero.kills["Forest Wolf"] = 20
+	store.save_hero(account, hero)
+	store._db.query("UPDATE heroes SET updated = updated - 3600;")
+	store.close()
+	_check(await _join("Alice", "correct horse") == "", "should log in after an hour: " + Net.last_error)
+	var hunted: Dictionary = Net.hunted
+	_check(hunted.get("exp") == 12 and hunted.get("gold") == 2 and hunted.get("seconds", 0) >= 3600, "an hour's hunt should bring 12 EXP and 2 gold: %s" % hunted)
+	var home := GameManager.player_data
+	_check(home.level == 1 and home.experience == 83 and home.gold == before.gold + 2, "the hunt should be paid: Lv.%d, %d EXP, %d gold" % [home.level, home.experience, home.gold])
+	Net.leave()
+	await _wait(1.0)
+	_check(await _join("Alice", "correct horse") == "", "should log in once more: " + Net.last_error)
+	_check(Net.hunted.is_empty() and GameManager.player_data.gold == before.gold + 2, "the same hour must not be paid twice: %s" % Net.hunted)
 	Net.leave()
 	_check(not "correct horse" in FileAccess.get_file_as_bytes(folder + "/server.db").get_string_from_ascii(), "no plain password in the database")
 	_finish()

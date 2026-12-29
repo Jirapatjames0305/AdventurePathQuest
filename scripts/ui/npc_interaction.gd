@@ -5,6 +5,7 @@ extends CanvasLayer
 ## While a window is open the hero can't move; F, Esc or Close shut it.
 
 const INTERACT_RANGE := 3.0
+const HUNTS_SHOWN := 5
 const PANEL_BG := Color(0.12, 0.1, 0.08, 0.92)
 const PANEL_BORDER := Color(0.85, 0.68, 0.36)
 const TEXT := Color(0.97, 0.93, 0.84)
@@ -103,6 +104,8 @@ func _refresh() -> void:
 		player.gold, player.hp, player.max_hp, weapon.display_name if weapon else "No weapon", player.level]
 	if _open_npc.service == "quests":
 		_fill_quests()
+		if Net.online:
+			_fill_hunting()
 	else:
 		_fill_shop(SHOPS[_open_npc.service])
 
@@ -157,6 +160,30 @@ func _fill_quests() -> void:
 		_dialog_list.add_child(_row("📜 %s" % quest.title, details, action, enabled, _on_quest.bind(quest.id)))
 
 
+## Where the hero hunts while the player is logged out: the monsters they have
+## met that suit their level best, and the current choice.
+func _fill_hunting() -> void:
+	var data := GameManager.player_data
+	var known := OfflineHunt.targets().filter(func(enemy: EnemyData) -> bool: return data.kills.has(enemy.display_name))
+	known.sort_custom(func(a: EnemyData, b: EnemyData) -> bool:
+		if (a.display_name == data.hunting) != (b.display_name == data.hunting):
+			return a.display_name == data.hunting
+		return absi(a.level - data.level) < absi(b.level - data.level))
+	_dialog_list.add_child(HSeparator.new())
+	_dialog_list.add_child(_label("🌙 While you are logged out, your hero hunts:", 22))
+	if known.is_empty():
+		_dialog_list.add_child(_label("Defeat some monsters first.", 18, MUTED))
+	for enemy: EnemyData in known.slice(0, HUNTS_SHOWN):
+		var details := "Defeat %d by hand to unlock   ·   %d so far" % [OfflineHunt.KILLS_NEEDED, data.kills[enemy.display_name]]
+		var free := OfflineHunt.unlocked(data, enemy)
+		if free:
+			var each := enemy.exp_reward * enemy.exp_factor(data.level)
+			details = "%d EXP and %d gold each   ·   up to one level in 8 hours" % [roundi(each), enemy.gold_reward]
+		var chosen := enemy.display_name == data.hunting
+		_dialog_list.add_child(_row("%s %s  Lv.%d" % [enemy.emoji, enemy.display_name, enemy.level], details,
+			"Chosen" if chosen else "Choose", free and not chosen, GameManager.act.bind("hunt", enemy.display_name)))
+
+
 func _on_quest(id: String) -> void:
 	GameManager.act("accept" if QuestManager.state(id) == QuestManager.State.AVAILABLE else "claim", id)
 
@@ -194,7 +221,7 @@ func _build_prompt() -> void:
 	_prompt.anchor_bottom = 1.0
 	_prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_prompt.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_prompt.offset_bottom = -124
+	_prompt.offset_bottom = -245
 	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_prompt)
 	var row := HBoxContainer.new()

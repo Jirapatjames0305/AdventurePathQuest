@@ -96,6 +96,10 @@ func perform(action: String, id: String) -> Dictionary:
 		"equip":
 			if player_data.has_item(id):
 				player_data.equip_weapon(player_data.inventory[id].item)
+		"hunt":
+			var prey := OfflineHunt.find(id)
+			if prey and OfflineHunt.unlocked(player_data, prey):
+				player_data.hunting = id
 		"accept":
 			QuestManager.accept(id)
 		"claim":

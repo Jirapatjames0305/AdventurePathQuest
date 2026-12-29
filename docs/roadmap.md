@@ -70,7 +70,7 @@ Design: [game_design.md → Online](game_design.md#online-mmo-with-zones-2026-12
 Other work ([design](game_design.md#farming-skills-save-and-offline-hunting-2026-12-28)):
 
 - [x] Save / load (part of the MVP) — 2026-12-28
-- [ ] Offline hunting (needs server time; ON3 is done)
+- [x] Offline hunting: chosen at Captain Aldric, paid at login by server time — 2026-12-28
 - [x] Skills Q / E / R, checked by the server — 2026-12-28
 
 ## Phase 3 — Data-Driven Content (superseded by the direction change above)

@@ -141,12 +141,18 @@ All numbers are starting values to tune by playtesting.
 | Unlock | Kill 20 of that monster by hand |
 | Rate | 25% of active hunting |
 | Longest time counted | 8 hours |
-| EXP cap per claim | The EXP needed for one level at the hero's current level |
+| EXP cap per claim | One level at the hero's current level for the full 8 hours, and the same share of it for less time |
 | Gives | EXP, gold, common materials (once drops exist) |
 | Never gives | Bosses, rare items, quest progress, Power |
 
 - The EXP cap is needed because levels are cheap (level × 100): at 3 wolves a minute, 8 hours at 25% is about 14,400 EXP, enough to go from Lv.5 to about Lv.17.
 - Elapsed time must come from the server: this is an online game, so the local clock can't be trusted.
+- **Built 2026-12-28:** `scripts/systems/offline_hunt.gd`, tests `tests/hunt_test.tscn` and `tests/net_test.tscn`. Online only.
+  - The target is chosen once at Captain Aldric and stays until changed; there is nothing to do before quitting. The reward is paid and shown at the next login.
+  - Time away runs from the hero's last save on the server, which is when the player left.
+  - One kill takes 16 s plus the fight (the monster's HP against the hero's damage and swing speed), at a quarter of that pace. The level-gap rule applies to the EXP.
+  - Changed 2026-12-29: the EXP cap grows evenly with the time away (4 hours = half a level). With one full level per claim it was reached in 4–15 minutes, so logging in often paid far more than a night away.
+  - Gold follows the EXP paid, so the cap limits it too: 8 hours of wolves at Lv.1 bring 100 EXP and 20 gold.
 
 **Order:** OW3 → OW4 → save → offline hunting. Skills can start any time after OW3.
 

@@ -30,6 +30,8 @@ var kills: Dictionary = {}
 var opened_chests: Dictionary = {}
 ## quest id -> {"state": QuestManager.State, "progress": int}
 var quests: Dictionary = {}
+## The monster (display_name) to hunt while logged out, or "".
+var hunting := ""
 
 
 ## Everything worth keeping, as plain values for the save file, the database
@@ -39,6 +41,7 @@ func to_dict() -> Dictionary:
 	var dict := {
 		"character": character_id, "items": {}, "weapon": weapon.id if weapon else "",
 		"kills": kills.duplicate(), "chests": opened_chests.keys(), "quests": quests.duplicate(true),
+		"hunting": hunting,
 	}
 	for key in NUMBERS:
 		dict[key] = get(key)
@@ -50,6 +53,7 @@ func to_dict() -> Dictionary:
 ## Numbers may arrive as floats (from JSON).
 func from_dict(dict: Dictionary) -> void:
 	character_id = dict.character
+	hunting = dict.get("hunting", "")  # missing in older saves
 	for key in NUMBERS:
 		set(key, int(dict[key]))
 	inventory = {}

@@ -1,6 +1,6 @@
 extends CanvasLayer
-## Online only: chat (Enter), the party's HP bars, invitations, and the list
-## of channels and players to invite (F6).
+## Online only: chat (Enter), the party's HP bars, invitations, the list of
+## channels and players to invite (F6), and what the hero hunted meanwhile.
 
 const CHAT_LINES := 60
 const COLORS := {"all": Color(0.95, 0.93, 0.86), "party": Color(0.55, 0.85, 1.0), "system": Color(1.0, 0.82, 0.45)}
@@ -29,6 +29,9 @@ func _ready() -> void:
 	_build_party()
 	_build_invite()
 	_build_window()
+	if Net.hunted:
+		_build_hunted(Net.hunted)
+		Net.hunted = {}
 	Net.chatted.connect(_on_chatted)
 	Net.party_changed.connect(_refresh_party)
 	Net.party_invited.connect(_on_invited)
@@ -276,6 +279,32 @@ func _build_window() -> void:
 	_window_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_window_list)
 	box.add_child(_button("Close", _window.hide))
+
+
+## Welcome back: already paid, this only tells.
+func _build_hunted(hunt: Dictionary) -> void:
+	var panel := PanelContainer.new()
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	panel.add_child(box)
+	var minutes: int = hunt.seconds / 60
+	var lines := ["🌙 Welcome back!", "Your hero had %d h %02d min to hunt." % [minutes / 60, minutes % 60],
+		"Hunted: %s" % hunt.enemy, "+%d EXP     +%d Gold" % [hunt.exp, hunt.gold]]
+	if hunt.level_ups > 0:
+		lines.append("LEVEL UP!  Lv.%d" % GameManager.player_data.level)
+	for i in lines.size():
+		var label := Label.new()
+		label.text = lines[i]
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.add_theme_font_size_override("font_size", 32 if i == 0 else 24)
+		box.add_child(label)
+	var ok := _button("OK", panel.queue_free)
+	ok.custom_minimum_size = Vector2(380, 50)
+	box.add_child(ok)
 
 
 ## Without focus, so Enter and Space never press it by accident.

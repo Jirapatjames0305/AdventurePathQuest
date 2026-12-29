@@ -15,7 +15,7 @@ signal party_changed
 signal party_invited(player_name: String)
 signal monster_event(id: int, event: String, value: Variant)
 
-const PROTOCOL := 6
+const PROTOCOL := 7
 const DEFAULT_PORT := 24565
 const MAX_PLAYERS := 120
 const SEND_RATE := 15.0
@@ -29,7 +29,7 @@ const MAX_TARGETS := 12
 const REACH_SLACK := 2.0
 ## How far from a chest a player may open it, with slack for lag.
 const CHEST_REACH := 5.0
-const TOWN_ACTIONS := ["rest", "buy", "accept", "claim"]
+const TOWN_ACTIONS := ["rest", "buy", "accept", "claim", "hunt"]
 const NAME_PATTERN := "^[\\p{L}\\p{M}\\p{N}_]{3,16}$"
 const PASSWORD_MIN := 8
 const PASSWORD_MAX := 128
@@ -63,6 +63,8 @@ var zone := "ravenfall"
 var channel := 1
 ## Client: this zone's channels, [number, players] each. See ask_channels().
 var channels: Array = []
+## Client: what the hero hunted while logged out, until it has been shown.
+var hunted := {}
 var last_error := ""
 var is_server := false
 var online := false
@@ -180,7 +182,8 @@ func _send_state() -> void:
 
 
 @rpc("authority", "reliable")
-func _welcome(data: Dictionary) -> void:
+func _welcome(data: Dictionary, hunt: Dictionary) -> void:
+	hunted = hunt
 	SaveManager.active = false
 	GameManager.player_data = PlayerData.new()
 	GameManager.player_data.from_dict(data)
@@ -412,6 +415,7 @@ func _finish_login(id: int, create: bool, player_name: String, character: String
 	if not id in multiplayer.get_peers():
 		return
 	var data := PlayerData.new()
+	var hunt := {}
 	var account_id := 0
 	if create:
 		data.character_id = character if character in CharacterModel.ids() else "knight"
@@ -435,15 +439,18 @@ func _finish_login(id: int, create: bool, player_name: String, character: String
 			_refuse.rpc_id(id, "The server could not load your hero")
 			return
 		data.from_dict(saved)
-	_enter(id, account_id, player_name, data)
+		hunt = OfflineHunt.pay(data, _store_db.seconds_away(account_id))
+		# Saved at once, so the same hours are never paid twice.
+		_store_db.save_hero(account_id, data.to_dict())
+	_enter(id, account_id, player_name, data, hunt)
 
 
-func _enter(id: int, account_id: int, player_name: String, data: PlayerData) -> void:
+func _enter(id: int, account_id: int, player_name: String, data: PlayerData, hunt: Dictionary) -> void:
 	var info := {
 		"name": player_name, "character": data.character_id,
 		"position": Player.WAKE_SPAWN, "yaw": 0.0, "anim": "Idle", "action_id": 0, "action_time": 0.5,
 	}
-	_welcome.rpc_id(id, data.to_dict())
+	_welcome.rpc_id(id, data.to_dict(), hunt)
 	info["seen"] = 0
 	players[id] = info
 	var hero := NetHero.new()

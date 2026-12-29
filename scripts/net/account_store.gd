@@ -62,6 +62,12 @@ func load_hero(account: int) -> Dictionary:
 	return data if data is Dictionary else {}
 
 
+## Seconds since the hero was last saved, which is when its player left.
+func seconds_away(account: int) -> int:
+	_db.query_with_bindings("SELECT updated FROM heroes WHERE account_id = ?;", [account])
+	return int(Time.get_unix_time_from_system()) - _db.query_result[0].updated if not _db.query_result.is_empty() else 0
+
+
 func save_hero(account: int, hero: Dictionary) -> bool:
 	return _db.query_with_bindings("INSERT INTO heroes (account_id, data, updated) VALUES (?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET data = excluded.data, updated = excluded.updated;",
 		[account, JSON.stringify(hero, "", false), int(Time.get_unix_time_from_system())])
