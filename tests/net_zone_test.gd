@@ -96,6 +96,13 @@ func _test_drops() -> void:
 		await _tap(KEY_J)
 		await _wait(0.8)
 	_check(data.item_qty("treant_bark") == 1, "the treant should drop its bark, bag: %s" % [data.inventory.keys()])
+	# The smith: materials and gold for +1 come from net_server.gd, for +2 not.
+	Net.request("buy", "rusty_sword")
+	Net.request("equip", "rusty_sword")
+	Net.request("upgrade", "")
+	Net.request("upgrade", "")
+	await _wait(0.5)
+	_check(data.upgrades == {"rusty_sword": 1} and not data.has_item("slime_gel") and data.attack_power() == data.power + 18, "the smith should upgrade once: %s" % [data.upgrades])
 	var gold := data.gold
 	Net.request("sell", "elixir")
 	Net.request("sell", "treant_bark")

@@ -101,7 +101,7 @@ func _heal_effect() -> void:
 func _refresh() -> void:
 	var player := GameManager.player_data
 	var weapon: ItemData = player.equipped_weapon()
-	var weapon_text: String = "%s %s" % [weapon.emoji, weapon.display_name] if weapon else "—"
+	var weapon_text: String = "%s %s" % [weapon.emoji, player.item_name(weapon)] if weapon else "—"
 	stats_label.text = "🧙 Hero  Lv.%d  (EXP %d/%d)\n❤️ HP %d/%d\n⚔️ Power %d (base %d)\n💨 Speed %d\n💰 Gold %d\n🗡️ Weapon: %s\n🧪 Potions: %d" % [
 		player.level, player.experience, player.exp_to_next(),
 		player.hp, player.max_hp,
@@ -142,7 +142,7 @@ func _open_shop(shop: String) -> void:
 	for item in ShopManager.get_stock(shop):
 		var owned := item.type == "weapon" and player.has_item(item.id)
 		var text := "%s %s   %s   —   %d Gold" % [
-			item.emoji, item.display_name, item.effect_text(), item.price
+			item.emoji, player.item_name(item), item.effect_text(player.upgrade_bonus(item)), item.price
 		]
 		if owned:
 			text += "   (owned)"
@@ -152,6 +152,8 @@ func _open_shop(shop: String) -> void:
 			ShopManager.can_buy(item),
 			_on_buy_pressed.bind(item)
 		))
+	if shop == "smith":
+		shop_list.add_child(_make_row("\n".join(ShopManager.upgrade_text()), "Upgrade", ShopManager.can_upgrade(), GameManager.act.bind("upgrade")))
 	shop_panel.show()
 
 
@@ -185,7 +187,7 @@ func _open_bag() -> void:
 				var equipped := player.equipped_weapon() == item
 				shop_list.add_child(_make_row(
 					"%s %s   %s%s" % [
-						item.emoji, item.display_name, item.effect_text(),
+						item.emoji, player.item_name(item), item.effect_text(player.upgrade_bonus(item)),
 						"   ✅ equipped" if equipped else ""
 					],
 					"Equip",

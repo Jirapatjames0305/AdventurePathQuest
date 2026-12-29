@@ -24,6 +24,8 @@ const ITEM_FOLDERS := ["res://data/items/", "res://data/equipment/"]
 var inventory: Dictionary = {}
 ## slot ("weapon") -> ItemData
 var equipment: Dictionary = {}
+## weapon id -> how often the smith has upgraded it
+var upgrades: Dictionary = {}
 ## enemy display_name -> number defeated
 var kills: Dictionary = {}
 ## WorldChest id -> true
@@ -41,7 +43,7 @@ func to_dict() -> Dictionary:
 	var dict := {
 		"character": character_id, "items": {}, "weapon": weapon.id if weapon else "",
 		"kills": kills.duplicate(), "chests": opened_chests.keys(), "quests": quests.duplicate(true),
-		"hunting": hunting,
+		"hunting": hunting, "upgrades": upgrades.duplicate(),
 	}
 	for key in NUMBERS:
 		dict[key] = get(key)
@@ -64,6 +66,9 @@ func from_dict(dict: Dictionary) -> void:
 	equipment = {}
 	if has_item(dict.weapon):
 		equip_weapon(inventory[dict.weapon].item)
+	upgrades = {}
+	for id in dict.get("upgrades", {}):  # missing in older saves
+		upgrades[id] = int(dict.upgrades[id])
 	kills = {}
 	for kind in dict.kills:
 		kills[kind] = int(dict.kills[kind])
@@ -95,10 +100,10 @@ func take_damage(amount: int) -> void:
 	hp = maxi(hp - amount, 0)
 
 
-## Power used in combat = base power + equipped weapon ATK.
+## Power used in combat = base power + equipped weapon ATK with its upgrades.
 func attack_power() -> int:
 	var weapon: ItemData = equipment.get("weapon")
-	return power + (weapon.value if weapon else 0)
+	return power + (weapon.value + upgrade_bonus(weapon) if weapon else 0)
 
 
 func hit_damage() -> int:
@@ -142,6 +147,12 @@ func item_qty(item_id: String) -> int:
 	return inventory[item_id].qty if inventory.has(item_id) else 0
 
 
+func take_item(item_id: String, count: int) -> void:
+	inventory[item_id].qty -= count
+	if inventory[item_id].qty <= 0:
+		inventory.erase(item_id)
+
+
 func has_item(item_id: String) -> bool:
 	return item_qty(item_id) > 0
 
@@ -154,9 +165,7 @@ func use_potion(item_id: String = "small_potion") -> bool:
 	if item.type != "potion" or hp >= max_hp:
 		return false
 	heal(item.value)
-	inventory[item_id].qty -= 1
-	if inventory[item_id].qty <= 0:
-		inventory.erase(item_id)
+	take_item(item_id, 1)
 	return true
 
 
@@ -183,6 +192,15 @@ func use_best_potion() -> bool:
 func equip_weapon(item: ItemData) -> void:
 	if item.type == "weapon":
 		equipment["weapon"] = item
+
+
+func upgrade_bonus(item: ItemData) -> int:
+	return upgrades.get(item.id, 0) * ShopManager.UPGRADE_ATK
+
+
+## "Rusty Sword +3"
+func item_name(item: ItemData) -> String:
+	return item.display_name + (" +%d" % upgrades[item.id] if upgrades.has(item.id) else "")
 
 
 func equipped_weapon() -> ItemData:

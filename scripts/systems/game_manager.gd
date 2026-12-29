@@ -87,7 +87,7 @@ func act(action: String, id := "") -> void:
 
 
 ## The rules for each action, applied to player_data. Returns what to show:
-## "healed", "level_ups", "found" (text for an opened chest) and "sound".
+## "healed", "level_ups", "found" (a line for a chest or an upgrade) and "sound".
 func perform(action: String, id: String) -> Dictionary:
 	match action:
 		"rest":
@@ -103,6 +103,9 @@ func perform(action: String, id: String) -> Dictionary:
 		"sell":
 			if ShopManager.sell(id) > 0:
 				return {"sound": "coins"}
+		"upgrade":
+			if ShopManager.upgrade():
+				return {"found": "⚒️ %s!" % player_data.item_name(player_data.equipped_weapon()), "sound": "equip"}
 		"equip":
 			if player_data.has_item(id):
 				player_data.equip_weapon(player_data.inventory[id].item)

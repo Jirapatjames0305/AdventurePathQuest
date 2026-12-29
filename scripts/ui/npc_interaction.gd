@@ -107,7 +107,7 @@ func _refresh() -> void:
 	var player := GameManager.player_data
 	var weapon: ItemData = player.equipped_weapon()
 	_dialog_sub.text = "💰 %d gold     ❤️ %d/%d HP     ⚔️ %s     Lv.%d" % [
-		player.gold, player.hp, player.max_hp, weapon.display_name if weapon else "No weapon", player.level]
+		player.gold, player.hp, player.max_hp, player.item_name(weapon) if weapon else "No weapon", player.level]
 	if _open_npc.service == "quests":
 		_fill_quests()
 		if Net.online:
@@ -116,12 +116,16 @@ func _refresh() -> void:
 		_fill_shop(SHOPS[_open_npc.service])
 		if _open_npc.service == "store":
 			_fill_selling()
+		elif _open_npc.service == "smith":
+			var offer := ShopManager.upgrade_text()
+			_dialog_list.add_child(HSeparator.new())
+			_dialog_list.add_child(_row(offer[0], offer[1], "Upgrade", ShopManager.can_upgrade(), GameManager.act.bind("upgrade")))
 
 
 func _fill_shop(shop: String) -> void:
 	var player := GameManager.player_data
 	for item in ShopManager.get_stock(shop):
-		var details := "%s   ·   %d gold" % [item.effect_text(), item.price]
+		var details := "%s   ·   %d gold" % [item.effect_text(player.upgrade_bonus(item)), item.price]
 		var action := "Buy"
 		var enabled := ShopManager.can_buy(item)
 		if item.type == "potion" and player.has_item(item.id):
@@ -130,7 +134,7 @@ func _fill_shop(shop: String) -> void:
 			var equipped: bool = player.equipped_weapon() == player.inventory[item.id].item
 			action = "Equipped" if equipped else "Equip"
 			enabled = not equipped
-		_dialog_list.add_child(_row("%s %s" % [item.emoji, item.display_name], details, action, enabled, _on_item.bind(item)))
+		_dialog_list.add_child(_row("%s %s" % [item.emoji, player.item_name(item)], details, action, enabled, _on_item.bind(item)))
 
 
 ## The general store takes all monster materials at once; the bag sells one kind.
@@ -139,7 +143,7 @@ func _fill_selling() -> void:
 	for price in ShopManager.offers().values():
 		gold += price
 	_dialog_list.add_child(HSeparator.new())
-	_dialog_list.add_child(_row("💰 Sell all monster materials", "%d gold for everything" % gold if gold > 0 else "You have none. Monsters drop them.",
+	_dialog_list.add_child(_row("💰 Sell all monster materials", "%d gold for everything   ·   the smith needs them for upgrades" % gold if gold > 0 else "You have none. Monsters drop them.",
 		"Sell all", gold > 0, GameManager.act.bind("sell", "")))
 
 

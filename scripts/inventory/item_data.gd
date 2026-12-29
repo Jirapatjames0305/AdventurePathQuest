@@ -13,10 +13,11 @@ extends Resource
 @export_multiline var description: String = ""
 
 
-func effect_text() -> String:
+## `bonus`: what upgrades add to a weapon.
+func effect_text(bonus := 0) -> String:
 	match type:
 		"potion":
 			return "❤️ +%d HP" % value
 		"weapon":
-			return "⚔️ ATK +%d" % value
+			return "⚔️ ATK +%d" % (value + bonus)
 	return ""

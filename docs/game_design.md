@@ -236,6 +236,28 @@ Every monster drops a material; its data file lists them as `drops = {id: chance
 | Crystal Shard | 40 | Crystal Slime 35%, other cave monsters 20%, Crystal Golem 100% |
 | Golem Core | 300 | Crystal Golem 100% |
 
+### Weapon upgrades (built 2026-12-29)
+
+Borin the smith (or F5) upgrades the equipped weapon with materials and gold, up to +10. Rules and prices: `ShopManager.UPGRADES`; tests: `tests/loop_test.tscn`, `tests/save_test.tscn`, `tests/net_zone_test.tscn`. All numbers are starting values.
+
+- **Each upgrade gives +8 ATK and always succeeds.** No chance of failing or breaking: the cost is the hunt, not luck.
+- **Each step needs the next monster's material**, so upgrades lead through Blackwood and the caves to the Crystal Golem.
+- **Upgrades belong to one weapon.** Changing to another sword starts at +0; the old one keeps its own.
+- All ten cost 3810 gold and give +80 ATK: with the Reinforced Sword that is 105 instead of 25, about 11% more damage for a Lv. 15 hero with 743 Power.
+
+| To | Gold | Materials |
+|---|---|---|
+| +1 | 30 | 3 Slime Gel |
+| +2 | 60 | 3 Bat Wing, 3 Mushroom Cap |
+| +3 | 100 | 4 Wolf Pelt |
+| +4 | 150 | 4 Beetle Shell |
+| +5 | 220 | 4 Boar Tusk |
+| +6 | 300 | 4 Spider Silk |
+| +7 | 400 | 4 Treant Bark |
+| +8 | 550 | 4 Bear Claw |
+| +9 | 800 | 6 Crystal Shard |
+| +10 | 1200 | 6 Crystal Shard, 1 Golem Core |
+
 ### Crystal Golem (built 2026-12-29)
 
 The Crystal Caves' boss, Lv. 15, in the far south corner (1131, 30). Data: `data/enemies/crystal_golem.tres`; moves: `KITS` in `boss_monster.gd`; tests: `tests/boss_test.tscn`, `tests/net_zone_test.tscn`. All numbers are starting values.
@@ -445,7 +467,7 @@ Ideas only: nothing here is built or decided beyond what is written. New feature
 | Item | What it is | To decide first |
 |---|---|---|
 | Guild quest for the Crystal Golem | Like "Hunt the Alpha", for the second zone | Reward; the quest board says "In Blackwood" for every quest and would need the zone |
-| More uses for materials | Today they are only sold | Crafting or weapon upgrades, and which materials each needs. Players may have sold theirs by then |
+| Better weapons | Only two swords exist, 10 and 20 gold, the same for every class | Crafting or boss drops; weapons per class (staff, knives, axe) |
 
 **Before a public launch**
 

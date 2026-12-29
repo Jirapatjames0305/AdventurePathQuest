@@ -35,6 +35,7 @@ func _ready() -> void:
 	ShopManager.buy(sword)
 	_check(SaveManager.read_save().items.has("rusty_sword"), "a purchase should save")
 	data.equip_weapon(sword)
+	data.upgrades["rusty_sword"] = 2
 	data.opened_chests["bear_den"] = true
 	data.hp = 33
 	SaveManager.notification(NOTIFICATION_WM_CLOSE_REQUEST)
@@ -46,6 +47,11 @@ func _ready() -> void:
 	_check(SaveManager.load_game(), "the save should load")
 	_check(_snapshot() == before, "loading should restore everything:\n%s\n%s" % [before, _snapshot()])
 	_check(GameManager.player_data.equipped_weapon() == sword, "the sword should still be equipped")
+	var old := GameManager.player_data.to_dict()
+	old.erase("upgrades")
+	var older := PlayerData.new()
+	older.from_dict(old)
+	_check(older.upgrades == {} and older.attack_power() == older.power + 10, "a save from before upgrades should load")
 
 	# Walking back into town saves.
 	var world: Node3D = load("res://scenes/main.tscn").instantiate()
@@ -85,7 +91,7 @@ func _snapshot() -> String:
 	var items := {}
 	for id in p.inventory:
 		items[id] = p.item_qty(id)
-	return str([p.character_id, p.level, p.experience, p.power, p.hp, p.max_hp, p.speed, p.gold, items, p.kills, p.opened_chests, p.quests])
+	return str([p.character_id, p.level, p.experience, p.power, p.hp, p.max_hp, p.speed, p.gold, items, p.kills, p.opened_chests, p.quests, p.upgrades])
 
 
 func _clean() -> void:

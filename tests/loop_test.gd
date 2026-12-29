@@ -119,6 +119,50 @@ func _ready() -> void:
 		printerr("[TEST] FAIL: selling all should bring 20 gold once, have %d" % p.gold)
 		ok = false
 
+	# --- Upgrades: the equipped weapon, for the exact price, up to +10 ---
+	p.inventory = {}
+	p.equipment = {}
+	p.gold = 100000
+	for cost in ShopManager.UPGRADES:
+		for id in cost.items:
+			if PlayerData.find_item(id) == null:
+				printerr("[TEST] FAIL: an upgrade needs %s, which doesn't exist" % id)
+				ok = false
+	if ShopManager.upgrade():
+		printerr("[TEST] FAIL: nothing to upgrade without a weapon")
+		ok = false
+	p.add_item(sword)
+	p.equip_weapon(sword)
+	p.add_item(load("res://data/items/slime_gel.tres"), 2)
+	GameManager.act("upgrade")
+	if p.upgrades.size() > 0 or p.gold != 100000:
+		printerr("[TEST] FAIL: 2 of 3 gels should not be enough")
+		ok = false
+	p.add_item(load("res://data/items/slime_gel.tres"), 2)
+	p.gold = 29
+	GameManager.act("upgrade")
+	if p.upgrades.size() > 0:
+		printerr("[TEST] FAIL: 29 of 30 gold should not be enough")
+		ok = false
+	p.gold = 100000
+	GameManager.act("upgrade")
+	if p.attack_power() != p.power + 18 or p.gold != 99970 or p.item_qty("slime_gel") != 1 or p.item_name(sword) != "Rusty Sword +1":
+		printerr("[TEST] FAIL: +1 should give 8 ATK for 30 gold and 3 gels")
+		ok = false
+	for file in DirAccess.get_files_at("res://data/items"):
+		p.add_item(load("res://data/items/" + file.trim_suffix(".remap")), 50)
+	for i in 12:
+		GameManager.act("upgrade")
+	if p.upgrades != {"rusty_sword": 10} or p.attack_power() != p.power + 90 or p.gold != 100000 - 3810:
+		printerr("[TEST] FAIL: upgrades should stop at +10 after 3810 gold: %s, %d gold" % [p.upgrades, p.gold])
+		ok = false
+	var steel: ItemData = load("res://data/equipment/reinforced_sword.tres")
+	p.add_item(steel)
+	p.equip_weapon(steel)
+	if p.attack_power() != p.power + 25:
+		printerr("[TEST] FAIL: upgrades belong to one weapon")
+		ok = false
+
 	if ok:
 		print("[TEST] PASS — rewards, shop, inventory, equipment, level-up, and quests all work")
 		get_tree().quit(0)

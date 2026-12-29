@@ -15,7 +15,7 @@ signal party_changed
 signal party_invited(player_name: String)
 signal monster_event(id: int, event: String, value: Variant)
 
-const PROTOCOL := 11
+const PROTOCOL := 12
 const DEFAULT_PORT := 24565
 const MAX_PLAYERS := 120
 const SEND_RATE := 15.0
@@ -29,7 +29,7 @@ const MAX_TARGETS := 12
 const REACH_SLACK := 2.0
 ## How far from a chest a player may open it, with slack for lag.
 const CHEST_REACH := 5.0
-const TOWN_ACTIONS := ["rest", "buy", "sell", "accept", "claim", "hunt"]
+const TOWN_ACTIONS := ["rest", "buy", "sell", "upgrade", "accept", "claim", "hunt"]
 const NAME_PATTERN := "^[\\p{L}\\p{M}\\p{N}_]{3,16}$"
 const PASSWORD_MIN := 8
 const PASSWORD_MAX := 128
