@@ -278,4 +278,5 @@ def main():
         print("CHECK", name, sum(tris.values()), tris, "%.2f %.2f %.2f" % tuple(h - l for h, l in zip(hi, lo)), "base %.3f" % lo[2], "surfaces", sum(len(o.data.materials) for o in obs), info, sum(len(o.data.vertices) for o in obs))
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -13,6 +13,7 @@ Rule: only add files whose licence is stated on the author's own page, prefer CC
 | `assets/enemies/`: `boar`, `slime`, `shroom`, `spider`, `bear`, `treant`, `bat`, `beetle` and the cave kinds `crystal_slime`, `cave_bat`, `crystal_beetle`, `cave_spider`, `crystal_bear` (`.glb`): face +Z. Animations: Idle, Walk, Attack (the blow lands at 0.6 s), Hit, Death. Import with "generate LODs" off | In `assets/source/creatures/`: `Blender -b --factory-startup --python boar.py -- ../../enemies/boar.glb`. A cave kind is its forest relative's file plus its name: `... --python slime.py -- ../../enemies/crystal_slime.glb crystal_slime`. Shared tools are in `kit.py`. Each script prints its `STRIDE`, which belongs in `KINDS` in `creature_model.gd` |
 | `assets/props/drops/*.glb`: 11 monster materials, 3 potions, 2 swords, gold. `assets/icons/items/*.png`: the same 17 as 256 px icons, to replace the emoji | same script with `items` |
 | `assets/environments/forest/*.glb`: 2 pines, 3 rocks. Import them with "generate LODs" off, or the whole forest is simplified | `Blender --background --factory-startup --python assets/source/make_forest.py` |
+| `assets/environments/caves/*.glb`: 4 pillars, 2 heaps of rubble, 3 pieces of cave wall, 3 crystals, the lair's standing stone. Import them with "generate LODs" off | `Blender --background --factory-startup --python assets/source/make_caves.py` |
 | `audio/sfx/level_up.ogg`, `audio/ambience/fountain.ogg` | `python3 assets/source/make_sounds.py` (needs `pip install soundfile`) |
 
 | Material | Dropped by |
@@ -60,12 +61,12 @@ Reference: a [clip](https://www.facebook.com/reel/4680556958892780) that turns a
 | HDRI sky | **Done**: colours the light. The sky itself is never seen from our camera. Its brightness is `energy_multiplier` on the sky material; `ambient_light_energy` has no effect with it |
 | Color grade | **Done**: slightly more contrast and saturation |
 | Particles | **Done**: dust when running, floating motes (gold outside, blue in the caves) |
-| Volumetric light | Not outdoors: in the trial it washed the picture out. Maybe shafts of light in the caves |
+| Volumetric light | Not outdoors: in the trial it washed the picture out. **Done** in the caves as beams of light (`shaders/light_shaft.gdshader`), beside the trails and away from the fights |
 | Planar reflection | Only for the pond and the fountain, later |
 | Subsurface scattering | Later, for slimes and crystals |
 | Motion blur | No: blurs the monster warnings players must read |
 
-Cost at 1920×1080 on the development Mac, in ms per frame: town 9.4 → 9.9, gate 11.3 → 11.8, camp 10.6 → 11.2, zoomed out 12.5 → 13.3, caves 8.4 → 9.4. With smooth edges and forest plants, drawing only what is near the view: town 10.4, gate 11.3, camp 11.5, zoomed out 14.3, caves 10.9. Not measured on a slower computer.
+Cost at 1920×1080 on the development Mac, in ms per frame: town 9.4 → 9.9, gate 11.3 → 11.8, camp 10.6 → 11.2, zoomed out 12.5 → 13.3, caves 8.4 → 9.4. With smooth edges and forest plants, drawing only what is near the view: town 10.4, gate 11.3, camp 11.5, zoomed out 14.3, caves 10.9. With the modelled caves: 9.5 to 11.8 over six spots there. Not measured on a slower computer.
 
 ## Still to prepare
 

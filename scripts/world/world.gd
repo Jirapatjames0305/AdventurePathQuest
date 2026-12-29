@@ -35,11 +35,11 @@ func _ready() -> void:
 func _darken() -> void:
 	var environment: Environment = $WorldEnvironment.environment.duplicate()
 	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color(0.04, 0.04, 0.07)
+	environment.background_color = CrystalCaves.DARK
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.82, 0.82, 0.92)
 	environment.ambient_light_energy = 0.9
 	environment.fog_enabled = false
 	$WorldEnvironment.environment = environment
 	$Sun.light_color = Color(0.95, 0.92, 1.0)
-	$Sun.light_energy = 0.9
+	$Sun.light_energy = 0.75

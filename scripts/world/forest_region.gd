@@ -75,7 +75,6 @@ var chest_list := CHESTS
 var lair := "alpha_wolf"
 var lair_key := LAIR_KEY
 var lair_guard := "forest_wolf"
-var lair_stone := Color(0.56, 0.54, 0.5)
 var floor_colors := FLOOR
 ## Ground textures, see GroundMaterial.
 var floor_texture := "grass"
@@ -187,8 +186,6 @@ func _build_trails() -> void:
 # --- Camps ---
 
 func _build_camps() -> void:
-	var stone := StandardMaterial3D.new()
-	stone.albedo_color = lair_stone
 	for camp in camp_list:
 		var enemy: EnemyData = load("res://data/enemies/%s.tres" % camp[0])
 		var center := Vector3(camp[1].x, 0, camp[1].y)
@@ -214,16 +211,7 @@ func _build_camps() -> void:
 				guard.position = center + Vector3(-4.0, 0, (g * 2 - 1) * 5.0)
 				guard.rotation.y = -PI / 2.0
 				add_child(guard)
-			for i in 12:
-				var a := TAU * i / 12.0
-				var rock := BoxMesh.new()
-				rock.size = Vector3(1.0, _rng.randf_range(2.0, 3.4), 0.8)
-				var piece := MeshInstance3D.new()
-				piece.mesh = rock
-				piece.material_override = stone
-				piece.position = center + Vector3(cos(a), 0, sin(a)) * 14.0 + Vector3(0, rock.size.y / 2.0, 0)
-				piece.rotation.y = -a
-				add_child(piece)
+			_build_lair_ring(center)
 		var sign := _camp_sign(enemy, center, camp[2], boss)
 		if boss:
 			_lair_sign = sign
@@ -231,6 +219,21 @@ func _build_camps() -> void:
 			if not Net.is_server:
 				GameManager.enemy_defeated.connect(_on_enemy_defeated)
 		camps.append({"enemy": enemy, "center": center, "sign": sign})
+
+
+func _build_lair_ring(center: Vector3) -> void:
+	var stone := StandardMaterial3D.new()
+	stone.albedo_color = Color(0.56, 0.54, 0.5)
+	for i in 12:
+		var a := TAU * i / 12.0
+		var rock := BoxMesh.new()
+		rock.size = Vector3(1.0, _rng.randf_range(2.0, 3.4), 0.8)
+		var piece := MeshInstance3D.new()
+		piece.mesh = rock
+		piece.material_override = stone
+		piece.position = center + Vector3(cos(a), 0, sin(a)) * 14.0 + Vector3(0, rock.size.y / 2.0, 0)
+		piece.rotation.y = -a
+		add_child(piece)
 
 
 func _on_enemy_defeated(enemy: EnemyData) -> void:

@@ -87,9 +87,9 @@ static func pine_model(at: Vector3) -> String:
 	return "pine_a" if posmod(int(at.x * 10.0), 2) == 0 else "pine_b"
 
 
-## A part of a model from assets/environments/forest, free to be given a material.
-static func model_mesh(model: String, part: String) -> Mesh:
-	var scene: Node = load("res://assets/environments/forest/%s.glb" % model).instantiate()
+## A part of a model from assets/environments, free to be given a material.
+static func model_mesh(model: String, part: String, place := "forest") -> Mesh:
+	var scene: Node = load("res://assets/environments/%s/%s.glb" % [place, model]).instantiate()
 	var mesh: Mesh = scene.find_child(part, true, false).mesh.duplicate()
 	scene.free()
 	return mesh

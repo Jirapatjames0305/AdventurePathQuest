@@ -1,11 +1,13 @@
 shader_type spatial;
-// Trees: flat colour or per-instance sRGB colour, broken up by soft blotches and
+// Trees, and the rocks and crystals of the caves: flat colour or per-instance sRGB colour, broken up by soft blotches and
 // lighter on top than underneath, and a
 // see-through hole round the hero — fragments between the camera and
 // `focus_point` are dithered away so the hero never disappears behind a tree.
 
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform bool use_instance_color = false;
+uniform float roughness = 0.9;
+uniform float glow = 0.0; // light of its own, for crystals
 uniform vec3 focus_point = vec3(0.0, -1000.0, 0.0);
 uniform float clear_radius = 2.8;
 
@@ -46,7 +48,8 @@ void fragment() {
 	}
 	float leaves = noise(world_pos * 2.6) * 0.6 + noise(world_pos * 8.0) * 0.4;
 	ALBEDO = base * (0.74 + 0.46 * leaves) * mix(0.82, 1.14, facing_up * 0.5 + 0.5);
-	ROUGHNESS = 0.9;
+	ROUGHNESS = roughness;
+	EMISSION = ALBEDO * glow;
 	// Works for the orthographic camera: the view axis through the hero.
 	vec3 to_camera = normalize(INV_VIEW_MATRIX[2].xyz);
 	vec3 offset = world_pos - focus_point;
