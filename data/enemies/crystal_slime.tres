@@ -13,4 +13,7 @@ max_hp = 100
 speed = 35
 gold_reward = 28
 exp_reward = 145
+drops = {
+"crystal_shard": 0.35
+}
 description = "Fed on glowing water until it began to glow too."

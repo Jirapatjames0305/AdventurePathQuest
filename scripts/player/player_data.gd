@@ -131,11 +131,11 @@ func gain_exp(amount: int) -> int:
 
 # --- Inventory ---
 
-func add_item(item: ItemData) -> void:
+func add_item(item: ItemData, count := 1) -> void:
 	if inventory.has(item.id):
-		inventory[item.id].qty += 1
+		inventory[item.id].qty += count
 	else:
-		inventory[item.id] = {"item": item, "qty": 1}
+		inventory[item.id] = {"item": item, "qty": count}
 
 
 func item_qty(item_id: String) -> int:

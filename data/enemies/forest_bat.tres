@@ -13,4 +13,7 @@ max_hp = 20
 speed = 60
 gold_reward = 5
 exp_reward = 20
+drops = {
+"bat_wing": 0.35
+}
 description = "Darts out of the canopy faster than you can blink."

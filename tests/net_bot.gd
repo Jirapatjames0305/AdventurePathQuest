@@ -67,7 +67,7 @@ func _ready() -> void:
 	Net.request("nonsense", "../../secret")
 	Net.request("accept", "wolf_cull")  # allowed; its answer brings the true state
 	await _wait(0.8)
-	result["cheated"] = {"gold": data.gold, "items": data.inventory.size(), "armed": data.equipped_weapon() != null, "chests": data.opened_chests.size(), "accepted": QuestManager.state("wolf_cull") == QuestManager.State.ACTIVE}
+	result["cheated"] = {"gold": data.gold, "items": data.item_qty("elixir"), "armed": data.equipped_weapon() != null, "chests": data.opened_chests.size(), "accepted": QuestManager.state("wolf_cull") == QuestManager.State.ACTIVE}
 
 	# Struck down (see net_server.gd), then up by the fountain and walking again.
 	Net.request("accept", "boar_trouble")

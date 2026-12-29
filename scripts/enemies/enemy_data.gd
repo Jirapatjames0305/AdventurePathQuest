@@ -17,6 +17,8 @@ const LEVEL_GAP := 5
 @export var speed: int = 20
 @export var gold_reward: int = 5
 @export var exp_reward: int = 20
+## Material id -> chance for whoever did all the damage.
+@export var drops: Dictionary = {}
 @export_multiline var description: String = ""
 
 

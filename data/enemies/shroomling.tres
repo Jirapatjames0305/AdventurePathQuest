@@ -13,4 +13,7 @@ max_hp = 35
 speed = 25
 gold_reward = 6
 exp_reward = 25
+drops = {
+"mushroom_cap": 0.35
+}
 description = "A mushroom that decided to walk. Its spores sting."

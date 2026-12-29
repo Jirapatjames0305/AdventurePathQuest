@@ -13,4 +13,8 @@ max_hp = 130
 speed = 55
 gold_reward = 40
 exp_reward = 205
+drops = {
+"spider_silk": 0.35,
+"crystal_shard": 0.2
+}
 description = "Pale, fast and never alone."

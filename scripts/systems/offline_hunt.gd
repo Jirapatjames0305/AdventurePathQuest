@@ -32,7 +32,7 @@ static func unlocked(data: PlayerData, enemy: EnemyData) -> bool:
 	return data.kills.get(enemy.display_name, 0) >= KILLS_NEEDED
 
 
-## What `seconds` of hunting bring: {enemy, seconds, exp, gold}, or {} if
+## What `seconds` of hunting bring: {enemy, seconds, exp, gold, items}, or {} if
 ## nothing. EXP is capped at one level for the full 8 hours and at the same share
 ## of a level for less, so logging in often brings no more than staying away.
 static func result(data: PlayerData, seconds: int) -> Dictionary:
@@ -47,8 +47,14 @@ static func result(data: PlayerData, seconds: int) -> Dictionary:
 	var experience := int(minf(kills * each, cap))
 	if experience == 0:
 		return {}
+	var paid := experience / each  # kills
+	var items := {}
+	for id in enemy.drops:
+		var count := int(paid * enemy.drops[id])
+		if count > 0:
+			items[id] = count
 	return {"enemy": enemy.display_name, "seconds": seconds, "exp": experience,
-		"gold": int(experience / each * enemy.gold_reward)}
+		"gold": int(paid * enemy.gold_reward), "items": items}
 
 
 ## Adds the result to the hero. Never quest progress, Power or kill counts.
@@ -56,5 +62,7 @@ static func pay(data: PlayerData, seconds: int) -> Dictionary:
 	var found := result(data, seconds)
 	if found:
 		data.gold += found.gold
+		for id in found.items:
+			data.add_item(PlayerData.find_item(id), found.items[id])
 		found["level_ups"] = data.gain_exp(found.exp)
 	return found

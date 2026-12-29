@@ -4,7 +4,8 @@ extends Node
 ## down on the spot (with "--small": loses 20 HP). The
 ## first party gets a second treant, killed by its second member alone.
 ## Accepting "alpha_hunt" puts a hero near the warp; the Crystal
-## Golem then waits for them in the caves, and three seconds there strike them down. With "--small", "wolf_cull" gives level 7 and a still treant. With "-- --small" a channel holds one player.
+## Golem then waits for them in the caves, and three seconds there strike them down. With "--small", "wolf_cull" gives level 7 and a still treant
+## that always drops its bark. With "-- --small" a channel holds one player.
 
 var _party_kill := false
 var _in_caves := 0.0
@@ -31,6 +32,7 @@ func _process(delta: float) -> void:
 			target.position = Vector3(6.5, 0, 0)
 			hero.room.add_child(target)
 			target.set_physics_process(false)
+			target.data.drops = {"treant_bark": 1.0}
 		if hero.party.size() == 2 and not _party_kill:
 			_party_kill = true
 			var treant := Monster.create(load("res://data/enemies/treant_sapling.tres"))

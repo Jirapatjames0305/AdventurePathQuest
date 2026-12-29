@@ -12,6 +12,9 @@ extends CanvasLayer
 @onready var shop_list: VBoxContainer = %ShopList
 @onready var close_shop_button: Button = %CloseShopButton
 
+## A full bag scrolls, or it would cover the skills and its own Close button.
+const LIST_HEIGHT := 440.0
+
 ## What the shared panel shows: "bag" or a shop key.
 var _open_panel := "bag"
 
@@ -22,6 +25,8 @@ func _ready() -> void:
 	blacksmith_button.pressed.connect(_open_shop.bind("smith"))
 	bag_button.pressed.connect(_open_bag)
 	close_shop_button.pressed.connect(shop_panel.hide)
+	shop_list.minimum_size_changed.connect(func() -> void:
+		%ShopScroll.custom_minimum_size.y = minf(shop_list.get_combined_minimum_size().y, LIST_HEIGHT))
 	shop_panel.hide()
 	GameManager.player_changed.connect(_on_player_changed)
 	_refresh()
@@ -164,6 +169,7 @@ func _open_bag() -> void:
 		var empty_label := Label.new()
 		empty_label.text = "Your bag is empty. Visit the shops!"
 		shop_list.add_child(empty_label)
+	var hero: Player = get_tree().get_first_node_in_group("player")
 	for item_id in player.inventory:
 		var entry: Dictionary = player.inventory[item_id]
 		var item: ItemData = entry.item
@@ -185,6 +191,13 @@ func _open_bag() -> void:
 					"Equip",
 					not equipped,
 					_on_equip_pressed.bind(item)
+				))
+			"material":
+				shop_list.add_child(_make_row(
+					"%s %s ×%d   💰 %d" % [item.emoji, item.display_name, entry.qty, item.price * entry.qty],
+					"Sell",
+					hero.in_town(),
+					GameManager.act.bind("sell", item.id)
 				))
 	shop_panel.show()
 

@@ -13,4 +13,8 @@ max_hp = 85
 speed = 60
 gold_reward = 30
 exp_reward = 155
+drops = {
+"bat_wing": 0.35,
+"crystal_shard": 0.2
+}
 description = "Hunts by echo. You will hear it too late."

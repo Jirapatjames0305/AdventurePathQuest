@@ -13,4 +13,7 @@ max_hp = 25
 speed = 20
 gold_reward = 4
 exp_reward = 15
+drops = {
+"slime_gel": 0.35
+}
 description = "A wobbly blob of forest goo. Harmless alone, annoying in a crowd."

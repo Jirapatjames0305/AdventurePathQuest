@@ -13,4 +13,8 @@ max_hp = 150
 speed = 35
 gold_reward = 36
 exp_reward = 185
+drops = {
+"beetle_shell": 0.35,
+"crystal_shard": 0.2
+}
 description = "Its shell is grown over with violet crystal."

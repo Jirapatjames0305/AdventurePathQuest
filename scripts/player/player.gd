@@ -302,6 +302,12 @@ func show_reward(reward: Dictionary) -> void:
 	if reward.power > 0:
 		Vfx.damage_number(get_parent(), at + Vector3.UP * 1.2, "+%d Power" % reward.power, Color(1.0, 0.6, 0.45))
 	Sound.play("coins")
+	for i in reward.drops.size():
+		var item := PlayerData.find_item(reward.drops[i])
+		Vfx.loot(self, item.id, i)
+		Vfx.damage_number(get_parent(), global_position - Vector3.UP * (1.6 + i * 0.6), "+1 %s" % item.display_name, Color(0.85, 1.0, 0.7))
+		var gem := item.id in ["crystal_shard", "golem_core"]
+		Sound.play("gem_pickup" if gem else "item_pickup")
 	if reward.level_ups > 0:
 		_show_level_up()
 

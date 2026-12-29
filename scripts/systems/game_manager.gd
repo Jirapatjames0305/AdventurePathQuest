@@ -49,6 +49,7 @@ func goto_zone(new_zone: String, at: Vector3) -> void:
 ## and gold are split by it, and EXP also drops when the levels are far apart.
 ## A party shares one `share` between `people`, with a little extra EXP.
 ## Quest progress and Power need a fair share, so a single tap isn't enough.
+## Each drop's chance is multiplied by the same part, so sharing makes no more of them.
 ## Power (50% of the enemy's) comes only with the first kill of each kind.
 func apply_victory_rewards(enemy: EnemyData, share := 1.0, people := 1) -> Dictionary:
 	var counts := share >= (BOSS_KILL_SHARE if enemy.boss else KILL_SHARE)
@@ -59,7 +60,10 @@ func apply_victory_rewards(enemy: EnemyData, share := 1.0, people := 1) -> Dicti
 		"power": enemy.power_reward() if counts and kills == 0 else 0,
 		"gold": maxi(1, roundi(enemy.gold_reward * part)),
 		"exp": maxi(1, roundi(enemy.exp_reward * part * (1.0 + PARTY_BONUS * (people - 1)) * enemy.exp_factor(player_data.level))),
+		"drops": enemy.drops.keys().filter(func(id: String) -> bool: return randf() < enemy.drops[id] * part),
 	}
+	for id in reward.drops:
+		player_data.add_item(PlayerData.find_item(id))
 	player_data.power += reward.power
 	player_data.gold += reward.gold
 	reward["level_ups"] = player_data.gain_exp(reward.exp)
@@ -95,6 +99,9 @@ func perform(action: String, id: String) -> Dictionary:
 		"buy":
 			var item := PlayerData.find_item(id)
 			if item and ShopManager.buy(item):
+				return {"sound": "coins"}
+		"sell":
+			if ShopManager.sell(id) > 0:
 				return {"sound": "coins"}
 		"equip":
 			if player_data.has_item(id):

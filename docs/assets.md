@@ -1,6 +1,6 @@
 # THE FRONTIER — Assets
 
-Prepared 2026-12-29. **In use so far**: the grass, dirt and cave_floor materials, the evening sky and the smoke and glow effect textures, all for the look of the world; the flame texture for the Mage's fire; the Crystal Golem; and the sounds and music, except those for item drops. The rest waits for features still in [roadmap.md → Planned](roadmap.md#planned-not-started). Everything is free for commercial use without credit (CC0) or made by us.
+Prepared 2026-12-29. **In use so far**: the grass, dirt and cave_floor materials, the evening sky and the smoke and glow effect textures, all for the look of the world; the flame texture for the Mage's fire; the Crystal Golem; the 11 material models (not the icons); and all sounds and music. The rest waits for features still in [roadmap.md → Planned](roadmap.md#planned-not-started). Everything is free for commercial use without credit (CC0) or made by us.
 
 Rule: only add files whose licence is stated on the author's own page, prefer CC0, and list them here.
 

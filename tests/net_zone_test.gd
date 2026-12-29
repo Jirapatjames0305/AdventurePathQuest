@@ -18,6 +18,7 @@ func _ready() -> void:
 	_check(await _join("Alice", "correct horse", true) == "", "should create an account: " + Net.last_error)
 	await _test_channels()
 	await _test_skills()
+	await _test_drops()
 	await _test_warp()
 	Net.leave()
 	await _wait(1.0)
@@ -84,6 +85,23 @@ func _test_skills() -> void:
 	Net.request("accept", "boar_trouble")  # struck for 20, see net_server.gd
 	await _wait(0.5)
 	_check(GameManager.player_data.hp == hp - 10, "the server should halve damage after a Shield Charge, took %d" % (hp - GameManager.player_data.hp))
+
+
+## Finishes the treant and sells what it drops.
+func _test_drops() -> void:
+	var data := GameManager.player_data
+	for i in 8:
+		if data.has_item("treant_bark"):
+			break
+		await _tap(KEY_J)
+		await _wait(0.8)
+	_check(data.item_qty("treant_bark") == 1, "the treant should drop its bark, bag: %s" % [data.inventory.keys()])
+	var gold := data.gold
+	Net.request("sell", "elixir")
+	Net.request("sell", "treant_bark")
+	Net.request("sell", "treant_bark")
+	await _wait(0.5)
+	_check(data.gold == gold + 24 and not data.has_item("treant_bark"), "the bark should sell once for 24 gold, got %d" % (data.gold - gold))
 
 
 ## A second account: hits from further away than any Knight.

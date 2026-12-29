@@ -75,6 +75,50 @@ func _ready() -> void:
 		printerr("[TEST] FAIL: magic shop should stock 2 potions")
 		ok = false
 
+	# --- Drops: every one exists, chances hold, a share gets its part ---
+	for file in DirAccess.get_files_at("res://data/enemies"):
+		var enemy: EnemyData = load("res://data/enemies/" + file.trim_suffix(".remap"))
+		for id in enemy.drops:
+			var item := PlayerData.find_item(id)
+			if item == null or item.type != "material" or item.price <= 0 or not ResourceLoader.exists("res://assets/props/drops/%s.glb" % id):
+				printerr("[TEST] FAIL: %s drops %s, which isn't a proper material" % [enemy.display_name, id])
+				ok = false
+		if enemy.drops.is_empty():
+			printerr("[TEST] FAIL: %s drops nothing" % enemy.display_name)
+			ok = false
+	seed(1)
+	for case in [[1.0, 1, 700], [0.5, 1, 350], [1.0, 4, 175]]:
+		var fresh := PlayerData.new()
+		GameManager.run_as(fresh, func() -> void:
+			for i in 2000:
+				GameManager.apply_victory_rewards(wolf, case[0], case[1]))
+		if absi(fresh.item_qty("wolf_pelt") - case[2]) > case[2] * 0.2:
+			printerr("[TEST] FAIL: 2000 wolves at share %.1f, party of %d: expected about %d pelts, got %d" % [case[0], case[1], case[2], fresh.item_qty("wolf_pelt")])
+			ok = false
+
+	# --- Selling: only materials, one kind or all, never bought ---
+	p.inventory = {}
+	p.add_item(load("res://data/items/wolf_pelt.tres"), 3)
+	p.add_item(load("res://data/items/slime_gel.tres"), 2)
+	p.add_item(potion)
+	p.gold = 1000
+	GameManager.act("sell", "small_potion")
+	GameManager.act("sell", "no_such_thing")
+	GameManager.act("buy", "wolf_pelt")
+	if p.gold != 1000 or p.item_qty("small_potion") != 1 or p.item_qty("wolf_pelt") != 3:
+		printerr("[TEST] FAIL: potions can't be sold and pelts can't be bought")
+		ok = false
+	GameManager.act("sell", "wolf_pelt")
+	if p.gold != 1036 or p.has_item("wolf_pelt") or p.item_qty("slime_gel") != 2:
+		printerr("[TEST] FAIL: 3 pelts should bring 36 gold, have %d" % p.gold)
+		ok = false
+	p.add_item(load("res://data/items/wolf_pelt.tres"))
+	GameManager.act("sell")
+	GameManager.act("sell")
+	if p.gold != 1056 or p.inventory.size() != 1:
+		printerr("[TEST] FAIL: selling all should bring 20 gold once, have %d" % p.gold)
+		ok = false
+
 	if ok:
 		print("[TEST] PASS — rewards, shop, inventory, equipment, level-up, and quests all work")
 		get_tree().quit(0)

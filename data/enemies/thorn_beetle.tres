@@ -13,4 +13,7 @@ max_hp = 70
 speed = 15
 gold_reward = 10
 exp_reward = 45
+drops = {
+"beetle_shell": 0.35
+}
 description = "Slow, but its shell shrugs off weak blows."

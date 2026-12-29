@@ -341,11 +341,18 @@ theme_override_font_sizes/font_size = 18
 text = "Gold"
 horizontal_alignment = 1
 
-[node name="ShopList" type="VBoxContainer" parent="RavenfallUI/ShopPanel/ShopMargin/ShopVBox"]
+[node name="ShopScroll" type="ScrollContainer" parent="RavenfallUI/ShopPanel/ShopMargin/ShopVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="ShopList" type="VBoxContainer" parent="RavenfallUI/ShopPanel/ShopMargin/ShopVBox/ShopScroll"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 8
+size_flags_horizontal = 3
 
 [node name="CloseShopButton" type="Button" parent="RavenfallUI/ShopPanel/ShopMargin/ShopVBox"]
 unique_name_in_owner = true

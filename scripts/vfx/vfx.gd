@@ -3,7 +3,7 @@ extends RefCounted
 ## One-shot visual effects (roadmap V10). Each spawns under `parent` at a
 ## local position and frees itself when done.
 ## hit_spark · damage_number · heal_glow · level_up · chest_sparkle · missile ·
-## explosion · knives · guard · crystal_spikes
+## explosion · knives · guard · crystal_spikes · loot
 
 const SPARK := Color(1.0, 0.85, 0.45)
 const HEAL := Color(0.45, 1.0, 0.55)
@@ -176,6 +176,27 @@ static func crystal_spikes(parent: Node, at: Vector3, radius: float) -> void:
 		tween.tween_property(shard, "position", up, 0.1).set_ease(Tween.EASE_OUT)
 		tween.tween_property(shard, "position", down, 0.35).set_delay(0.5)
 		tween.tween_callback(shard.queue_free)
+
+
+## A dropped material hops up beside the hero and flies into their bag. The
+## `index`-th of several goes to another side.
+static func loot(hero: Node3D, id: String, index: int) -> void:
+	var piece: Node3D = load("res://assets/props/drops/%s.glb" % id).instantiate()
+	piece.scale = Vector3.ONE * 1.5
+	hero.get_parent().add_child(piece)
+	var side := Vector3(1.6, -0.7, 0).rotated(Vector3.UP, 0.8 - index * 1.6)
+	var from := hero.global_position + side
+	piece.global_position = from
+	var tween := piece.create_tween()
+	tween.tween_property(piece, "global_position", from + Vector3.UP * 1.3, 0.25).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tween.parallel().tween_property(piece, "rotation:y", TAU, 0.9)
+	tween.tween_property(piece, "global_position", from, 0.25).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+	tween.tween_interval(0.35)
+	tween.tween_property(piece, "scale", Vector3.ONE * 0.2, 0.25)
+	tween.parallel().tween_method(func(part: float) -> void:
+		if is_instance_valid(hero):
+			piece.global_position = from.lerp(hero.global_position, part), 0.0, 1.0, 0.25)
+	tween.tween_callback(piece.queue_free)
 
 
 static func _burst(parent: Node, at: Vector3, color: Color, amount: int, lifetime: float,

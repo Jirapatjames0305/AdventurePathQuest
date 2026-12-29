@@ -13,4 +13,7 @@ max_hp = 140
 speed = 30
 gold_reward = 25
 exp_reward = 130
+drops = {
+"bear_claw": 0.35
+}
 description = "The biggest beast of Blackwood short of the Alpha."

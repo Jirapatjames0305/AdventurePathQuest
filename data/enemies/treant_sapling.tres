@@ -13,4 +13,7 @@ max_hp = 120
 speed = 15
 gold_reward = 18
 exp_reward = 100
+drops = {
+"treant_bark": 0.35
+}
 description = "A young tree spirit. Slow to anger, hard to fell."

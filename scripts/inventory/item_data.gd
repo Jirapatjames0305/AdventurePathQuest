@@ -5,9 +5,10 @@ extends Resource
 @export var id: String = ""
 @export var display_name: String = "Item"
 @export var emoji: String = "🎒"
-@export_enum("potion", "weapon") var type: String = "potion"
+@export_enum("potion", "weapon", "material") var type: String = "potion"
 ## potion: heal amount. weapon: ATK bonus.
 @export var value: int = 0
+## What a shop asks; for a material, which no shop has, what it pays.
 @export var price: int = 0
 @export_multiline var description: String = ""
 

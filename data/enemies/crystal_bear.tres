@@ -13,4 +13,8 @@ max_hp = 220
 speed = 30
 gold_reward = 50
 exp_reward = 250
+drops = {
+"bear_claw": 0.35,
+"crystal_shard": 0.2
+}
 description = "Slept in the caves so long that they grew into it."

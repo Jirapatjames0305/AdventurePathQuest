@@ -148,7 +148,7 @@ Damage is in normal hits; all are starting values.
 | Rate | 25% of active hunting |
 | Longest time counted | 8 hours |
 | EXP cap per claim | One level at the hero's current level for the full 8 hours, and the same share of it for less time |
-| Gives | EXP, gold, common materials (once drops exist) |
+| Gives | EXP, gold, materials |
 | Never gives | Bosses, rare items, quest progress, Power |
 
 - The EXP cap is needed because levels are cheap (level × 100): at 3 wolves a minute, 8 hours at 25% is about 14,400 EXP, enough to go from Lv.5 to about Lv.17.
@@ -213,6 +213,29 @@ Damage is in normal hits; all are starting values.
 | Brown Bear camp | 100 | Elixir |
 | Alpha Wolf's lair (locked until it is defeated) | 150 | Elixir |
 
+### Monster drops (built 2026-12-29)
+
+Every monster drops a material; its data file lists them as `drops = {id: chance}`. Materials are items of type `material` in `data/items/`. Rules: `GameManager.apply_victory_rewards`, `ShopManager.sell`; tests: `tests/loop_test.tscn`, `tests/hunt_test.tscn`, `tests/net_zone_test.tscn`. All numbers are starting values.
+
+- **Straight into the bag**, like gold and EXP; the piece hops up beside the hero to show it. Nothing lies on the ground, so there is nothing to grab from others.
+- **Everyone rolls for themselves**, and the chance follows the damage share: half the damage, half the chance. A party divides it like gold, so a group finds as much in total as one hero would.
+- **Selling:** all at once at the General Store, or one kind from the bag (F2) in town. No shop sells materials.
+- **Offline hunting** brings the average number for the kills it pays, rounded down: 8 hours of wolves at Lv. 9 are 7 pelts.
+
+| Material | Gold | Dropped by (chance) |
+|---|---|---|
+| Slime Gel | 4 | Green Slime 35% |
+| Bat Wing | 6 | Forest Bat, Cave Bat 35% |
+| Mushroom Cap | 8 | Shroomling 35% |
+| Wolf Pelt | 12 | Forest Wolf 35%, Alpha Wolf 100% |
+| Beetle Shell | 14 | Thorn Beetle, Crystal Beetle 35% |
+| Boar Tusk | 16 | Wild Boar 35% |
+| Spider Silk | 20 | Giant Spider, Cave Spider 35% |
+| Treant Bark | 24 | Treant Sapling 35% |
+| Bear Claw | 32 | Brown Bear, Crystal Bear 35% |
+| Crystal Shard | 40 | Crystal Slime 35%, other cave monsters 20%, Crystal Golem 100% |
+| Golem Core | 300 | Crystal Golem 100% |
+
 ### Crystal Golem (built 2026-12-29)
 
 The Crystal Caves' boss, Lv. 15, in the far south corner (1131, 30). Data: `data/enemies/crystal_golem.tres`; moves: `KITS` in `boss_monster.gd`; tests: `tests/boss_test.tscn`, `tests/net_zone_test.tscn`. All numbers are starting values.
@@ -228,7 +251,7 @@ The Crystal Caves' boss, Lv. 15, in the far south corner (1131, 30). Data: `data
 
 - **8000 HP:** at 3000 a Lv. 15 hero with the best sword, only holding attack and never dodging, won in 18 s and lost 162 of 380 HP. At 8000 the same fight takes 49 s and costs 504 HP, so a hero alone has to dodge or drink. Skills shorten it.
 - **Always in its lair**, no condition. Online it respawns 5 minutes after dying, offline it stays defeated, both like the Alpha.
-- **Reward:** 600 EXP, 80 gold, 90 Power (first kill), and its hoard: 300 gold and an Elixir. No drops until those are built.
+- **Reward:** 600 EXP, 80 gold, 90 Power (first kill), its hoard (300 gold and an Elixir), a Golem Core and a Crystal Shard.
 - Marked `boss = true` in its data, which also keeps it out of offline hunting and lowers the damage share a kill needs to 5%.
 
 - Kills and opened chests live in `PlayerData` (`kills`, `opened_chests`), ready for the save system.
@@ -422,7 +445,7 @@ Ideas only: nothing here is built or decided beyond what is written. New feature
 | Item | What it is | To decide first |
 |---|---|---|
 | Guild quest for the Crystal Golem | Like "Hunt the Alpha", for the second zone | Reward; the quest board says "In Blackwood" for every quest and would need the zone |
-| Monster drops | Common materials, also from offline hunting | What materials are for (crafting, selling or upgrades) |
+| More uses for materials | Today they are only sold | Crafting or weapon upgrades, and which materials each needs. Players may have sold theirs by then |
 
 **Before a public launch**
 

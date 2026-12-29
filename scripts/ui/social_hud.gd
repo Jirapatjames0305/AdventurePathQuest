@@ -297,6 +297,9 @@ func _build_hunted(hunt: Dictionary) -> void:
 	var minutes: int = hunt.seconds / 60
 	var lines := ["🌙 Welcome back!", "Your hero had %d h %02d min to hunt." % [minutes / 60, minutes % 60],
 		"Hunted: %s" % hunt.enemy, "+%d EXP     +%d Gold" % [hunt.exp, hunt.gold]]
+	for id in hunt.items:
+		var item := PlayerData.find_item(id)
+		lines.append("%s %s ×%d" % [item.emoji, item.display_name, hunt.items[id]])
 	if hunt.level_ups > 0:
 		lines.append("LEVEL UP!  Lv.%d" % GameManager.player_data.level)
 	for i in lines.size():

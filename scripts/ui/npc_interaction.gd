@@ -114,6 +114,8 @@ func _refresh() -> void:
 			_fill_hunting()
 	else:
 		_fill_shop(SHOPS[_open_npc.service])
+		if _open_npc.service == "store":
+			_fill_selling()
 
 
 func _fill_shop(shop: String) -> void:
@@ -129,6 +131,16 @@ func _fill_shop(shop: String) -> void:
 			action = "Equipped" if equipped else "Equip"
 			enabled = not equipped
 		_dialog_list.add_child(_row("%s %s" % [item.emoji, item.display_name], details, action, enabled, _on_item.bind(item)))
+
+
+## The general store takes all monster materials at once; the bag sells one kind.
+func _fill_selling() -> void:
+	var gold := 0
+	for price in ShopManager.offers().values():
+		gold += price
+	_dialog_list.add_child(HSeparator.new())
+	_dialog_list.add_child(_row("💰 Sell all monster materials", "%d gold for everything" % gold if gold > 0 else "You have none. Monsters drop them.",
+		"Sell all", gold > 0, GameManager.act.bind("sell", "")))
 
 
 func _on_item(item: ItemData) -> void:
