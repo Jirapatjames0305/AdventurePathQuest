@@ -1,6 +1,6 @@
 # THE FRONTIER — Assets
 
-Prepared 2026-12-29. **Nothing here is used by the game yet**: the features that need these files are still in [roadmap.md → Planned](roadmap.md#planned-not-started). Everything is free for commercial use without credit (CC0) or made by us.
+Prepared 2026-12-29. **In use so far**: the grass, dirt and cave_floor materials, the evening sky and the smoke and glow effect textures, all for the look of the world. The rest waits for features still in [roadmap.md → Planned](roadmap.md#planned-not-started). Everything is free for commercial use without credit (CC0) or made by us.
 
 Rule: only add files whose licence is stated on the author's own page, prefer CC0, and list them here.
 
@@ -47,22 +47,22 @@ Sound effects are mono with the same peak level; music is evened out to about -1
 
 ## Visual quality
 
-Reference: a [clip](https://www.facebook.com/reel/4680556958892780) that turns a flat snow game into a rich one by naming twelve techniques one at a time. Our look stays cute and low-poly, so we take the techniques, not the realism. [Before and after](reference/quality_before_after.jpg): a trial in a separate copy, not in the game.
+Reference: a [clip](https://www.facebook.com/reel/4680556958892780) that turns a flat snow game into a rich one by naming twelve techniques one at a time. Our look stays cute and low-poly, so we take the techniques, not the realism. [Before and after](reference/quality_before_after.jpg), from the game itself.
 
 | Technique | THE FRONTIER |
 |---|---|
 | Ambient occlusion, soft shadows | Already on |
-| Procedural noise | Partly: grass colour, bricks. Trial used textures on the forest floor and trails |
-| Normal maps, roughness maps | **Do first**: the ground is the flattest thing on screen. Files ready |
-| HDRI sky | **Do**: colours the light. The sky itself is never seen from our camera. File ready |
-| Color grade | **Do**: slightly more contrast and saturation; the caves need their own |
-| Particles | **Do**: dust when running, floating motes, leaves. Textures ready |
+| Procedural noise | **Done**: slow colour drift on the ground, blotches on the trees, uneven edges on trails and clearings |
+| Normal maps, roughness maps | **Done** on the ground (`shaders/ground.gdshader`); softer in the caves so monsters and tags stand out |
+| HDRI sky | **Done**: colours the light. The sky itself is never seen from our camera. Its brightness is `energy_multiplier` on the sky material; `ambient_light_energy` has no effect with it |
+| Color grade | **Done**: slightly more contrast and saturation |
+| Particles | **Done**: dust when running, floating motes (gold outside, blue in the caves) |
 | Volumetric light | Not outdoors: in the trial it washed the picture out. Maybe shafts of light in the caves |
 | Planar reflection | Only for the pond and the fountain, later |
 | Subsurface scattering | Later, for slimes and crystals |
 | Motion blur | No: blurs the monster warnings players must read |
 
-Apply one at a time with a screenshot each. All at once turned the picture pale and yellow. Measure the frame rate before and after on a slower computer.
+Cost at 1920×1080 on the development Mac, in ms per frame: town 9.4 → 9.9, gate 11.3 → 11.8, camp 10.6 → 11.2, zoomed out 12.5 → 13.3, caves 8.4 → 9.4. Not measured on a slower computer.
 
 ## Still to prepare
 

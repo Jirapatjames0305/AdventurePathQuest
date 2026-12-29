@@ -71,6 +71,9 @@ var camp_list := CAMPS
 var trail_list := TRAILS
 var chest_list := CHESTS
 var floor_colors := FLOOR
+## Ground textures, see GroundMaterial.
+var floor_texture := "grass"
+var trail_texture := "dirt"
 var trail_color := DIRT
 var map_color := Color(0.3, 0.44, 0.26)
 
@@ -131,35 +134,17 @@ func _camp_point(ref) -> Vector2:
 # --- Ground and trails ---
 
 func _build_floor() -> void:
-	var noise := FastNoiseLite.new()
-	noise.frequency = 0.02
-	var ramp := Gradient.new()
-	ramp.set_color(0, floor_colors[0])
-	ramp.set_color(1, floor_colors[1])
-	var texture := NoiseTexture2D.new()
-	texture.noise = noise
-	texture.color_ramp = ramp
-	texture.seamless = true
-	var material := StandardMaterial3D.new()
-	material.albedo_texture = texture
-	material.roughness = 1.0
-	material.uv1_triplanar = true
-	material.uv1_world_triplanar = true
-	material.uv1_scale = Vector3.ONE / 48.0
 	var plane := PlaneMesh.new()
 	plane.size = bounds.size + Vector2(30, 30)
 	var floor := MeshInstance3D.new()
 	floor.mesh = plane
-	floor.material_override = material
+	floor.material_override = GroundMaterial.create(floor_texture, floor_colors[0], floor_colors[1])
 	floor.position = Vector3(bounds.get_center().x + 8, 0.006, bounds.get_center().y)
 	add_child(floor)
 
 
 ## Dirt trails as rows of flattened discs, gently curved.
 func _build_trails() -> void:
-	var dirt := StandardMaterial3D.new()
-	dirt.albedo_color = trail_color
-	dirt.roughness = 1.0
 	var disc := CylinderMesh.new()
 	disc.top_radius = 1.6
 	disc.bottom_radius = 1.6
@@ -181,7 +166,7 @@ func _build_trails() -> void:
 		var c: Vector2 = camp[1]
 		var r := CLEARING_RADIUS * (1.5 if camp[0] == "alpha_wolf" else 1.0) / 1.6
 		transforms.append(Transform3D(Basis().scaled(Vector3(r, 1.0, r)), Vector3(c.x, 0.011, c.y)))
-	add_child(_multimesh(disc, dirt, transforms))
+	add_child(_multimesh(disc, GroundMaterial.create_disc(trail_texture, trail_color, disc.top_radius), transforms))
 
 
 # --- Camps ---

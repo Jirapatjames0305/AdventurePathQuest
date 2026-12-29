@@ -6,9 +6,13 @@ extends Node3D
 const SHARED := ["WorldEnvironment", "Sun", "Player", "CameraRig", "RavenfallUI", "MapGrid", "OcclusionFader",
 	"MinimapLayer", "NpcInteraction", "NavBar", "HeroHud", "RemotePlayers", "RemoteMonsters", "SocialHud"]
 
+const TOWN_GRASS := [Color(0.38, 0.56, 0.28), Color(0.47, 0.64, 0.34)]
+
 
 func _enter_tree() -> void:
 	if GameManager.zone == "ravenfall":
+		$Floor/FloorMesh.material_override = GroundMaterial.create("grass", TOWN_GRASS[0], TOWN_GRASS[1])
+		$Player.add_child(AmbientMotes.create(Color(1.0, 0.85, 0.5)))
 		return
 	for child in get_children():
 		if not String(child.name) in SHARED:
@@ -17,6 +21,7 @@ func _enter_tree() -> void:
 	add_child(region)
 	move_child(region, 0)
 	_darken()
+	$Player.add_child(AmbientMotes.create(Color(0.45, 0.75, 1.0)))
 
 
 func _ready() -> void:

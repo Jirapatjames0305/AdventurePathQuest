@@ -31,6 +31,8 @@ func _init() -> void:
 	chest_list = CAVE_CHESTS
 	floor_colors = [Color(0.21, 0.21, 0.26), Color(0.29, 0.28, 0.35)]
 	trail_color = Color(0.42, 0.39, 0.42)
+	floor_texture = "cave_floor"
+	trail_texture = "cave_floor"
 	map_color = Color(0.24, 0.23, 0.33)
 
 

@@ -133,6 +133,33 @@ static func _flash_light(parent: Node, at: Vector3, color: Color, energy: float,
 	tween.tween_callback(light.queue_free)
 
 
+## A camera-facing picture from assets/vfx, for particles.
+static func sprite_quad(texture: String, size: float, color: Color, glows: bool) -> QuadMesh:
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if glows:
+		material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	material.vertex_color_use_as_albedo = true
+	material.albedo_texture = load("res://assets/vfx/%s.png" % texture)
+	material.albedo_color = color
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * size
+	quad.material = material
+	return quad
+
+
+## White, with this opacity at each time (0..1) of a particle's life.
+static func fade_ramp(times: PackedFloat32Array, alphas: PackedFloat32Array) -> GradientTexture1D:
+	var fade := Gradient.new()
+	fade.offsets = times
+	fade.colors = Array(alphas).map(func(alpha: float) -> Color: return Color(1, 1, 1, alpha))
+	var ramp := GradientTexture1D.new()
+	ramp.gradient = fade
+	return ramp
+
+
 static func _glow_material() -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

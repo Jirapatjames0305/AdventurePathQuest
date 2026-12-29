@@ -30,13 +30,11 @@
 [ext_resource type="Script" path="res://scripts/net/remote_monsters.gd" id="28_monsters"]
 [ext_resource type="Script" path="res://scripts/ui/social_hud.gd" id="29_social"]
 [ext_resource type="Script" path="res://scripts/world/world.gd" id="30_world"]
+[ext_resource type="Texture2D" path="res://assets/environments/evening_sky.hdr" id="31_sky"]
 
-[sub_resource type="ProceduralSkyMaterial" id="SkyMat"]
-sky_top_color = Color(0.5, 0.6, 0.8, 1)
-sky_horizon_color = Color(1, 0.8, 0.58, 1)
-ground_bottom_color = Color(0.24, 0.32, 0.22, 1)
-ground_horizon_color = Color(1, 0.8, 0.58, 1)
-sun_angle_max = 40.0
+[sub_resource type="PanoramaSkyMaterial" id="SkyMat"]
+panorama = ExtResource("31_sky")
+energy_multiplier = 0.45
 
 [sub_resource type="Sky" id="Sky"]
 sky_material = SubResource("SkyMat")
@@ -59,17 +57,14 @@ fog_light_color = Color(1, 0.84, 0.64, 1)
 fog_density = 0.0008
 fog_sky_affect = 0.0
 adjustment_enabled = true
-adjustment_saturation = 1.05
+adjustment_contrast = 1.08
+adjustment_saturation = 1.12
 
 [sub_resource type="BoxShape3D" id="FloorShape"]
 size = Vector3(800, 0.2, 800)
 
 [sub_resource type="PlaneMesh" id="FloorMesh"]
 size = Vector2(800, 800)
-
-[sub_resource type="StandardMaterial3D" id="FloorMat"]
-albedo_color = Color(0.45, 0.65, 0.35, 1)
-roughness = 0.9
 
 [sub_resource type="CapsuleShape3D" id="PlayerShape"]
 radius = 0.4
@@ -93,7 +88,6 @@ shadow_blur = 1.5
 
 [node name="FloorMesh" type="MeshInstance3D" parent="Floor"]
 mesh = SubResource("FloorMesh")
-surface_material_override/0 = SubResource("FloorMat")
 
 [node name="FloorCollision" type="CollisionShape3D" parent="Floor" unique_id=702463848]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)

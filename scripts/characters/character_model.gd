@@ -49,6 +49,7 @@ var action_id := 0
 var action_time := 0.5
 
 var _anim: AnimationPlayer
+var _dust: GPUParticles3D
 
 
 func _ready() -> void:
@@ -78,6 +79,7 @@ func set_character(id: String) -> void:
 	for anim_name in LOOPING:
 		if _anim.has_animation(anim_name):
 			_anim.get_animation(anim_name).loop_mode = Animation.LOOP_LINEAR
+	_build_dust()
 	play("Idle")
 
 
@@ -86,6 +88,7 @@ func play(anim_name: String) -> void:
 	if not _anim or not _anim.has_animation(anim_name):
 		return
 	current = anim_name
+	_dust.emitting = anim_name.begins_with("Running")
 	if _anim.current_animation == anim_name and anim_name in LOOPING:
 		return
 	_anim.play(anim_name, BLEND_TIME)
@@ -98,5 +101,28 @@ func play_timed(anim_name: String, duration: float) -> void:
 	current = anim_name
 	action_id += 1
 	action_time = duration
+	_dust.emitting = false
 	_anim.play(anim_name, 0.08, _anim.get_animation(anim_name).length / duration)
 	_anim.seek(0.0)
+
+
+## Puffs behind the feet while running.
+func _build_dust() -> void:
+	_dust = GPUParticles3D.new()
+	_dust.emitting = false
+	_dust.amount = 10
+	_dust.lifetime = 0.7
+	_dust.local_coords = false
+	_dust.position.y = 0.15
+	var process := ParticleProcessMaterial.new()
+	process.direction = Vector3.UP
+	process.spread = 60.0
+	process.initial_velocity_min = 0.3
+	process.initial_velocity_max = 0.8
+	process.gravity = Vector3.ZERO
+	process.angle_max = 360.0
+	process.scale_min = 0.5
+	process.color_ramp = Vfx.fade_ramp([0.0, 0.2, 1.0], [0.0, 1.0, 0.0])
+	_dust.process_material = process
+	_dust.draw_pass_1 = Vfx.sprite_quad("smoke_04", 0.9, Color(0.85, 0.74, 0.6, 0.35), false)
+	add_child(_dust)

@@ -102,11 +102,11 @@ func _trunk_collider(body: StaticBody3D, at: Vector3, radius: float) -> void:
 	body.add_child(shape)
 
 
-func _material(color: Color) -> StandardMaterial3D:
+func _material(color: Color) -> ShaderMaterial:
 	if not _materials.has(color):
-		var material := StandardMaterial3D.new()
-		material.albedo_color = color
-		material.roughness = 0.9
+		var material := ShaderMaterial.new()
+		material.shader = preload("res://shaders/forest_foliage.gdshader")
+		material.set_shader_parameter("albedo", color)
 		_materials[color] = material
 	return _materials[color]
 
