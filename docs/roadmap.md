@@ -85,6 +85,21 @@ Fixes after the first full playthrough with a slow connection — 2026-12-29:
 - [x] A camp's sign no longer covers the reward text
 - [x] Captain Aldric's window no longer overlaps the skill bar
 
+### Visual detail (plan agreed 2026-12-29)
+
+One step at a time; the user sees before and after pictures from the same spots
+before the next step goes in. Every step must stay under 16.6 ms per frame on the
+development Mac, keep name tags, red warnings and the hero easy to see, and pass
+all tests. Not planned: outdoor light shafts, motion blur, realism.
+
+- [x] 1. Smooth edges (SMAA). Shadows stay as they were: the sharper setup we tried came out blurrier
+- [x] 2. Forest floor: grass, flowers, ferns, bushes and fallen logs; clearings and trails stay bare. Only what is near the view is drawn, trees included
+- [x] Players zoom out to 20 (a camp and its surroundings); 60 only in development builds
+- [ ] 3. Trees and rocks: 2–3 new shapes each
+- [ ] 4. Monsters modelled and animated in Blender, the wolf first
+- [ ] 5. Caves: varied pillars, rubble, crystal glow, light shafts
+- [ ] 6. Town: wood and cloth surfaces, small props, reflections in the fountain
+
 ### Planned, not started
 
 Nothing here is built. Each item needs the user's go-ahead first. Details and

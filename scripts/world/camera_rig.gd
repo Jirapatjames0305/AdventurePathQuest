@@ -7,7 +7,10 @@ extends Node3D
 @export var follow_speed := 5.0
 ## Orthographic size range (smaller = closer).
 @export var zoom_min := 10.0
-@export var zoom_max := 60.0
+## How far players can zoom out: about one camp and its surroundings.
+@export var zoom_max := 20.0
+## In a development build (the editor), to look at the whole map.
+@export var dev_zoom_max := 60.0
 @export var zoom_step := 1.2
 @export var zoom_smooth := 8.0
 
@@ -23,13 +26,15 @@ func _ready() -> void:
 		_target = get_node_or_null(target_path)
 	if _target:
 		global_position = _target.global_position
+	if OS.is_debug_build():
+		zoom_max = dev_zoom_max
 	_zoom_target = zoom_min
 	camera.size = zoom_min
 	# Orthographic: distance doesn't change the view, but the camera must sit
 	# far enough back that the ground at the bottom of a zoomed-out view isn't
 	# behind it (clipped).
-	camera.position.z = maxf(camera.position.z, zoom_max * 1.6)
-	camera.far = maxf(camera.far, camera.position.z + zoom_max * 4.0)
+	camera.position.z = maxf(camera.position.z, dev_zoom_max * 1.6)
+	camera.far = maxf(camera.far, camera.position.z + dev_zoom_max * 4.0)
 	_build_zoom_buttons()
 	# The camera is far behind the hero; sounds are heard from the hero's place.
 	var listener := AudioListener3D.new()

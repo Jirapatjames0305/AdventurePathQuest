@@ -16,6 +16,17 @@ func _ready() -> void:
 	var data := GameManager.player_data
 	await _wait(0.5)
 
+	# Only development builds may zoom out over the whole map.
+	var rig: Node3D = world.get_node("CameraRig")
+	_check(rig.zoom_max == rig.dev_zoom_max, "a development build should zoom out far")
+	var players: Node3D = load("res://scripts/world/camera_rig.gd").new()
+	rig.zoom_max = players.zoom_max
+	players.free()
+	for i in 20:
+		rig.zoom_out()
+	_check(rig._zoom_target == 20.0, "players should not zoom out past 20")
+	rig._zoom_target = rig.zoom_min
+
 	# A swing in the empty plaza hits nothing.
 	await _tap(KEY_J)
 	_check(hero._swing_left > 0.0, "J should start a swing")

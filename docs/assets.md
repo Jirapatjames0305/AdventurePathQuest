@@ -62,7 +62,7 @@ Reference: a [clip](https://www.facebook.com/reel/4680556958892780) that turns a
 | Subsurface scattering | Later, for slimes and crystals |
 | Motion blur | No: blurs the monster warnings players must read |
 
-Cost at 1920×1080 on the development Mac, in ms per frame: town 9.4 → 9.9, gate 11.3 → 11.8, camp 10.6 → 11.2, zoomed out 12.5 → 13.3, caves 8.4 → 9.4. Not measured on a slower computer.
+Cost at 1920×1080 on the development Mac, in ms per frame: town 9.4 → 9.9, gate 11.3 → 11.8, camp 10.6 → 11.2, zoomed out 12.5 → 13.3, caves 8.4 → 9.4. With smooth edges and forest plants, drawing only what is near the view: town 10.4, gate 11.3, camp 11.5, zoomed out 14.3, caves 10.9. Not measured on a slower computer.
 
 ## Still to prepare
 

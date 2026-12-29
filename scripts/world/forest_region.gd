@@ -89,6 +89,8 @@ var camps: Array = []
 ## Trail segments [from, to] in world XZ — read by the minimap.
 var trails: Array = []
 
+## Square metres of dirt, where no plants grow.
+var _dirt := {}
 var _lair_sign: Label3D
 var _lair_center: Vector3
 var _lair_name := ""
@@ -172,6 +174,12 @@ func _build_trails() -> void:
 		var c: Vector2 = camp[1]
 		var r := CLEARING_RADIUS * (1.5 if camp[0] == lair else 1.0) / 1.6
 		transforms.append(Transform3D(Basis().scaled(Vector3(r, 1.0, r)), Vector3(c.x, 0.011, c.y)))
+	for xf in transforms:
+		var r := disc.top_radius * xf.basis.get_scale().x
+		for x in range(floori(xf.origin.x - r), ceili(xf.origin.x + r)):
+			for z in range(floori(xf.origin.z - r), ceili(xf.origin.z + r)):
+				if Vector2(x + 0.5 - xf.origin.x, z + 0.5 - xf.origin.z).length() < r:
+					_dirt[Vector2i(x, z)] = true
 	add_child(_multimesh(disc, GroundMaterial.create_disc(trail_texture, trail_color, disc.top_radius), transforms))
 
 
@@ -467,6 +475,23 @@ func _build_undergrowth() -> void:
 	cap_mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 	cap_mat.emission = Color(1, 1, 1)
 	add_child(_multimesh(cap, cap_mat, cap_xf, cap_col))
+	if not Net.is_server:
+		var cover := GroundCover.new()
+		add_child(cover)
+		cover.grow(bounds, _is_bare)
+
+
+## Dirt, the road from the gate, or a warp within `radius` of `p`.
+func _is_bare(p: Vector2, radius: float) -> bool:
+	if p.x < ROAD_END_X + 1.0 and absf(p.y) < 2.6 + radius:
+		return true
+	for warp in Zones.ALL[zone].warps:
+		if p.distance_to(Vector2(warp.at.x, warp.at.z)) < 3.0 + radius:
+			return true
+	for step in [Vector2.ZERO, Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		if _dirt.has(Vector2i((p + step * radius).floor())):
+			return true
+	return false
 
 
 ## Invisible walls round the whole walkable world (town + forest).
@@ -518,8 +543,25 @@ func _vertex_color_material() -> StandardMaterial3D:
 	return material
 
 
-func _multimesh(mesh: Mesh, material: Material, transforms: Array[Transform3D], colors: Array[Color] = []) -> MultiMeshInstance3D:
+## One MultiMesh per square of land, so the squares out of view cost nothing.
+func _multimesh(mesh: Mesh, material: Material, transforms: Array[Transform3D], colors: Array[Color] = []) -> Node3D:
 	mesh.surface_set_material(0, material)
+	var squares := {}  # square -> [transforms, colours]
+	for i in transforms.size():
+		var at := transforms[i].origin
+		var key := Vector2i((Vector2(at.x, at.z) / GroundCover.SQUARE).floor())
+		if not squares.has(key):
+			squares[key] = [[] as Array[Transform3D], [] as Array[Color]]
+		squares[key][0].append(transforms[i])
+		if not colors.is_empty():
+			squares[key][1].append(colors[i])
+	var all := Node3D.new()
+	for key in squares:
+		all.add_child(multimesh_of(mesh, squares[key][0], squares[key][1]))
+	return all
+
+
+static func multimesh_of(mesh: Mesh, transforms: Array[Transform3D], colors: Array[Color] = []) -> MultiMeshInstance3D:
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_colors = not colors.is_empty()
