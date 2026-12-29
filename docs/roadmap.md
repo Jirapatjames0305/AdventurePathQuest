@@ -86,10 +86,15 @@ open questions: [game_design.md → Planned](game_design.md#planned-not-started-
 
 Gameplay:
 
-- [ ] Sound effects and music
-- [ ] Skills that differ by class
-- [ ] A boss for the Crystal Caves
-- [ ] Monster drops (materials)
+Assets for these are prepared, see [assets.md](assets.md) (2026-12-29).
+
+- [ ] Sound effects and music (files ready)
+- [ ] Skills that differ by class (effects and arrow ready, icons not)
+- [ ] A boss for the Crystal Caves (Crystal Golem model ready)
+- [ ] Monster drops (11 materials, models and icons ready)
+- [ ] Better ground, light and colour ([plan](assets.md#visual-quality), textures ready)
+- [ ] Item icons instead of emoji (icons ready)
+- [ ] A bundled font with Thai letters
 
 Before a public launch:
 
