@@ -14,6 +14,8 @@ Rule: only add files whose licence is stated on the author's own page, prefer CC
 | `assets/props/drops/*.glb`: 11 monster materials, 3 potions, 2 swords, gold. `assets/icons/items/*.png`: the same 17 as 256 px icons, to replace the emoji | same script with `items` |
 | `assets/environments/forest/*.glb`: 2 pines, 3 rocks. Import them with "generate LODs" off, or the whole forest is simplified | `Blender --background --factory-startup --python assets/source/make_forest.py` |
 | `assets/environments/caves/*.glb`: 4 pillars, 2 heaps of rubble, 3 pieces of cave wall, 3 crystals, the lair's standing stone. Import them with "generate LODs" off | `Blender --background --factory-startup --python assets/source/make_caves.py` |
+| `assets/environments/town/*.glb`: lamp post, wall lantern, bench, barrels, crates, flower trough, 3 pots, hay cart, signpost, market stall, fountain, kerbstone. Painted with vertex colours. Import them with "generate LODs" off | `Blender --background --factory-startup --python assets/source/make_town.py` |
+| `assets/materials/blotches.png`: soft blotches that every town surface reads (`shaders/masonry.gdshaderinc`) | `python3 assets/source/make_noise.py` (needs numpy and pillow) |
 | `audio/sfx/level_up.ogg`, `audio/ambience/fountain.ogg` | `python3 assets/source/make_sounds.py` (needs `pip install soundfile`) |
 
 | Material | Dropped by |
@@ -66,7 +68,7 @@ Reference: a [clip](https://www.facebook.com/reel/4680556958892780) that turns a
 | Subsurface scattering | Later, for slimes and crystals |
 | Motion blur | No: blurs the monster warnings players must read |
 
-Cost at 1920×1080 on the development Mac, in ms per frame: town 9.4 → 9.9, gate 11.3 → 11.8, camp 10.6 → 11.2, zoomed out 12.5 → 13.3, caves 8.4 → 9.4. With smooth edges and forest plants, drawing only what is near the view: town 10.4, gate 11.3, camp 11.5, zoomed out 14.3, caves 10.9. With the modelled caves: 9.5 to 11.8 over six spots there. Not measured on a slower computer.
+Cost at 1920×1080 on the development Mac, in ms per frame: town 9.4 → 9.9, gate 11.3 → 11.8, camp 10.6 → 11.2, zoomed out 12.5 → 13.3, caves 8.4 → 9.4. With smooth edges and forest plants, drawing only what is near the view: town 10.4, gate 11.3, camp 11.5, zoomed out 14.3, caves 10.9. With the modelled caves: 9.5 to 11.8 over six spots there. With the new town, interface shown, same spots before → after: square 12.1 → 13.3, gate 12.5 → 12.5, west 13.7 → 14.2, by the shops (one fades to show the hero) 14.8 → 15.7, tavern 15.4 → 16.0. To pay for it, still pieces are joined (`scripts/world/mesh_merger.gd`), the minimap's trees are one mesh, and corner shading (SSAO) is at its lowest quality, which looks the same. Not measured on a slower computer.
 
 ## Still to prepare
 

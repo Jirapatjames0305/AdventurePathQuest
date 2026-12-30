@@ -98,7 +98,7 @@ all tests. Not planned: outdoor light shafts, motion blur, realism.
 - [ ] 3. Trees and rocks. Done: 2 pines and 3 rocks. Open: leafy trees, whose first new shape had leaves too sharp for our look
 - [x] 4. Monsters modelled and animated in Blender: all 16 kinds — 2026-12-29
 - [x] 5. Caves: 4 kinds of pillars, rubble, rock walls, crystals that light the ground, 8 light shafts, standing stones round the lair — 2026-12-29
-- [ ] 6. Town: wood and cloth surfaces, small props, reflections in the fountain
+- [x] 6. Town: streets, walls and roofs with real relief and moss, wood and cloth surfaces, timbered gables, new fountain and market stalls, street lamps, benches, flowers and lawns — 2026-12-31
 
 ### Planned, not started
 

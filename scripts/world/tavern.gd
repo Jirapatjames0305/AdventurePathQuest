@@ -98,17 +98,13 @@ func _upper_floor(bottom: float, size: Vector2) -> void:
 
 
 func _roof(bottom: float, top_floor: Vector2) -> void:
-	var roof := PrismMesh.new()
-	roof.size = Vector3(top_floor.y + 1.2, ROOF_HEIGHT, top_floor.x + 1.0)
-	var node := _mesh(roof, "roof", Vector3(0, bottom + ROOF_HEIGHT / 2.0, 0))
-	node.rotation.y = PI / 2.0
+	GableRoof.add(self, Vector3(top_floor.y + 1.2, ROOF_HEIGHT, top_floor.x + 1.0), Vector3(0, bottom + ROOF_HEIGHT / 2.0, 0), PI / 2.0,
+		_material("roof"), _material("wall"), _material("beam"))
 	# One central dormer on the front slope.
 	var depth := top_floor.y
 	var at := Vector3(0, bottom + 1.3, depth / 4.0 + 0.2)
 	_box(Vector3(2.2, 1.8, 1.6), "wall", at)
-	var cap := PrismMesh.new()
-	cap.size = Vector3(2.6, 1.0, 1.8)
-	_mesh(cap, "roof", at + Vector3(0, 1.4, 0))
+	GableRoof.add(self, Vector3(2.6, 1.0, 1.8), at + Vector3(0, 1.4, 0), 0.0, _material("roof"), _material("wall"), _material("beam"))
 	_box(Vector3(1.2, 1.0, 0.1), "window", at + Vector3(0, 0.0, 0.82))
 	var chimney := Vector3(top_floor.x / 2.0 - 1.0, bottom + ROOF_HEIGHT - 0.4, -1.0)
 	_box(Vector3(1.2, 3.4, 1.2), "stone", chimney)
@@ -264,6 +260,7 @@ func _detailed(key: String) -> Material:
 		"wall": return BuildingMaterials.plaster(WALL)
 		"beam": return BuildingMaterials.timber(BEAM)
 		"roof": return BuildingMaterials.roof(ROOF)
+		"wood": return BuildingMaterials.planks(WOOD)
 	return null
 
 
@@ -282,7 +279,6 @@ func _material(key: String) -> Material:
 		"wall": material.albedo_color = WALL
 		"beam": material.albedo_color = BEAM
 		"roof": material.albedo_color = ROOF
-		"wood": material.albedo_color = WOOD
 		"shutter": material.albedo_color = SHUTTER
 		"foam": material.albedo_color = FOAM
 		"iron":

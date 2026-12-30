@@ -108,3 +108,11 @@ use_potion={
 [rendering]
 
 anti_aliasing/quality/screen_space_aa=2
+environment/ssao/quality=0
+
+[shader_globals]
+
+blotches={
+"type": "sampler2D",
+"value": "res://assets/materials/blotches.png"
+}

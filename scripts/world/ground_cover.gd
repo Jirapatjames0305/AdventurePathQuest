@@ -14,9 +14,13 @@ const SQUARE := 24.0
 ## Zoomed out further than this, the small plants are specks: they are hidden.
 const SMALL_PLANTS_ZOOM := 45.0
 const GRASS := [Color(0.3, 0.46, 0.2), Color(0.36, 0.52, 0.23), Color(0.27, 0.42, 0.2)]
+const LAWN := [Color(0.37, 0.56, 0.26), Color(0.44, 0.62, 0.30), Color(0.33, 0.51, 0.24)]
 const FERN := [Color(0.25, 0.44, 0.15), Color(0.3, 0.48, 0.17)]
 const BUSH := [Color(0.27, 0.48, 0.2), Color(0.33, 0.54, 0.24), Color(0.24, 0.44, 0.23)]
 const PETALS := [Color(0.95, 0.93, 0.85), Color(0.95, 0.78, 0.35), Color(0.72, 0.6, 0.92), Color(0.95, 0.62, 0.68)]
+
+## A tended lawn: only tufts of grass and patches of flowers.
+var lawn := false
 
 var _rng := RandomNumberGenerator.new()
 var _small := Node3D.new()  # grass, ferns and flowers
@@ -44,6 +48,8 @@ func grow(area: Rect2, is_bare: Callable) -> void:
 			var p := area.position + Vector2(ix + _rng.randf(), iz + _rng.randf()) * SPACING
 			var lush := patches.get_noise_2d(p.x, p.y)
 			var roll := _rng.randf()
+			if lawn:
+				roll = maxf(roll, 0.26)  # past the logs, bushes and ferns
 			if roll < 0.004:
 				_plant(Kind.LOG, p, _rng.randf_range(0.8, 1.2), Color.WHITE, is_bare, 1.6)
 			elif roll < 0.016 + maxf(lush, 0.0) * 0.06:
@@ -55,8 +61,8 @@ func grow(area: Rect2, is_bare: Callable) -> void:
 				var color: Color = PETALS[int(absf(patches.get_noise_2d(p.x * 0.3, p.y * 0.3 + 900.0)) * 20.0) % PETALS.size()]
 				_plant(Kind.FLOWER, p, _rng.randf_range(0.8, 1.2), color, is_bare, 0.3)
 			elif roll < 0.62 + lush * 0.8:
-				_plant(Kind.GRASS, p, _rng.randf_range(0.7, 1.3), _pick(GRASS), is_bare, 0.1)
-	var meshes := {Kind.GRASS: _grass(), Kind.FERN: _fern(), Kind.FLOWER: _flower(), Kind.BUSH: _bush(), Kind.LOG: _log()}
+				_plant(Kind.GRASS, p, _rng.randf_range(0.7, 1.3), _pick(LAWN if lawn else GRASS), is_bare, 0.1)
+	var meshes := {Kind.GRASS: _grass(), Kind.FERN: _fern(), Kind.FLOWER: _flower(), Kind.BUSH: bush(), Kind.LOG: _log()}
 	for key in _plants:
 		var instance := ForestRegion.multimesh_of(meshes[key[0]], _plants[key][0], _plants[key][1])
 		if key[0] != Kind.LOG:
@@ -81,13 +87,13 @@ func _pick(colors: Array) -> Color:
 
 # --- Meshes. Vertex colours are multiplied by each plant's own colour. ---
 
-func _start() -> SurfaceTool:
+static func _start() -> SurfaceTool:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	return st
 
 
-func _finish(st: SurfaceTool) -> ArrayMesh:
+static func _finish(st: SurfaceTool) -> ArrayMesh:
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://shaders/ground_cover.gdshader")
 	st.set_material(material)
@@ -96,7 +102,7 @@ func _finish(st: SurfaceTool) -> ArrayMesh:
 
 ## A leaf from `root` along `out`, `length` long and bending down by `droop`
 ## at its tip; `dark` at the root and `light` at the tip.
-func _leaf(st: SurfaceTool, root: Vector3, out: Vector3, length: float, width: float, droop: float, dark: float, light: float, normal := Vector3.UP) -> void:
+static func _leaf(st: SurfaceTool, root: Vector3, out: Vector3, length: float, width: float, droop: float, dark: float, light: float, normal := Vector3.UP) -> void:
 	var side := out.cross(Vector3.UP).normalized() * width / 2.0
 	var middle := root + out * length * 0.5
 	var tip := root + out * length + Vector3.DOWN * droop
@@ -107,7 +113,7 @@ func _leaf(st: SurfaceTool, root: Vector3, out: Vector3, length: float, width: f
 		st.add_vertex(corner[0])
 
 
-func _around(angle: float, up: float) -> Vector3:
+static func _around(angle: float, up: float) -> Vector3:
 	return Vector3(cos(angle), up, sin(angle)).normalized()
 
 
@@ -143,7 +149,7 @@ func _flower() -> ArrayMesh:
 
 
 ## Soft lumps like the trees' crowns, with a few leaves sticking out.
-func _bush() -> ArrayMesh:
+static func bush() -> ArrayMesh:
 	var st := _start()
 	for lump in [[Vector3(0, 0.38, 0), 0.46, 1.0], [Vector3(0.42, 0.26, 0.1), 0.34, 0.9], [Vector3(-0.3, 0.27, 0.32), 0.36, 0.95],
 			[Vector3(-0.22, 0.24, -0.36), 0.32, 0.85]]:
@@ -155,7 +161,7 @@ func _bush() -> ArrayMesh:
 
 
 ## The part of a ball above the ground, darker towards its foot.
-func _lump(st: SurfaceTool, center: Vector3, radius: float, shade: float) -> void:
+static func _lump(st: SurfaceTool, center: Vector3, radius: float, shade: float) -> void:
 	const SIDES := 7
 	const RINGS := 4
 	for ring in RINGS:

@@ -34,9 +34,8 @@ func _ready() -> void:
 func _build_nave(half: Vector3) -> void:
 	_box(NAVE, "stone", Vector3(0, FOOTING + half.y, 0))
 	_box(Vector3(NAVE.x + 0.3, 0.35, NAVE.z + 0.3), "stone_dark", Vector3(0, FOOTING + NAVE.y, 0))
-	var roof := PrismMesh.new()
-	roof.size = Vector3(NAVE.x + 1.0, NAVE_ROOF, NAVE.z + 0.6)
-	_mesh(roof, "roof", Vector3(0, FOOTING + NAVE.y + NAVE_ROOF / 2.0 + 0.17, 0))
+	GableRoof.add(self, Vector3(NAVE.x + 1.0, NAVE_ROOF, NAVE.z + 0.6), Vector3(0, FOOTING + NAVE.y + NAVE_ROOF / 2.0 + 0.17, 0), 0.0,
+		_material("roof"), _material("stone"), _material("stone_dark"))
 	# Buttresses between tall pointed stained-glass windows, both sides.
 	for side in [-1.0, 1.0]:
 		for i in 5:
@@ -53,7 +52,7 @@ func _build_apse(half: Vector3) -> void:
 	var at := Vector3(0, FOOTING, -half.z)
 	var wall := _cylinder(half.x - 0.4, half.x - 0.4, NAVE.y * 0.85, "stone", at, 20)
 	wall.scale.z = 0.8
-	var cap := _cylinder(0.0, half.x - 0.1, 3.4, "roof", at + Vector3.UP * NAVE.y * 0.85, 20)
+	var cap := _cylinder(0.0, half.x - 0.1, 3.4, "round_roof", at + Vector3.UP * NAVE.y * 0.85, 20)
 	cap.scale.z = 0.8
 
 
@@ -138,6 +137,8 @@ func _detailed(key: String) -> Material:
 		"stone": return BuildingMaterials.stone(STONE)
 		"stone_dark": return BuildingMaterials.stone(STONE_DARK)
 		"roof": return BuildingMaterials.roof(ROOF)
+		"wood": return BuildingMaterials.planks(WOOD)
+		"round_roof": return BuildingMaterials.round_roof(ROOF)
 	return null
 
 
@@ -156,7 +157,6 @@ func _material(key: String) -> Material:
 		"roof":
 			material.albedo_color = ROOF
 			material.roughness = 0.6
-		"wood": material.albedo_color = WOOD
 		"dark": material.albedo_color = Color(0.12, 0.11, 0.1)
 		"gold", "bell":
 			material.albedo_color = GOLD if key == "gold" else BELL

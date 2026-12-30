@@ -42,9 +42,8 @@ func _ready() -> void:
 	for side in [-1.0, 1.0]:
 		_window(Vector3(side * UPPER.x / 2.0, top + 1.6, 0), Vector3(side, 0, 0), Vector2(1.1, 1.3))
 	top += FLOOR_HEIGHT
-	var roof := PrismMesh.new()
-	roof.size = Vector3(UPPER.y + 1.2, ROOF_HEIGHT, UPPER.x + 1.0)
-	_mesh(roof, "roof", Vector3(0, top + ROOF_HEIGHT / 2.0, 0)).rotation.y = PI / 2.0
+	GableRoof.add(self, Vector3(UPPER.y + 1.2, ROOF_HEIGHT, UPPER.x + 1.0), Vector3(0, top + ROOF_HEIGHT / 2.0, 0), PI / 2.0,
+		_material("roof"), _material("wall"), _material("beam"))
 	_box(Vector3(1.0, 3.0, 1.0), "stone", Vector3(-UPPER.x / 2.0 + 1.2, top + ROOF_HEIGHT - 0.6, -0.8))
 	_shop_front(rng)
 	_sign()
@@ -161,6 +160,7 @@ func _detailed(key: String) -> Material:
 		"wall": return BuildingMaterials.plaster(WALL)
 		"beam": return BuildingMaterials.timber(BEAM)
 		"roof": return BuildingMaterials.roof(ROOF)
+		"wood": return BuildingMaterials.planks(WOOD)
 	return null
 
 
@@ -183,7 +183,6 @@ func _material(key: String) -> Material:
 			"wall": material.albedo_color = WALL
 			"beam": material.albedo_color = BEAM
 			"roof": material.albedo_color = ROOF
-			"wood": material.albedo_color = WOOD
 			"sack": material.albedo_color = SACK
 			"gold":
 				material.albedo_color = GOLD

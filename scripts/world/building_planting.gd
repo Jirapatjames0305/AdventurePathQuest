@@ -52,7 +52,7 @@ func _plant() -> void:
 			if _inside(world, footprints):
 				continue
 			_shrub(world)
-	add_child(_multimesh(_leaves, _leaf_colors, 0.5))
+	add_child(ForestRegion.multimesh_of(GroundCover.bush(), _leaves, _leaf_colors))
 	add_child(_multimesh(_blooms, _bloom_colors, 0.09))
 
 
@@ -80,15 +80,12 @@ func _inside(world: Vector3, footprints: Array[Rect2]) -> bool:
 	return false
 
 
-## One shrub = 2–3 overlapping leaf balls, sometimes dotted with flowers.
+## One shrub, sometimes dotted with flowers.
 func _shrub(at: Vector3) -> void:
 	var size := _rng.randf_range(0.8, 1.25)
 	var color: Color = LEAVES[_rng.randi() % LEAVES.size()]
-	for n in _rng.randi_range(2, 3):
-		var offset := Vector3(_rng.randf_range(-0.3, 0.3), 0.4 + n * 0.15, _rng.randf_range(-0.3, 0.3)) * size
-		var scale := Vector3.ONE * size * _rng.randf_range(0.8, 1.15)
-		_leaves.append(Transform3D(Basis().scaled(scale), at + offset))
-		_leaf_colors.append(color.lightened(_rng.randf_range(-0.05, 0.08)))
+	_leaves.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * size), at))
+	_leaf_colors.append(color.lightened(_rng.randf_range(-0.05, 0.08)))
 	if _rng.randf() < FLOWER_CHANCE:
 		var bloom: Color = FLOWERS[_rng.randi() % FLOWERS.size()]
 		for n in 6:

@@ -10,8 +10,6 @@ const SQUARE_SHADER := preload("res://shaders/brick_square.gdshader")
 const PLAZA_RADIUS := 10.0
 ## Square brick floor (different brick colour) under the plaza and stalls.
 const SQUARE_HALF_SIZE := 16.0
-const STONE := Color(0.8, 0.77, 0.71)
-const STONE_DARK := Color(0.6, 0.58, 0.54)
 const BASIN_RADIUS := 3.0
 const BASIN_HEIGHT := 0.75
 
@@ -99,21 +97,12 @@ func _build_fountain() -> void:
 	var fountain := Node3D.new()
 	fountain.name = "Fountain"
 	add_child(fountain)
-	var stone := _stone(STONE)
-	var stone_dark := _stone(STONE_DARK)
-	# Lower basin: wall, rounded rim, water.
-	fountain.add_child(_cylinder(BASIN_RADIUS, BASIN_RADIUS + 0.15, BASIN_HEIGHT, stone_dark, 0.0, 12))
-	fountain.add_child(_ring(BASIN_RADIUS - 0.3, BASIN_RADIUS + 0.12, stone, BASIN_HEIGHT))
+	DecorProps.model(fountain, "fountain", Vector3.ZERO)
 	fountain.add_child(_water(BASIN_RADIUS - 0.3, BASIN_HEIGHT + 0.02))
-	# Central column with an upper bowl and a small top bowl.
-	fountain.add_child(_cylinder(0.55, 0.75, 0.3, stone, 0.0, 8))
-	fountain.add_child(_cylinder(0.32, 0.42, 1.9, stone_dark, 0.3, 8))
-	fountain.add_child(_cylinder(1.35, 0.45, 0.45, stone, 1.9, 12))
-	fountain.add_child(_ring(1.15, 1.4, stone, 2.35))
 	fountain.add_child(_water(1.15, 2.37))
-	fountain.add_child(_cylinder(0.16, 0.22, 0.7, stone_dark, 2.35, 8))
-	fountain.add_child(_cylinder(0.5, 0.18, 0.22, stone, 3.0, 10))
 	fountain.add_child(_water(0.42, 3.24))
+	fountain.add_child(_falling_water(0.5, 0.75, 3.26, 2.38, 8.0))
+	fountain.add_child(_falling_water(1.42, 1.75, 2.42, BASIN_HEIGHT + 0.02, 14.0))
 	fountain.add_child(_spray(Vector3(0, 3.25, 0), 1.6, 40))
 	fountain.add_child(_spray(Vector3(0, 2.4, 0), 2.4, 60))
 	var splash := AudioStreamPlayer3D.new()
@@ -200,36 +189,23 @@ func _stall_fits(at: Vector3, lanes: Array, placed: Array[Vector3]) -> bool:
 	return true
 
 
-func _stone(color: Color) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.85
-	return material
-
-
-func _cylinder(top: float, bottom: float, height: float, material: Material, y: float, sides: int) -> MeshInstance3D:
+## Streams running over a bowl's rim into the water below.
+func _falling_water(top: float, bottom: float, from: float, to: float, streams: float) -> MeshInstance3D:
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = top
 	mesh.bottom_radius = bottom
-	mesh.height = height
-	mesh.radial_segments = sides
+	mesh.height = from - to
+	mesh.cap_top = false
+	mesh.cap_bottom = false
+	mesh.radial_segments = 48
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://shaders/falling_water.gdshader")
+	material.set_shader_parameter("streams", streams)
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
 	instance.material_override = material
-	instance.position.y = y + height / 2.0
-	return instance
-
-
-func _ring(inner: float, outer: float, material: Material, y: float) -> MeshInstance3D:
-	var mesh := TorusMesh.new()
-	mesh.inner_radius = inner
-	mesh.outer_radius = outer
-	mesh.rings = 48
-	var instance := MeshInstance3D.new()
-	instance.mesh = mesh
-	instance.material_override = material
-	instance.position.y = y
-	instance.scale.y = 0.6
+	instance.position.y = (from + to) / 2.0
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return instance
 
 

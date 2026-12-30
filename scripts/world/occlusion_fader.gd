@@ -41,13 +41,24 @@ func _collect() -> void:
 		var parts: Array[Dictionary] = []
 		var bounds := AABB()
 		for child in node.find_children("*", "GeometryInstance3D", true, false):
-			meshes.append(child)
 			if child is MeshInstance3D:
 				var box: AABB = child.global_transform * child.get_aabb()
 				bounds = box if bounds.size == Vector3.ZERO else bounds.merge(box)
 				if box.get_longest_axis_size() >= MIN_PART_SIZE:
-					parts.append(_part(box, child.global_transform * child.mesh.get_faces()))
+					parts.append(_part(box, child.global_transform * _corners(child.mesh)))
+		# The parts are known now, so the pieces themselves can be joined.
+		MeshMerger.merge(node)
+		meshes.assign(node.find_children("*", "GeometryInstance3D", true, false))
 		_occluders.append({"meshes": meshes, "alpha": 0.0, "whole": _part(bounds), "parts": parts})
+
+
+## Every corner of a mesh once: its outline needs no more.
+static func _corners(mesh: Mesh) -> PackedVector3Array:
+	var seen := {}
+	for surface in MeshMerger.surfaces(mesh):
+		for point in surface[Mesh.ARRAY_VERTEX]:
+			seen[point] = true
+	return PackedVector3Array(seen.keys())
 
 
 static func _part(box: AABB, points := PackedVector3Array()) -> Dictionary:

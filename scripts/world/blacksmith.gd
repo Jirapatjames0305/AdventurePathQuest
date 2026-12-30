@@ -32,10 +32,8 @@ func _ready() -> void:
 	_box(BODY, "stone", Vector3(0, 0.3 + half.y, 0))
 	_box(Vector3(BODY.x, UPPER, BODY.z), "wall", Vector3(0, 0.3 + BODY.y + UPPER / 2.0, 0))
 	_build_frame(half)
-	var roof := PrismMesh.new()
-	roof.size = Vector3(BODY.z + 1.0, ROOF_HEIGHT, BODY.x + 0.8)
-	var roof_node := _mesh(roof, "roof", Vector3(0, 0.3 + BODY.y + UPPER + ROOF_HEIGHT / 2.0, 0))
-	roof_node.rotation.y = PI / 2.0
+	GableRoof.add(self, Vector3(BODY.z + 1.0, ROOF_HEIGHT, BODY.x + 0.8), Vector3(0, 0.3 + BODY.y + UPPER + ROOF_HEIGHT / 2.0, 0), PI / 2.0,
+		_material("roof"), _material("wall"), _material("beam"))
 	_build_chimney(Vector3(-half.x + 1.4, 0.3, -0.5))
 	for x in [-2.8, 2.8]:
 		_window(Vector3(x, 0.3 + BODY.y + 1.5, half.z), Vector2(1.2, 1.1))
@@ -191,6 +189,7 @@ func _detailed(key: String) -> Material:
 		"wall": return BuildingMaterials.plaster(WALL)
 		"beam": return BuildingMaterials.timber(BEAM)
 		"roof": return BuildingMaterials.roof(ROOF)
+		"wood": return BuildingMaterials.planks(WOOD)
 	return null
 
 
@@ -209,7 +208,6 @@ func _material(key: String) -> Material:
 		"wall": material.albedo_color = WALL
 		"beam": material.albedo_color = BEAM
 		"roof": material.albedo_color = ROOF
-		"wood": material.albedo_color = WOOD
 		"iron":
 			material.albedo_color = IRON
 			material.metallic = 0.7

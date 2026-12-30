@@ -29,15 +29,11 @@ func _ready() -> void:
 	_box(SIZE, BuildingMaterials.plaster(wall_color), Vector3(0, FOOTING + half.y, 0))
 	_build_beams(half)
 	# Gabled roof: ridge runs left–right, so the gable ends face the sides.
-	var roof := PrismMesh.new()
-	roof.size = Vector3(SIZE.z + ROOF_OVERHANG * 2.0, ROOF_HEIGHT, SIZE.x + ROOF_OVERHANG * 2.0)
-	var roof_node := _mesh(roof, BuildingMaterials.roof(roof_color), Vector3(0, FOOTING + SIZE.y + ROOF_HEIGHT / 2.0, 0))
-	roof_node.rotation.y = PI / 2.0
-	# Ridge cap along the top of the roof.
-	_box(Vector3(SIZE.x + ROOF_OVERHANG * 2.0 + 0.1, 0.2, 0.34), BuildingMaterials.roof(roof_color.darkened(0.3)), Vector3(0, FOOTING + SIZE.y + ROOF_HEIGHT - 0.02, 0))
+	GableRoof.add(self, Vector3(SIZE.z + ROOF_OVERHANG * 2.0, ROOF_HEIGHT, SIZE.x + ROOF_OVERHANG * 2.0), Vector3(0, FOOTING + SIZE.y + ROOF_HEIGHT / 2.0, 0), PI / 2.0,
+		BuildingMaterials.roof(roof_color), BuildingMaterials.plaster(wall_color), BuildingMaterials.timber(BEAM))
 	_box(Vector3(0.8, 2.6, 0.8), BuildingMaterials.stone(STONE), Vector3(half.x - 1.1, FOOTING + SIZE.y + 1.4, -0.9))
 	# Front: door, two windows, flower box, step.
-	_box(Vector3(1.1, 2.0, 0.12), _flat(BEAM), Vector3(0, FOOTING + 1.0, half.z + 0.02))
+	_box(Vector3(1.1, 2.0, 0.12), BuildingMaterials.planks(BEAM.lightened(0.12)), Vector3(0, FOOTING + 1.0, half.z + 0.02))
 	_box(Vector3(0.08, 0.08, 0.06), _flat(Color(0.9, 0.75, 0.35)), Vector3(0.35, FOOTING + 1.0, half.z + 0.1))
 	DecorProps.wall_lantern(self, Vector3(0, FOOTING + 2.45, half.z), Vector3(0, 0, 1))
 	for x in [-1.9, 1.9]:

@@ -30,6 +30,7 @@
 [ext_resource type="Script" path="res://scripts/net/remote_monsters.gd" id="28_monsters"]
 [ext_resource type="Script" path="res://scripts/ui/social_hud.gd" id="29_social"]
 [ext_resource type="Script" path="res://scripts/world/world.gd" id="30_world"]
+[ext_resource type="Script" path="res://scripts/world/town_props.gd" id="32_props"]
 [ext_resource type="Texture2D" path="res://assets/environments/evening_sky.hdr" id="31_sky"]
 
 [sub_resource type="PanoramaSkyMaterial" id="SkyMat"]
@@ -193,6 +194,9 @@ script = ExtResource("19_planting")
 
 [node name="TownTrees" type="Node3D" parent="."]
 script = ExtResource("18_trees")
+
+[node name="TownProps" type="Node3D" parent="."]
+script = ExtResource("32_props")
 
 [node name="PlazaNPCs" type="Node3D" parent="."]
 script = ExtResource("22_npcs")

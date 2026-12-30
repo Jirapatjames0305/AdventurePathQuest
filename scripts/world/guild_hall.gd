@@ -130,7 +130,7 @@ func _build_towers(base: float) -> void:
 			_cylinder(TOWER_RADIUS + 0.08, TOWER_RADIUS + 0.12, 0.25, "trim", at + Vector3.UP * y, 16)
 		_cylinder(TOWER_RADIUS + 0.25, TOWER_RADIUS + 0.25, 0.35, "trim", at + Vector3.UP * TOWER_HEIGHT, 16)
 		_cylinder(TOWER_RADIUS + 0.3, TOWER_RADIUS + 0.3, 0.1, "gold", at + Vector3.UP * (TOWER_HEIGHT - 0.12), 16)
-		_cylinder(0.0, TOWER_RADIUS + 0.4, TOWER_ROOF, "roof", at + Vector3.UP * (TOWER_HEIGHT + 0.35), 16)
+		_cylinder(0.0, TOWER_RADIUS + 0.4, TOWER_ROOF, "round_roof", at + Vector3.UP * (TOWER_HEIGHT + 0.35), 16)
 		_cylinder(TOWER_RADIUS + 0.42, TOWER_RADIUS + 0.42, 0.12, "gold", at + Vector3.UP * (TOWER_HEIGHT + 0.35), 16)
 		var tip := TOWER_HEIGHT + 0.35 + TOWER_ROOF
 		_sphere(0.18, "gold", at + Vector3.UP * tip)
@@ -152,9 +152,7 @@ func _build_portico(base: float) -> void:
 		_cylinder(0.44, 0.3, 0.3, "gold", column + Vector3.UP * 4.1, 12)
 	_box(Vector3(6.0, 0.5, 3.0), "trim", Vector3(0, base + 4.9, front + 1.4))
 	# Pediment: triangle faces the front, so the ridge runs front-to-back.
-	var pediment := PrismMesh.new()
-	pediment.size = Vector3(6.2, 1.6, 3.1)
-	_mesh(pediment, "roof", Vector3(0, base + 5.95, front + 1.4))
+	_roof(Vector3(6.2, 1.6, 3.1), Vector3(0, base + 5.95, front + 1.4), true)
 	_sphere(0.22, "gold", Vector3(0, base + 6.9, porch_z + 1.5))
 	var emblem := _cylinder(0.42, 0.42, 0.06, "gold", Vector3.ZERO, 16)
 	emblem.rotation.x = PI / 2.0
@@ -279,6 +277,9 @@ func _detailed(key: String) -> Material:
 		"stone_dark": return BuildingMaterials.plaster(STONE_DARK)
 		"trim": return BuildingMaterials.timber(TRIM)
 		"roof": return BuildingMaterials.roof(ROOF)
+		"wood": return BuildingMaterials.planks(WOOD)
+		"banner": return BuildingMaterials.cloth(BANNER)
+		"round_roof": return BuildingMaterials.round_roof(ROOF)
 	return null
 
 
@@ -302,8 +303,6 @@ func _material(key: String) -> Material:
 			material.albedo_color = GOLD
 			material.metallic = 0.8
 			material.roughness = 0.3
-		"wood": material.albedo_color = WOOD
-		"banner": material.albedo_color = BANNER
 		"carpet": material.albedo_color = CARPET
 		"iron":
 			material.albedo_color = Color(0.16, 0.16, 0.18)
@@ -363,12 +362,8 @@ func _prism(size: Vector3, key: String, at: Vector3) -> MeshInstance3D:
 
 ## Gabled roof; ridge along X, or along Z when `ridge_along_z`.
 func _roof(size: Vector3, at: Vector3, ridge_along_z := false) -> void:
-	if ridge_along_z:
-		var prism := PrismMesh.new()
-		prism.size = size
-		_mesh(prism, "roof", at)
-	else:
-		_prism(size, "roof", at)
+	var span := size if ridge_along_z else Vector3(size.z, size.y, size.x)
+	GableRoof.add(self, span, at, 0.0 if ridge_along_z else PI / 2.0, _material("roof"), _material("stone"), _material("trim"))
 
 
 ## Lit window with a gilded frame, a keystone above and a stone sill below.

@@ -21,6 +21,11 @@ const BOTTOM_DARK := 0.2
 const CROWN_BRIGHT := 1.4
 const TRUNK_BRIGHT := 1.2
 
+const TOWN_SHADER := preload("res://shaders/painted.gdshader")
+
+## The forest's opens a see-through hole round the hero.
+var shader: Shader = preload("res://shaders/forest_foliage.gdshader")
+static var _pines := {}  # model + part -> mesh
 var _materials := {}
 
 
@@ -75,9 +80,12 @@ func round_tree(parent: Node3D, body: StaticBody3D, at: Vector3, size: float, rn
 func pine(parent: Node3D, body: StaticBody3D, at: Vector3, size: float, rng: RandomNumberGenerator = null) -> void:
 	var base: Color = PINES[rng.randi() % PINES.size()] if rng else PINES[0]
 	for part in [["trunk", TRUNK * TRUNK_BRIGHT], ["crown", base * CROWN_BRIGHT]]:
+		var key: String = pine_model(at) + part[0]
+		if not _pines.has(key):
+			_pines[key] = model_mesh(pine_model(at), part[0])
 		var material := _material(part[1])
 		material.set_shader_parameter("use_instance_color", true)  # the model's own shading
-		var piece := _mesh(parent, model_mesh(pine_model(at), part[0]), material, at)
+		var piece := _mesh(parent, _pines[key], material, at)
 		piece.scale = Vector3.ONE * size
 		piece.rotation.y = at.x * 7.0
 	_trunk_collider(body, at, 0.3 * size)
@@ -117,7 +125,7 @@ func _trunk_collider(body: StaticBody3D, at: Vector3, radius: float) -> void:
 func _material(color: Color) -> ShaderMaterial:
 	if not _materials.has(color):
 		var material := ShaderMaterial.new()
-		material.shader = preload("res://shaders/forest_foliage.gdshader")
+		material.shader = shader
 		material.set_shader_parameter("albedo", color)
 		_materials[color] = material
 	return _materials[color]

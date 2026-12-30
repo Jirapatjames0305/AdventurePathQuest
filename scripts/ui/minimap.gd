@@ -66,7 +66,7 @@ var _roads: Array = []  # [PackedVector2Array, width in metres]
 var _squares: Array[PackedVector2Array] = []
 var _fountains: Array[Vector2] = []
 var _ponds: Array[PackedVector2Array] = []
-var _trees: Array = []  # [map position, TreeFactory.Kind]
+var _trees: ArrayMesh  # every tree's dot in one piece: thousands of circles are slow to draw
 ## Each: {"poly": PackedVector2Array, "center": Vector2, "label": String, "color": Color}
 var _buildings: Array[Dictionary] = []
 var _ready_to_draw := false
@@ -178,9 +178,12 @@ func _collect() -> void:
 		for camp in forest.camps:
 			var enemy: EnemyData = camp.enemy
 			_camps.append({"at": _uv(camp.center), "label": enemy.display_name, "boss": enemy.boss})
+	var trees := []  # [map position, TreeFactory.Kind]
 	for source in get_tree().get_nodes_in_group("tree_source"):
 		for tree in source.trees:
-			_trees.append([_uv(tree[0]), tree[1]])
+			trees.append([_uv(tree[0]), tree[1]])
+	if not trees.is_empty():
+		_trees = _tree_dots(trees)
 	for house: Node3D in get_tree().get_nodes_in_group("house"):
 		var box := _local_bounds(house)
 		var poly := PackedVector2Array()
@@ -190,6 +193,24 @@ func _collect() -> void:
 		var shop: Array = SHOPS.get(String(house.name), ["", HOUSE])
 		_buildings.append({"poly": poly, "center": _uv(house.to_global(box.get_center())), "label": shop[0], "color": shop[1]})
 	_ready_to_draw = true
+
+
+func _tree_dots(trees: Array) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for tree in trees:
+		_dot(st, tree[0] + Vector2(0.4, 0.6), TREE_RADIUS, Color(0, 0, 0, 0.22))
+	for tree in trees:
+		_dot(st, tree[0], TREE_RADIUS * (0.8 if tree[1] == TreeFactory.Kind.PINE else 1.0), TREE_COLORS[tree[1]])
+	return st.commit()
+
+
+func _dot(st: SurfaceTool, at: Vector2, radius: float, color: Color) -> void:
+	const SIDES := 10
+	st.set_color(color)
+	for i in SIDES:
+		for p in [at, at + Vector2.from_angle(TAU * i / SIDES) * radius, at + Vector2.from_angle(TAU * (i + 1) / SIDES) * radius]:
+			st.add_vertex(Vector3(p.x, p.y, 0))
 
 
 ## Building bounds in its own local space (meshes only).
@@ -221,10 +242,8 @@ func _draw_map() -> void:
 		_map.draw_colored_polygon(pond, WATER)
 	for fountain in _fountains:
 		_map.draw_circle(fountain, 3.0, WATER)
-	for tree in _trees:
-		_map.draw_circle(tree[0] + Vector2(0.4, 0.6), TREE_RADIUS, Color(0, 0, 0, 0.22))
-	for tree in _trees:
-		_map.draw_circle(tree[0], TREE_RADIUS * (0.8 if tree[1] == TreeFactory.Kind.PINE else 1.0), TREE_COLORS[tree[1]])
+	if _trees:
+		_map.draw_mesh(_trees, null)
 	for building in _buildings:
 		var shadow: PackedVector2Array = building.poly.duplicate()
 		for i in shadow.size():

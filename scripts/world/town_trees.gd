@@ -33,6 +33,7 @@ func _scatter() -> void:
 	var body := StaticBody3D.new()
 	add_child(body)
 	var factory := TreeFactory.new()
+	factory.shader = TreeFactory.TOWN_SHADER
 	var placed: Array[Vector3] = []
 	var tries := 0
 	while placed.size() < COUNT and tries < 6000:
@@ -57,6 +58,7 @@ func _scatter() -> void:
 			continue
 		placed.append(at)
 		trees.append([at, factory.random_tree(self, body, at, _rng)])
+	MeshMerger.merge(self, GroundCover.SQUARE)
 
 
 ## Ground rectangles (x/z) of every building and wall piece, grown by `clearance`.
