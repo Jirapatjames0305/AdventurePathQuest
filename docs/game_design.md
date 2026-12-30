@@ -468,6 +468,7 @@ Ideas only: nothing here is built or decided beyond what is written. New feature
 |---|---|---|
 | Guild quest for the Crystal Golem | Like "Hunt the Alpha", for the second zone | Reward; the quest board says "In Blackwood" for every quest and would need the zone |
 | Better weapons | Only two swords exist, 10 and 20 gold, the same for every class | Crafting or boss drops; weapons per class (staff, knives, axe) |
+| Looks from equipment (agreed 2026-12-31) | A hero is a bare body; what is worn changes the look, slot by slot: head, chest, hands, legs, feet, back, main hand, off hand. Outfits for class 1 (humble), 2 (cool) and 3 (godlike) of each job. The models are being made; the game still has one slot, the weapon | Which slots give what; how items are found; other players' equipment sent over the network; when a hero advances to class 2 and 3; may a job wear another job's gear |
 
 **Before a public launch**
 
