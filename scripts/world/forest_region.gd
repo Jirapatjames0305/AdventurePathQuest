@@ -357,10 +357,7 @@ func _build_trees() -> void:
 	var placed := {}  # grid cell -> positions, for fast spacing checks
 	var count := 0
 	var tries := 0
-	var trunk_xf: Array[Transform3D] = []
-	var ball_xf: Array[Transform3D] = []
-	var ball_col: Array[Color] = []
-	var pines := {}  # model -> [transforms, colours]
+	var models := {}  # model -> [transforms, colours]
 	while count < TREE_TARGET and tries < TREE_TARGET * 8:
 		tries += 1
 		var p := _random_point()
@@ -373,34 +370,20 @@ func _build_trees() -> void:
 		count += 1
 		var at := Vector3(p.x, 0, p.y)
 		var size := _rng.randf_range(0.9, 1.5)
-		if _rng.randf() < 0.55:
-			var model := TreeFactory.pine_model(at)
-			if not pines.has(model):
-				pines[model] = [[] as Array[Transform3D], [] as Array[Color]]
-			pines[model][0].append(Transform3D(Basis(Vector3.UP, at.x * 7.0).scaled(Vector3.ONE * size), at))
-			pines[model][1].append(PINES[_rng.randi() % PINES.size()] * TreeFactory.CROWN_BRIGHT)
-			trees.append([at, TreeFactory.Kind.PINE])
-		else:
-			_leafy(at, size, trunk_xf, ball_xf, ball_col)
-			trees.append([at, TreeFactory.Kind.LEAFY])
+		var is_pine := _rng.randf() < 0.55
+		var palette := PINES if is_pine else LEAVES
+		var model := TreeFactory.pine_model(at) if is_pine else TreeFactory.leafy_model(at)
+		if not models.has(model):
+			models[model] = [[] as Array[Transform3D], [] as Array[Color]]
+		models[model][0].append(Transform3D(Basis(Vector3.UP, at.x * 7.0).scaled(Vector3.ONE * size), at))
+		models[model][1].append(palette[_rng.randi() % palette.size()] * TreeFactory.CROWN_BRIGHT)
+		trees.append([at, TreeFactory.Kind.PINE if is_pine else TreeFactory.Kind.LEAFY])
 		_collider_cylinder(at, 0.35 * size)
-	var trunk := CylinderMesh.new()
-	trunk.top_radius = 0.6
-	trunk.bottom_radius = 1.0
-	trunk.height = 1.0
-	trunk.radial_segments = 7
-	add_child(_multimesh(trunk, _foliage_material(TRUNK), trunk_xf))
-	var ball := SphereMesh.new()
-	ball.radius = 1.0
-	ball.height = 1.75
-	ball.radial_segments = 9
-	ball.rings = 5
-	add_child(_multimesh(ball, _foliage_material(), ball_xf, ball_col))
-	for model in pines:
+	for model in models:
 		var bark := _foliage_material(TRUNK * TreeFactory.TRUNK_BRIGHT)
 		bark.set_shader_parameter("use_instance_color", true)  # the model's own shading
-		add_child(_multimesh(TreeFactory.model_mesh(model, "trunk"), bark, pines[model][0]))
-		add_child(_multimesh(TreeFactory.model_mesh(model, "crown"), _foliage_material(), pines[model][0], pines[model][1]))
+		add_child(_multimesh(TreeFactory.model_mesh(model, "trunk"), bark, models[model][0]))
+		add_child(_multimesh(TreeFactory.model_mesh(model, "crown"), _foliage_material(), models[model][0], models[model][1]))
 
 
 func _crowded(placed: Dictionary, p: Vector2) -> bool:
@@ -411,25 +394,6 @@ func _crowded(placed: Dictionary, p: Vector2) -> bool:
 				if other.distance_to(p) < TREE_SPACING:
 					return true
 	return false
-
-
-func _leafy(at: Vector3, size: float, trunk_xf: Array[Transform3D], ball_xf: Array[Transform3D], ball_col: Array[Color]) -> void:
-	var trunk_h := 2.3 * size
-	trunk_xf.append(Transform3D(Basis().scaled(Vector3(0.26, trunk_h, 0.26) * Vector3(size, 1.0, size)), at + Vector3.UP * trunk_h / 2.0))
-	var base: Color = LEAVES[_rng.randi() % LEAVES.size()]
-	var crown := at + Vector3.UP * (trunk_h + 0.75 * size)
-	var radius := 1.2 * size
-	ball_xf.append(Transform3D(Basis().scaled(Vector3.ONE * radius), crown))
-	ball_col.append(base)
-	var spin := _rng.randf() * TAU
-	for i in 5:
-		var a := spin + TAU * i / 5.0
-		var rise := _rng.randf_range(-0.4, 0.6)
-		var out := Vector3(cos(a), rise, sin(a)).normalized()
-		ball_xf.append(Transform3D(Basis().scaled(Vector3.ONE * radius * _rng.randf_range(0.5, 0.68)), crown + out * radius * 0.78))
-		ball_col.append(base.lightened(0.14) if rise > 0.25 else (base.darkened(0.2) if rise < -0.1 else base))
-	ball_xf.append(Transform3D(Basis().scaled(Vector3.ONE * radius * 0.55), crown + Vector3.UP * radius * 0.75))
-	ball_col.append(base.lightened(0.2))
 
 
 ## Rocks and glowing mushroom clusters on the forest floor.

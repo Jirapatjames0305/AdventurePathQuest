@@ -3,6 +3,7 @@
 
 Design notes
 - Pine: stacked skirts. Each skirt is a star of ridged branches: tips droop, notches sit high.
+- Leafy crown: soft lumps shingled with broad, blunt leaves, lit as one round mass so it stays calm.
 - Trunk: bent tube, 4 root lobes at the ground, side branches running into the crown.
 - Rock: a block cut by random planes, every edge chamfered.
 - Colour: greyscale vertex colour in sRGB, 1.0 = lightest. Godot keeps vertex colours in 8 bits and
@@ -157,6 +158,59 @@ def pine_crown(tiers, rng, lean=0.0):
     return g
 
 
+def leafy_crown(lumps, rng, leaf=0.40):
+    """lumps: (centre, radius). Leaves lie over each lump like shingles, pointing out and down."""
+    g = Geo()
+    lumps = [(V(c), r) for c, r in lumps]
+    middle = sum((c * r ** 3 for c, r in lumps), V()) / sum(r ** 3 for _, r in lumps)
+    low, high = min(c.z - r for c, r in lumps), max(c.z + r for c, r in lumps)
+
+    def buried(p, own):
+        return any(i != own and (p - c).length < r * 0.90 for i, (c, r) in enumerate(lumps))
+
+    def shade(p, n):
+        """Lighter towards the top and the outside, dark underneath and between the lumps."""
+        near = min(((p - c).length - r) / r for i, (c, r) in enumerate(lumps) if (p - c).normalized().dot(n) < 0.97) if len(lumps) > 1 else 1
+        return mix(0.50, 0.96, ramp(p.z, low, high)) * mix(0.80, 1.06, n.z * 0.5 + 0.5) * mix(0.70, 1.0, ramp(near, -0.12, 0.30))
+
+    for k, (c, r) in enumerate(lumps):
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=2, radius=r * 0.93)
+        for f in bm.faces:
+            pts = [c + v.co for v in f.verts]
+            if not all(buried(p, k) for p in pts):
+                ns = [(p - c).normalized() for p in pts]
+                g.tri(pts, ns, [shade(p, n) * 0.72 for p, n in zip(pts, ns)], 0.9, sum(ns, V()))
+        bm.free()
+        count = int(26 * (r / leaf) ** 2 * 0.62)
+        for i in range(count):
+            z = 1 - 1.62 * (i + 0.5) / count      # from the top to a little below the middle
+            a = i * 2.39996 + rng.uniform(-0.25, 0.25)
+            n = V((math.cos(a) * math.sqrt(1 - z * z), math.sin(a) * math.sqrt(1 - z * z), z))
+            root = c + n * r * 0.92
+            if buried(root + n * r * 0.05, k):
+                continue
+            down = (-UP + n * n.z)
+            down = down.normalized() if down.length > 0.15 else V((math.cos(a), math.sin(a), 0))
+            turn = rng.uniform(-0.45, 0.45)
+            down = (down * math.cos(turn) + n.cross(down) * math.sin(turn)).normalized()
+            along = (down * 0.86 + n * rng.uniform(0.34, 0.58)).normalized()
+            side = along.cross(n).normalized()
+            size = leaf * rng.uniform(0.82, 1.15)
+            start = root - along * size * 0.30
+
+            def at(t, w):
+                return start + along * size * t + side * size * w - n * size * 0.16 * (t * t + (2 * w) ** 2 * 0.35)
+            tone = shade(root, n) * rng.uniform(0.92, 1.05)
+            b, l1, r1, l2, r2, l3, r3 = at(0, 0), at(0.32, -0.38), at(0.32, 0.38), at(0.74, -0.40), at(0.74, 0.40), at(1.0, -0.17), at(1.0, 0.17)
+            soft = [((p - c).normalized() * 0.7 + (p - middle).normalized() * 0.5).normalized() for p in (b, l1, r1, l2, r2, l3, r3)]
+            col = [tone * s for s in (0.70, 0.86, 0.86, 1.02, 1.02, 1.10, 1.10)]
+            pts = (b, l1, r1, l2, r2, l3, r3)
+            for tri in ((0, 1, 2), (1, 3, 2), (2, 3, 4), (3, 5, 4), (4, 5, 6)):
+                g.tri([pts[j] for j in tri], [soft[j] for j in tri], [col[j] for j in tri], 0.88, n)
+    return g
+
+
 def boulder(g, at, size, cuts, rng, chamfer=0.07, spin=0.0):
     """Block cut by planes, chamfered, flat facets. `size` is the half extent; the hidden underside is left open."""
     bm = bmesh.new()
@@ -225,6 +279,7 @@ def moss(g, stone, center, radius, seg, rng):
 
 BARK = (0.4, 0.27, 0.16)
 PINE = (0.2, 0.4, 0.24)
+LEAF = (0.35, 0.58, 0.27)
 STONE = (0.5, 0.5, 0.52)
 
 
@@ -233,6 +288,14 @@ def pine(tiers, lean, seed):
     t = Geo()
     tube(t, [(0, 0, 0), (0.02, 0, 0.25), (0.05, 0, 0.8), (0.0, 0, 1.7)], [0.34, 0.24, 0.19, 0.14], 8, [0.75, 0.95, 0.9, 0.5], lobes=0.34, spin=seed)
     return [("trunk", t, BARK), ("crown", pine_crown(tiers, rng, lean), PINE)]
+
+
+def leafy(trunk, radii, branches, lumps, seed, leaf=0.40):
+    t = Geo()
+    tube(t, trunk, radii, 9, [0.72, 0.95, 0.92, 0.80, 0.55], lobes=0.36, spin=seed)
+    for pts, r in branches:
+        tube(t, pts, [r, r * 0.8, r * 0.5], 6, [0.85, 0.80, 0.5])
+    return [("trunk", t, BARK), ("crown", leafy_crown(lumps, random.Random(seed), leaf), LEAF)]
 
 
 def rock(parts, seed, mossy=None):
@@ -250,6 +313,16 @@ def rock(parts, seed, mossy=None):
 MODELS = {
     "pine_a": lambda: pine([(0.85, 1.45, 1.62, 10), (1.62, 1.35, 1.36, 9), (2.36, 1.25, 1.10, 8), (3.04, 1.05, 0.82, 7), (3.62, 0.98, 0.52, 6)], 0.10, 5),
     "pine_b": lambda: pine([(0.70, 1.25, 1.42, 9), (1.32, 1.20, 1.26, 9), (1.94, 1.15, 1.08, 8), (2.54, 1.08, 0.90, 7), (3.12, 1.0, 0.70, 6), (3.66, 1.05, 0.46, 5)], -0.16, 9),
+    # A broad, round crown; a tall one in tiers; and one that leans, with a side bough.
+    "leafy_a": lambda: leafy([(0, 0, 0), (0.02, 0, 0.30), (0.06, 0, 1.0), (0.0, 0.03, 1.9), (0, 0, 2.7)], [0.34, 0.25, 0.20, 0.17, 0.10],
+                             [([(0.04, 0, 1.45), (0.50, 0.12, 1.95), (0.80, 0.2, 2.5)], 0.10), ([(0.02, 0, 1.6), (-0.42, -0.25, 2.05), (-0.72, -0.4, 2.5)], 0.09)],
+                             [((0, 0, 3.25), 1.10), ((0.98, 0.22, 2.80), 0.76), ((-0.88, -0.46, 2.82), 0.78), ((-0.30, 0.95, 2.78), 0.74), ((0.30, -0.98, 2.74), 0.72), ((0.28, 0.18, 4.02), 0.74)], 3),
+    "leafy_b": lambda: leafy([(0, 0, 0), (-0.02, 0, 0.30), (-0.05, 0, 1.0), (0.0, 0, 1.9), (0.02, 0, 3.0)], [0.31, 0.22, 0.18, 0.15, 0.09],
+                             [([(-0.03, 0, 1.35), (-0.36, 0.22, 1.75), (-0.60, 0.34, 2.2)], 0.085)],
+                             [((0, 0, 2.75), 1.02), ((0.66, -0.38, 2.42), 0.68), ((-0.66, 0.36, 2.46), 0.70), ((0.05, 0.05, 3.70), 0.86), ((0.02, 0.0, 4.48), 0.56)], 11),
+    "leafy_c": lambda: leafy([(0, 0, 0), (0.03, 0, 0.30), (0.14, 0, 0.95), (0.20, 0.02, 1.8), (0.08, 0, 2.8)], [0.35, 0.25, 0.20, 0.17, 0.10],
+                             [([(0.17, 0, 1.25), (0.66, -0.12, 1.62), (1.10, -0.2, 1.98)], 0.10), ([(0.2, 0, 1.6), (-0.30, 0.22, 2.1), (-0.60, 0.3, 2.6)], 0.09)],
+                             [((-0.22, 0.05, 3.22), 1.08), ((-0.98, 0.30, 2.86), 0.70), ((0.52, 0.62, 2.96), 0.74), ((0.22, -0.72, 3.02), 0.76), ((1.20, -0.22, 2.32), 0.62), ((0.10, 0.02, 4.02), 0.70)], 7),
     "rock_a": lambda: rock([((0, 0, 0), (0.98, 0.84, 0.85), 8, 0.07, 0.3)], 4),
     "rock_mossy": lambda: rock([((0, 0, 0), (1.0, 0.85, 0.74), 7, 0.07, 1.1)], 8, [((-0.18, 0.12), 0.46, 9), ((0.3, -0.02), 0.32, 7), ((-0.36, -0.3), 0.24, 6)]),
     "rock_group": lambda: rock([((-0.22, 0.12, 0), (0.70, 0.62, 0.95), 5, 0.07, 0.5), ((0.55, -0.22, 0), (0.46, 0.42, 0.52), 2, 0.09, 1.4), ((-0.28, -0.66, 0), (0.32, 0.28, 0.32), 2, 0.12, 0.2)], 6),
