@@ -9,7 +9,7 @@ var _ok := true
 func _ready() -> void:
 	var data := GameManager.player_data
 	var names := OfflineHunt.targets().map(func(enemy: EnemyData) -> String: return enemy.display_name)
-	_check(names.size() == 14 and not "Alpha Wolf" in names, "14 monsters and no boss, got %s" % [names])
+	_check(names.size() == 21 and not "Alpha Wolf" in names, "21 monsters and no boss, got %s" % [names])
 
 	# 20 kills by hand unlock a monster; bosses and nonsense never.
 	data.kills = {"Forest Wolf": 19, "Alpha Wolf": 50}

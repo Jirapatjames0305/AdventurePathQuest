@@ -15,6 +15,11 @@ uniform float bump = 0.8;
 // away by up to `ragged` metres, or they would look like cut-out circles.
 uniform float disc_radius = 0.0;
 uniform float ragged = 0.9;
+// For land by the sea: metres from the sea at each place, over `land_area` (x, z,
+// width, depth). Nothing is drawn nearer than about `land_edge`.
+uniform float land_edge = 0.0;
+uniform sampler2D land_map : filter_linear, repeat_disable;
+uniform vec4 land_area = vec4(0.0, 0.0, 1.0, 1.0);
 
 varying vec3 world_pos;
 varying float to_edge;
@@ -40,6 +45,9 @@ void vertex() {
 void fragment() {
 	vec2 p = world_pos.xz;
 	if (disc_radius > 0.0 && to_edge < ragged * (noise(p * 1.1) * 0.7 + noise(p * 4.0) * 0.3)) {
+		discard;
+	}
+	if (land_edge > 0.0 && texture(land_map, (p - land_area.xy) / land_area.zw).r < land_edge * (0.6 + 0.8 * noise(p * 0.35)) + 0.7 * noise(p * 3.0)) {
 		discard;
 	}
 	vec2 uv = p / metres;

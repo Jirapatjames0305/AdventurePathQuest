@@ -55,12 +55,15 @@ func _ready() -> void:
 		_check(GameManager.perform(request[0], request[1]).get("sound", "") != "", "%s is silent" % request[0])
 
 	world.free()
-	GameManager.zone = "caves"
-	GameManager.spawn = Vector3(1014, 1, 0)
-	add_child(load("res://scenes/main.tscn").instantiate())
-	await _wait(0.2)
-	Sound._follow()
-	_playing("caves", "caves", "caves")
+	for place in [["caves", Vector3(1014, 1, 0)], ["coast", Vector3(3014, 1, 10)]]:
+		GameManager.zone = place[0]
+		GameManager.spawn = place[1]
+		world = load("res://scenes/main.tscn").instantiate()
+		add_child(world)
+		await _wait(0.2)
+		Sound._follow()
+		_playing(place[0], place[0], place[0])
+		world.free()
 
 	print("[TEST] %s" % ("PASS — every sound exists and the music follows the hero" if _ok else "FAIL"))
 	get_tree().quit(0 if _ok else 1)
@@ -92,6 +95,9 @@ func _check_files() -> void:
 	for track in Sound.TRACKS.values():
 		_check(ResourceLoader.exists("res://audio/music/%s.ogg" % track[0]), "missing music " + track[0])
 		_check(track[1] == "" or ResourceLoader.exists("res://audio/ambience/%s.ogg" % track[1]), "missing ambience " + track[1])
+		for path in ["res://audio/music/%s.ogg" % track[0], "res://audio/ambience/%s.ogg" % track[1]]:
+			if track[0] != "victory" and ResourceLoader.exists(path):
+				_check(load(path).loop, path + " should start over at its end")
 
 
 ## How many players have this sound right now.

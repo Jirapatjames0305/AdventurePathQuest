@@ -14,7 +14,7 @@ const SECONDS_BETWEEN := 16.0
 ## Every monster a hero can be sent after: all that live in camps, no bosses.
 static func targets() -> Array[EnemyData]:
 	var found: Array[EnemyData] = []
-	for camp in ForestRegion.CAMPS + CrystalCaves.CAVE_CAMPS:
+	for camp in ForestRegion.CAMPS + CrystalCaves.CAVE_CAMPS + GreenwaterCoast.SHORE_CAMPS:
 		var enemy: EnemyData = load("res://data/enemies/%s.tres" % camp[0])
 		if not enemy.boss and not enemy in found:
 			found.append(enemy)
@@ -47,7 +47,7 @@ static func result(data: PlayerData, seconds: int) -> Dictionary:
 	var experience := int(minf(kills * each, cap))
 	if experience == 0:
 		return {}
-	var paid := experience / each  # kills
+	var paid := experience / each * enemy.exp_factor(data.level)  # kills; weak monsters pay less of everything
 	var items := {}
 	for id in enemy.drops:
 		var count := int(paid * enemy.drops[id])

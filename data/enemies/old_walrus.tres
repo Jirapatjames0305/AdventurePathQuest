@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+model = "walrus"
+display_name = "Old Walrus"
+level = 28
+power = 220
+max_hp = 1250
+speed = 30
+gold_reward = 56
+exp_reward = 400
+drops = {
+"walrus_tusk": 0.35,
+"pearl": 0.1
+}
+description = "Older than the wreck it sleeps beside, and grumpier."

@@ -1,12 +1,13 @@
 class_name CreatureModel
 extends Node3D
 ## A monster's body: a .glb facing +Z with the clips Idle, Walk, Attack, Hit and
-## Death. The golem has Punch, Slam and Roar instead of Attack.
+## Death. The golem and the kraken have Punch, Slam and Roar instead of Attack,
+## the kraken also Wave.
 
 @export var kind := "wolf"
 
-## Golem animation -> the second at which its blow lands.
-const BLOWS := {"Punch": 0.53, "Slam": 1.07, "Roar": 0.8}
+## Animation of the golem and the kraken -> the second at which its blow lands.
+const BLOWS := {"Punch": 0.53, "Slam": 1.07, "Roar": 0.8, "Wave": 1.07}
 ## Second at which a modelled animal's "Attack" bites.
 const BITE := 0.6
 
@@ -30,6 +31,14 @@ const KINDS := {
 	"cave_spider": {"model": "cave_spider", "stride": 2.40, "scale": 1.3},
 	"crystal_bear": {"model": "crystal_bear", "stride": 2.24, "scale": 1.7, "radius": 0.95},
 	"golem": {"model": "crystal_golem", "model_scale": 1.6 / 2.6, "scale": 1.6, "radius": 1.4},
+	"crab": {"model": "sand_crab", "stride": 2.25, "scale": 1.0, "radius": 0.7},
+	"jelly": {"model": "drift_jelly", "scale": 1.0, "top": 2.0},
+	"hermit": {"model": "hermit", "stride": 2.61, "scale": 1.0, "radius": 0.7},
+	"pelican": {"model": "pelican", "stride": 3.04, "scale": 1.0, "radius": 0.65},
+	"turtle": {"model": "reef_turtle", "stride": 2.2, "scale": 1.15, "radius": 0.95},
+	"angler": {"model": "angler", "stride": 2.61, "scale": 1.1, "top": 2.0, "radius": 0.8},
+	"walrus": {"model": "walrus", "stride": 2.45, "scale": 1.15, "radius": 1.0},
+	"kraken": {"model": "kraken", "stride": 2.22, "scale": 1.1, "top": 2.75, "radius": 1.6},
 }
 
 var _body: Node3D
@@ -53,7 +62,7 @@ func _process(delta: float) -> void:
 		_walk(delta)
 
 
-## Attacks so that the blow lands after `duration` seconds. The golem has no
+## Attacks so that the blow lands after `duration` seconds. The golem and the kraken have no
 ## "Attack": see start_move().
 func wind_up(duration: float) -> void:
 	if _anim.has_animation("Attack"):

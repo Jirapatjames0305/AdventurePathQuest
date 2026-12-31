@@ -65,7 +65,7 @@ Design: [game_design.md → Online](game_design.md#online-mmo-with-zones-2026-12
 - [x] ON2 Shared monsters: the server runs AI, damage, reward shares and respawns — 2026-12-28
 - [x] ON3 Accounts and a database instead of the local save file; hero stats and HP on the server — 2026-12-28
 - [x] ON4 Chat, parties, shared EXP — 2026-12-28
-- [x] ON5 Zones and channels (40 players per channel), second zone Crystal Caves — 2026-12-28
+- [x] ON5 Zones and channels (40 players per channel; replaced on 2026-12-31), second zone Crystal Caves — 2026-12-28
 
 Other work ([design](game_design.md#farming-skills-save-and-offline-hunting-2026-12-28)):
 
@@ -74,6 +74,9 @@ Other work ([design](game_design.md#farming-skills-save-and-offline-hunting-2026
 - [x] Skills Q / E / R, checked by the server — 2026-12-28
 - [x] Each class has its own Q / E / R — 2026-12-29
 - [x] Crystal Golem, the boss of the Crystal Caves — 2026-12-29
+- [x] Greenwater Coast, the third zone, Lv. 16 to 30, with the Kraken ([design](game_design.md#greenwater-coast-built-2026-12-31)) — 2026-12-31
+- [x] Everyone meets in towns; outside, each hero or party has a map of its own — 2026-12-31
+- [ ] Town channels with a limit, once we know how many players one holds
 - [x] Monster drops: 11 materials, to sell — 2026-12-29
 - [x] Weapon upgrades to +10 at the smith — 2026-12-29
 - [x] Better ground, light and colour ([what and why](assets.md#visual-quality)) — 2026-12-29

@@ -9,6 +9,10 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	for id in _shown.keys():
+		if not Net.monsters.has(id):  # left behind in another room
+			_shown[id].queue_free()
+			_shown.erase(id)
 	if not Net.online:
 		return
 	for id in Net.monsters:

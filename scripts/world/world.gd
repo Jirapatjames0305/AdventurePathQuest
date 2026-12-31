@@ -20,15 +20,16 @@ func _enter_tree() -> void:
 	var region := Zones.create_region(GameManager.zone)
 	add_child(region)
 	move_child(region, 0)
-	_darken()
-	$Player.add_child(AmbientMotes.create(Color(0.45, 0.75, 1.0)))
+	if GameManager.zone == "caves":
+		_darken()
+		$Player.add_child(AmbientMotes.create(Color(0.45, 0.75, 1.0)))
+	else:
+		_brighten()
+		$Player.add_child(AmbientMotes.create(Color(1.0, 0.98, 0.85)))
 
 
 func _ready() -> void:
-	var title: String = Zones.ALL[GameManager.zone].name
-	if Net.online:
-		title += "  ·  Channel %d" % Net.channel
-	get_tree().call_group("toaster", "show_toast", title)
+	get_tree().call_group("toaster", "show_toast", Zones.ALL[GameManager.zone].name)
 
 
 ## Underground: no sky and little daylight.
@@ -43,3 +44,10 @@ func _darken() -> void:
 	$WorldEnvironment.environment = environment
 	$Sun.light_color = Color(0.95, 0.92, 1.0)
 	$Sun.light_energy = 0.75
+
+
+## The coast lies under a high sun, not in the evening light of the town.
+func _brighten() -> void:
+	$Sun.rotation_degrees = Vector3(-52, -70, 0)
+	$Sun.light_color = Color(1.0, 0.95, 0.84)
+	$Sun.light_energy = 1.2

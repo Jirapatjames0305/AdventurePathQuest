@@ -319,7 +319,7 @@ func show_reward(reward: Dictionary) -> void:
 		var item := PlayerData.find_item(reward.drops[i])
 		Vfx.loot(self, item.id, i)
 		Vfx.damage_number(get_parent(), global_position - Vector3.UP * (1.6 + i * 0.6), "+1 %s" % item.display_name, Color(0.85, 1.0, 0.7))
-		var gem := item.id in ["crystal_shard", "golem_core"]
+		var gem := item.id in ["crystal_shard", "golem_core", "pearl", "tide_heart"]
 		Sound.play("gem_pickup" if gem else "item_pickup")
 	if reward.level_ups > 0:
 		_show_level_up()

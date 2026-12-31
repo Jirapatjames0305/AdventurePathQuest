@@ -53,6 +53,7 @@ var _town_view := []
 var _forest_view := []
 var _forest := PackedVector2Array()
 var _forest_color: Color
+var _lands: Array[PackedVector2Array] = []  # islands, where the rest is sea
 var _trails: Array = []  # [Vector2, Vector2] map space
 ## Each: {"at": Vector2, "label": String, "boss": bool}
 var _camps: Array[Dictionary] = []
@@ -173,6 +174,16 @@ func _collect() -> void:
 		_forest_view = _fit(r.grow_individual(-2, 2, 2, 2))
 		for c in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
 			_forest.append(_uv(Vector3(c.x, 0, c.y)))
+		if forest is GreenwaterCoast:
+			_forest_color = WATER
+			for outline in forest.outlines():
+				(_ponds if outline[1] else _lands).append(PackedVector2Array(Array(outline[0]).map(func(p: Vector2) -> Vector2: return _uv(Vector3(p.x, 0, p.y)))))
+		elif forest is SaltmereCoast:
+			var sea := PackedVector2Array([_uv(Vector3(r.end.x, 0, r.position.y)), _uv(Vector3(r.position.x, 0, r.position.y))])
+			for i in 47:
+				var x := lerpf(r.position.x, r.end.x, i / 46.0)
+				sea.append(_uv(Vector3(x, 0, SaltmereCoast.shore(x))))
+			_ponds.append(sea)
 		for seg in forest.trails:
 			_trails.append([_uv(Vector3(seg[0].x, 0, seg[0].y)), _uv(Vector3(seg[1].x, 0, seg[1].y))])
 		for camp in forest.camps:
@@ -231,6 +242,8 @@ func _draw_map() -> void:
 	_map.draw_set_transform(center - _focus * _scale, 0.0, Vector2.ONE * _scale)
 	if not _forest.is_empty():
 		_map.draw_colored_polygon(_forest, _forest_color)
+	for land in _lands:
+		_map.draw_colored_polygon(land, GRASS)
 	for trail in _trails:
 		_map.draw_line(trail[0], trail[1], DIRT, 3.0)
 	_map.draw_colored_polygon(_wall, GRASS)

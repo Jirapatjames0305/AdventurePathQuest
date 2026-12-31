@@ -13,10 +13,14 @@ Rule: only add files whose licence is stated on the author's own page, prefer CC
 | `assets/enemies/`: `boar`, `slime`, `shroom`, `spider`, `bear`, `treant`, `bat`, `beetle` and the cave kinds `crystal_slime`, `cave_bat`, `crystal_beetle`, `cave_spider`, `crystal_bear` (`.glb`): face +Z. Animations: Idle, Walk, Attack (the blow lands at 0.6 s), Hit, Death. Import with "generate LODs" off | In `assets/source/creatures/`: `Blender -b --factory-startup --python boar.py -- ../../enemies/boar.glb`. A cave kind is its forest relative's file plus its name: `... --python slime.py -- ../../enemies/crystal_slime.glb crystal_slime`. Shared tools are in `kit.py`. Each script prints its `STRIDE`, which belongs in `KINDS` in `creature_model.gd` |
 | `assets/props/drops/*.glb`: 11 monster materials, 3 potions, 2 swords, gold | same script with `items` |
 | `assets/icons/items/*.png` (384 px): the 17 above, `beginner_knife`, `beginner_sword`, `beginner_club`, and 18 weapons, of which the game has the common and rare ones so far: `sword_`, `dagger_`, `axe_`, `bow_`, `staff_` + `common`, `rare`, `epic`, `legendary` (the common and rare swords are `rusty_sword` and `reinforced_sword`). One studio, `studio.py`, gives all the same light, outline and halo | `Blender -b --factory-startup --python assets/source/items/<swords, axes_bows, staves_potions or materials>.py -- [names]` |
+| `assets/enemies/`: the coast's `sand_crab`, `hermit`, `drift_jelly`, `pelican`, `reef_turtle`, `angler`, `walrus` and the boss `kraken` (`.glb`), as above. The kraken has Punch, Slam, Wave and Roar instead of Attack | In `assets/source/creatures/`, as above; `hermit.py` uses `sand_crab.py` |
+| The coast's 8 materials, icons and drop models | `Blender -b --factory-startup --python assets/source/items/coast_materials.py` and `... assets/source/make_coast_drops.py`, both `-- [names]` |
 | `assets/icons/ui/*.svg` (white, coloured by the theme), `assets/icons/skills/*.svg`: 15, one per class skill | `python3 assets/source/make_icons.py` |
 | `assets/environments/forest/*.glb`: 2 pines, 3 leafy trees (also the pink and white ones in town), 3 rocks. Import them with "generate LODs" off, or the whole forest is simplified | `Blender --background --factory-startup --python assets/source/make_forest.py` |
 | `assets/characters/hero/body.glb`: the bare hero in linen, skin in seven parts, `face_0` to `face_7` and hairstyles `hair_0` to `hair_7`, each in the pieces `_top` (crown), `_low` (sides and all that hangs) and `_fringe`; weapons, named after their item (`beginner_knife`, `beginner_sword`, `beginner_club`, `rusty_sword`, `reinforced_sword`, `staff_common`, `dagger_common`, `axe_common`, `bow_common` and the same four as `_rare`); `beginner_1.glb`: plain shoes; `<job>_<class>.glb` (knight, mage, rogue, barbarian, archer; 1 to 3): one mesh per slot (`worn_head`, `worn_chest`, `worn_hands`, `worn_legs`, `worn_feet`, `worn_back`, `worn_main`, `worn_off`). A mesh's `hides` says which parts of the body it covers: a hat hides `hair_top`, a hood or helmet also `hair_low`. `clips.glb`: the one skeleton all of them hang on and its clips: KayKit's turned onto it, with the movement of capes, robes and scarves written in, and our own `Idle_Staff`, `Idle_Bow`, `Bow_Shoot`, `Bow_Fan` and `Bow_Up`; hang the meshes under its `Skeleton3D`. `scripts/characters/character_model.gd` joins what is worn into one mesh per outfit and draws it with `shaders/hero.gdshader`: the vertex colours' alpha says what a surface is made of (codes in `tailor.py`), and skin, hair and eyes are tinted to the choices in `scripts/characters/look.gd`. 2.5 heads tall: everything is drawn on a body of 3.3 heads and given its final build by `grown` in `tailor.py`. Made for a scale of 0.85, facing +Z. Import with "generate LODs" off | In `assets/source/heroes/`: `Blender -b --factory-startup --python body.py`, then `knight.py` and the others, and `bones.py` for the clips (a new clip is a line in its list); `tailor.py` holds the tools and how to use them |
 | `assets/environments/caves/*.glb`: 4 pillars, 2 heaps of rubble, 3 pieces of cave wall, 3 crystals, the lair's standing stone. Import them with "generate LODs" off | `Blender --background --factory-startup --python assets/source/make_caves.py` |
+| `assets/environments/coast/*.glb`: 3 palms, 3 boulders, 3 cliffs, 3 corals, two halves of a wreck, a ship's rib, crates, rowboat, anchor, signpost, tent, fence and 5 small finds. Two meshes at most: `tint` takes a colour per instance, `paint` has its own. Import them with "generate LODs" off | `Blender --background --factory-startup --python assets/source/make_coast.py` (`-- palm_a rib` for some) |
+| `assets/environments/coast/`: `lighthouse`, `stilt_hut`, `boardwalk`, `jetty_end`, `reeds`, `lilies`, `hydrangea`, `sea_arch`, `net_rack` (Greenwater Coast) | `Blender -b --factory-startup --python assets/source/make_green_coast.py [-- name ...]` |
 | `assets/environments/town/*.glb`: lamp post, wall lantern, bench, barrels, crates, flower trough, 3 pots, hay cart, signpost, market stall, fountain, kerbstone. Painted with vertex colours. Import them with "generate LODs" off | `Blender --background --factory-startup --python assets/source/make_town.py` |
 | `assets/materials/blotches.png`: soft blotches that every town surface reads (`shaders/masonry.gdshaderinc`) | `python3 assets/source/make_noise.py` (needs numpy and pillow) |
 | `audio/sfx/level_up.ogg`, `audio/ambience/fountain.ogg` | `python3 assets/source/make_sounds.py` (needs `pip install soundfile`) |
@@ -34,6 +38,14 @@ Rule: only add files whose licence is stated on the author's own page, prefer CC
 | bear_claw | Brown Bear, Crystal Bear |
 | crystal_shard | Crystal Slime and the other cave monsters |
 | golem_core | Crystal Golem |
+| crab_claw | Sand Crab, Barrel Hermit |
+| jelly_drop | Drift Jelly |
+| sea_feather | Greedy Pelican |
+| coral_branch | Reef Turtle |
+| glow_lure | Lantern Angler |
+| walrus_tusk | Old Walrus |
+| pearl | Every monster of the coast |
+| tide_heart | Kraken |
 
 ## Downloaded (all CC0)
 
@@ -41,16 +53,20 @@ Rule: only add files whose licence is stated on the author's own page, prefer CC
 |---|---|
 | `assets/vfx/*.png` (29 effect textures; brightness turned into transparency, 256 px) | [Particle Pack, Kenney](https://opengameart.org/content/particle-pack-80-sprites) |
 | `assets/materials/*` (grass, forest_floor, dirt, rock, cave_floor, cobble; colour, normal and roughness, 512 px) | [Poly Haven](https://polyhaven.com/license): leafy_grass, forest_floor, dirt_floor, mossy_rock, rock_ground_02, cobblestone_floor_04 |
+| `assets/materials/sand_*` | [Poly Haven: aerial_beach_01](https://polyhaven.com/a/aerial_beach_01) |
 | `assets/environments/evening_sky.hdr` | Poly Haven: evening_road_01_puresky |
 | `assets/props/weapons/*` (arrow, smoke bomb) | [KayKit Adventurers, Kay Lousberg](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0) |
 | `audio/music/town.ogg` | [Town Theme RPG](https://opengameart.org/content/town-theme-rpg) |
 | `audio/music/forest.ogg` | [Dark Forest Theme](https://opengameart.org/content/dark-forest-theme) |
 | `audio/music/caves.ogg` | [Crystal Cave (song18)](https://opengameart.org/content/crystal-cave-song18) |
+| `audio/music/coast.ogg` | "Exploration6 - Tropical Island" from [JRPG Pack 1 Exploration, Juhani Junkala](https://opengameart.org/content/jrpg-pack-1-exploration), once as written and once with the drums filtered out |
+| `audio/ambience/coast.ogg`, `audio/sfx/wave.ogg` | [Beach Ocean Waves](https://opengameart.org/content/beach-ocean-waves), [Solo Seagull Sound Effects](https://opengameart.org/content/solo-seagull-sound-effects), and surf noise of our own |
+| The coast's 18 other sounds (`crab_`, `jelly_`, `hermit_`, `pelican_`, `turtle_`, `angler_`, `walrus_`, `kraken_`, `geyser`) | The packs of the next row, [40 CC0 Water, Splash and Slime SFX](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) and Solo Seagull Sound Effects |
 | `audio/music/boss.ogg` | [Boss Battle Music, Juhani Junkala](https://opengameart.org/content/boss-battle-music) |
 | `audio/music/victory.ogg` | [Victory Fanfare Short](https://opengameart.org/content/victory-fanfare-short) |
 | `audio/ambience/forest.ogg` | [Forest Ambience](https://opengameart.org/content/forest-ambience) |
 | `audio/ambience/caves.ogg` | [Dripping Water Loop](https://opengameart.org/content/dripping-water-loop) |
-| `audio/sfx/*` (60 of the 61) | [50 RPG Sound Effects](https://opengameart.org/content/50-rpg-sound-effects) and [Interface Sounds](https://opengameart.org/content/interface-sounds), both Kenney; [RPG Sound Pack](https://opengameart.org/content/rpg-sound-pack); [80 CC0 RPG SFX](https://opengameart.org/content/80-cc0-rpg-sfx); [80 CC0 Creature SFX](https://opengameart.org/content/80-cc0-creature-sfx) and [#2](https://opengameart.org/content/80-cc0-creture-sfx-2); [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx) |
+| `audio/sfx/*` (all others but `level_up`) | [50 RPG Sound Effects](https://opengameart.org/content/50-rpg-sound-effects) and [Interface Sounds](https://opengameart.org/content/interface-sounds), both Kenney; [RPG Sound Pack](https://opengameart.org/content/rpg-sound-pack); [80 CC0 RPG SFX](https://opengameart.org/content/80-cc0-rpg-sfx); [80 CC0 Creature SFX](https://opengameart.org/content/80-cc0-creature-sfx) and [#2](https://opengameart.org/content/80-cc0-creture-sfx-2); [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx) |
 
 Sound effects are mono with the same peak level; music is evened out to about -18 LUFS. The sounds were picked by name and measured, **not listened to**: a person should play them all once. The town, forest and caves tracks fade at their ends, so there is a short dip when they repeat; the boss track and the fountain loop without one.
 

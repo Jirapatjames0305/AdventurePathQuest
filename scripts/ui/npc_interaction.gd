@@ -164,13 +164,13 @@ func _fill_shop(shop: String) -> void:
 		_dialog_list.add_child(UiKit.row(UiKit.item_card(item), player.item_name(item), details, action, enabled, _on_item.bind(item)))
 
 
-## The general store takes all monster materials at once; the bag sells one kind.
+## The general store takes all monster materials but the epic ones at once; the bag sells one kind.
 func _fill_selling() -> void:
 	var gold := 0
 	for price in ShopManager.offers().values():
 		gold += price
 	_dialog_list.add_child(HSeparator.new())
-	var details := [UiKit.gold_chip(UiKit.number(gold)), "for everything   ·   the smith needs them for upgrades"] if gold > 0 else ["You have none. Monsters drop them."]
+	var details := [UiKit.gold_chip(UiKit.number(gold)), "for all but epic ones   ·   the smith needs them for upgrades"] if gold > 0 else ["You have none. Monsters drop them."]
 	_dialog_list.add_child(UiKit.row(UiKit.picture_card(UiKit.icon("bag"), UiKit.RARITY_COLOURS.rare, 60), "Sell all monster materials", details,
 		"Sell all", gold > 0, GameManager.act.bind("sell", "")))
 

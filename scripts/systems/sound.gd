@@ -1,7 +1,7 @@
 extends CanvasLayer
 ## Sound — autoload singleton. Sound effects, music and ambience, and the
 ## volume window (F12, saved in user://settings.cfg). The music follows what is
-## going on: start screen and town, forest, caves, boss fight, boss defeated.
+## going on: start screen and town, forest, caves, coast, boss fight, boss defeated.
 ## Files are in audio/, see docs/assets.md. Silent on the server.
 
 const SETTINGS := "user://settings.cfg"
@@ -22,6 +22,8 @@ const TRACKS := {
 	"town": ["town", ""],
 	"forest": ["forest", "forest"],
 	"caves": ["caves", "caves"],
+	"coast": ["coast", "coast"],
+	"desert": ["coast", "coast"],
 	"boss": ["boss", ""],
 	"victory": ["victory", ""],
 }
@@ -140,8 +142,8 @@ func _situation() -> String:
 	for monster: Monster in get_tree().get_nodes_in_group("monster"):
 		if monster.boss and monster.hp < monster.data.max_hp and monster.global_position.distance_to(hero.global_position) < BOSS_RANGE:
 			return "boss"
-	if GameManager.zone == "caves":
-		return "caves"
+	if GameManager.zone != "ravenfall":
+		return GameManager.zone
 	return "town" if hero.in_town() else "forest"
 
 

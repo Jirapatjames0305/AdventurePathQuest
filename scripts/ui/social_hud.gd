@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## Online only: chat (Enter), the party's HP bars, invitations, the list of
-## channels and players to invite (F6), and what the hero hunted meanwhile.
+## players to invite (F6), and what the hero hunted meanwhile.
 
 const CHAT_LINES := 60
 const COLORS := {"all": Color(0.95, 0.93, 0.86), "party": Color(0.55, 0.85, 1.0), "system": Color(1.0, 0.82, 0.45)}
@@ -151,8 +151,6 @@ func _answer(accept: bool) -> void:
 func toggle_window() -> void:
 	_window.visible = not _window.visible
 	Sound.play("ui_open" if _window.visible else "ui_close")
-	if _window.visible:
-		Net.ask_channels()
 	_listed = ""
 
 
@@ -162,19 +160,16 @@ func _refresh_window() -> void:
 	var member_ids := Net.party.map(func(member: Dictionary) -> int: return member.id)
 	var hero: Player = get_tree().get_first_node_in_group("player")
 	var in_town := hero.in_town()
-	var listed := str([Net.players.keys(), member_ids, Net.channels, in_town])
+	var listed := str([Net.players.keys(), member_ids, in_town])
 	if listed == _listed:
 		return
 	_listed = listed
 	for child in _window_list.get_children():
 		child.queue_free()
-	_window_title.text = "%s, channel %d" % [Zones.ALL[Net.zone].name, Net.channel]
-	for entry in Net.channels:
-		if entry[0] != Net.channel:
-			_add_row("Channel %d  (%d players)" % entry, "Move" if in_town else "", Net.change_channel.bind(entry[0]))
+	_window_title.text = "Players here"
 	var leading: bool = member_ids.is_empty() or member_ids[0] == me
 	if Net.players.is_empty():
-		_add_row("Nobody else is in this channel", "", Callable())
+		_add_row("Nobody else is in town" if in_town else "Outside a town you only meet your party", "", Callable())
 	for id in Net.players:
 		if id in member_ids:
 			_add_row(Net.players[id].name + "   (party)", "Remove" if leading else "", Net.party_do.bind("remove", id))

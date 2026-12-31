@@ -63,7 +63,7 @@ const PINES := [Color(0.16, 0.34, 0.2), Color(0.2, 0.4, 0.24), Color(0.14, 0.3, 
 const FIELDSTONE := Color(0.56, 0.56, 0.58)
 const MUSHROOM := [Color(0.55, 0.85, 1.0), Color(0.85, 0.6, 1.0), Color(1.0, 0.7, 0.45)]
 
-## What to build; other zones (see crystal_caves.gd) set their own.
+## What to build; other zones (crystal_caves.gd, greenwater_coast.gd) set their own.
 var zone := "ravenfall"
 var bounds := BOUNDS
 ## Everything the hero may walk in.
@@ -80,6 +80,7 @@ var floor_colors := FLOOR
 var floor_texture := "grass"
 var trail_texture := "dirt"
 var trail_color := DIRT
+var trail_curve := 0.08
 var map_color := Color(0.3, 0.44, 0.26)
 
 ## Every tree: [world position, TreeFactory.Kind] — read by the minimap.
@@ -88,6 +89,10 @@ var trees: Array = []
 var camps: Array = []
 ## Trail segments [from, to] in world XZ — read by the minimap.
 var trails: Array = []
+
+## On the server: the monsters, for Room to place in every map of this zone:
+## [EnemyData, position, yaw, boss] each.
+var spawns: Array = []
 
 ## Square metres of dirt, where no plants grow.
 var _dirt := {}
@@ -130,9 +135,13 @@ func _process(_delta: float) -> void:
 	for material in _foliage:
 		material.set_shader_parameter("focus_point", _player.global_position + Vector3.UP * 0.6)
 	# Inside a camp its sign would cover the rewards; the monsters have tags.
+	# A locked lair's sign says what to do there, so it stays.
 	for camp in camps:
+		var distance := _player.global_position.distance_to(camp.center)
 		if camp.sign != _lair_sign:
-			camp.sign.visible = _player.global_position.distance_to(camp.center) > CLEARING_RADIUS
+			camp.sign.visible = distance > CLEARING_RADIUS
+		elif Net.online or is_instance_valid(_boss):
+			camp.sign.visible = distance > CLEARING_RADIUS * 1.5
 
 
 func _camp_point(ref) -> Vector2:
@@ -168,7 +177,9 @@ func _build_trails() -> void:
 		var steps := maxi(2, int(length / 2.0))
 		for i in steps + 1:
 			var t := float(i) / steps
-			var p := a.lerp(b, t) + normal * sin(t * PI) * minf(length * 0.08, 6.0)
+			var p := a.lerp(b, t) + normal * sin(t * PI) * minf(length * trail_curve, 6.0)
+			if _is_water(p):
+				continue
 			transforms.append(Transform3D(Basis().scaled(Vector3(1.0, 1.0, 1.2)), Vector3(p.x, 0.012, p.y)))
 	for camp in camp_list:
 		var c: Vector2 = camp[1]
@@ -181,6 +192,10 @@ func _build_trails() -> void:
 				if Vector2(x + 0.5 - xf.origin.x, z + 0.5 - xf.origin.z).length() < r:
 					_dirt[Vector2i(x, z)] = true
 	add_child(_multimesh(disc, GroundMaterial.create_disc(trail_texture, trail_color, disc.top_radius), transforms))
+
+
+func _is_water(_p: Vector2) -> bool:
+	return false
 
 
 # --- Camps ---
@@ -200,17 +215,11 @@ func _build_camps() -> void:
 				continue  # appears when the lair unlocks
 			if Net.online:
 				continue  # the server's monsters are shown by RemoteMonsters
-			var monster := Monster.create(enemy)
-			monster.position = center + spots[i]
-			monster.rotation.y = yaw
-			add_child(monster)
+			_spawn(enemy, center + spots[i], yaw)
 		if boss:
 			# Guards and a ring of standing stones round the lair.
 			for g in 0 if Net.online or lair_guard == "" else 2:
-				var guard := Monster.create(load("res://data/enemies/%s.tres" % lair_guard))
-				guard.position = center + Vector3(-4.0, 0, (g * 2 - 1) * 5.0)
-				guard.rotation.y = -PI / 2.0
-				add_child(guard)
+				_spawn(load("res://data/enemies/%s.tres" % lair_guard), center + Vector3(-4.0, 0, (g * 2 - 1) * 5.0), -PI / 2.0)
 			_build_lair_ring(center)
 		var sign := _camp_sign(enemy, center, camp[2], boss)
 		if boss:
@@ -252,7 +261,7 @@ func _refresh_lair() -> void:
 		_lair_sign.text = _lair_name
 		return
 	if Net.is_server:
-		_spawn_boss()  # shared by everyone, so nobody's kills can lock it
+		_spawn_boss()  # shared by a party, so nobody's kills can lock it
 		return
 	if kills.has(_lair_name):
 		_lair_sign.text = "%s defeated" % _lair_name
@@ -274,28 +283,39 @@ func _refresh_lair() -> void:
 
 
 func _spawn_boss() -> void:
-	_boss = Monster.create(load("res://data/enemies/%s.tres" % lair), true)
-	_boss.position = _lair_center
-	_boss.rotation.y = _boss_yaw
-	add_child(_boss)
+	_boss = _spawn(load("res://data/enemies/%s.tres" % lair), _lair_center, _boss_yaw, true)
+
+
+func _spawn(enemy: EnemyData, at: Vector3, yaw: float, boss := false) -> Monster:
+	if Net.is_server:
+		spawns.append([enemy, at, yaw, boss])
+		return null
+	var monster := Monster.create(enemy, boss)
+	monster.position = at
+	monster.rotation.y = yaw
+	add_child(monster)
+	return monster
 
 
 static func chest_spec(id: String) -> Array:
-	for spec in CHESTS + CrystalCaves.CAVE_CHESTS:
+	for spec in CHESTS + CrystalCaves.CAVE_CHESTS + GreenwaterCoast.SHORE_CHESTS:
 		if spec[0] == id:
 			return spec
 	return []
 
 
 func _build_chests() -> void:
+	if Net.is_server:
+		return  # each hero has opened others, so there they stand in nobody's way
 	for spec in chest_list:
+		if GameManager.player_data.opened_chests.has(spec[0]):
+			continue
 		var chest := WorldChest.new()
 		chest.id = spec[0]
 		chest.position = Vector3(spec[1].x, 0, spec[1].y)
 		chest.rotation.y = PI / 4.0  # faces the camera
 		chest.guardian = spec[4]
 		add_child(chest)
-		_collider_cylinder(chest.position, 0.7)
 
 
 ## Loose cluster offsets inside a camp, kept apart from each other.

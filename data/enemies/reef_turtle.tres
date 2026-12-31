@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+model = "turtle"
+display_name = "Reef Turtle"
+level = 24
+power = 190
+max_hp = 1000
+speed = 20
+gold_reward = 47
+exp_reward = 345
+drops = {
+"coral_branch": 0.35,
+"pearl": 0.1
+}
+description = "Slept on the reef until the reef moved onto its back."

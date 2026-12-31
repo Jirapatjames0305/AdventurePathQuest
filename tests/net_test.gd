@@ -47,7 +47,7 @@ func _ready() -> void:
 	for id in Net.monsters:
 		if Net.monsters[id].position.x < 50.0:
 			treant = id
-	_check(treant != 0 and Net.monsters.size() > 40, "the server's monsters should arrive, got %d" % Net.monsters.size())
+	_check(treant != 0 and Net.monsters.size() == 1, "the server's monster should arrive, got %d" % Net.monsters.size())
 	for i in 12:
 		if not Net.monsters.has(treant) or Net.monsters[treant].hp <= 76:
 			break

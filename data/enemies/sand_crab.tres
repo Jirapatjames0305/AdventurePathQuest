@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+model = "crab"
+display_name = "Sand Crab"
+level = 16
+power = 135
+max_hp = 440
+speed = 45
+gold_reward = 33
+exp_reward = 260
+drops = {
+"crab_claw": 0.35,
+"pearl": 0.1
+}
+description = "Buries its lunch in the sand and guards the wrong spot."

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+model = "hermit"
+display_name = "Barrel Hermit"
+level = 20
+power = 160
+max_hp = 680
+speed = 30
+gold_reward = 40
+exp_reward = 300
+drops = {
+"crab_claw": 0.35,
+"pearl": 0.1
+}
+description = "Moved into a rum barrel and never looked back."

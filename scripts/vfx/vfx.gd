@@ -3,11 +3,15 @@ extends RefCounted
 ## One-shot visual effects (roadmap V10). Each spawns under `parent` at a
 ## local position and frees itself when done.
 ## hit_spark · damage_number · heal_glow · level_up · chest_sparkle · missile ·
-## explosion · knives · arrow · guard · crystal_spikes · loot
+## explosion · knives · arrow · guard · crystal_spikes · geyser · wave · loot
 
 const SPARK := Color(1.0, 0.85, 0.45)
 const HEAL := Color(0.45, 1.0, 0.55)
+const WATER := Color(0.45, 0.85, 1.0)
+const FOAM := Color(0.9, 0.98, 1.0)
 const GOLD := Color(1.0, 0.8, 0.3)
+
+static var _waters := {}  # rows of _water() -> its mesh, slow to build
 
 
 ## Burst of bright sparks, e.g. where a blow lands.
@@ -186,6 +190,67 @@ static func guard(hero: Node3D, seconds: float) -> void:
 	var tween := shell.create_tween()
 	tween.tween_property(material, "albedo_color:a", 0.0, 0.3).set_delay(seconds - 0.3)
 	tween.tween_callback(shell.queue_free)
+
+
+## A column of sea water bursting out of the ground.
+static func geyser(parent: Node, at: Vector3, radius: float) -> void:
+	_burst(parent, at + Vector3(0, 0.2, 0), WATER, 50, 0.9, 6.0, 10.0, 0.16, Vector3(0, -18.0, 0), 12.0, radius * 0.4)
+	_burst(parent, at + Vector3(0, 0.2, 0), FOAM, 60, 0.8, 3.0, 6.0, 0.12, Vector3(0, -14.0, 0), 50.0, radius * 0.7)
+	var column := _water(parent, at, [[0.75, 0.0, 1.0], [0.55, 0.12, 0.2], [0.42, 0.5, 0.0], [0.5, 0.85, 0.5], [0.62, 1.0, 1.0], [0.0, 1.06, 1.0]])
+	column.scale = Vector3(0.6, 0.2, 0.6)
+	var tween := column.create_tween()
+	tween.tween_property(column, "scale", Vector3(1.3, 4.0, 1.3), 0.16).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tween.tween_interval(0.22)
+	tween.tween_property(column, "scale", Vector3(1.9, 0.05, 1.9), 0.28).set_ease(Tween.EASE_IN)
+	tween.tween_callback(column.queue_free)
+
+
+## Sea water rolling outwards from `inner` to `outer` metres.
+static func wave(parent: Node, at: Vector3, inner: float, outer: float) -> void:
+	var roll := _water(parent, at, [[0.8, 0.0, 0.5], [0.88, 0.45, 0.0], [0.96, 0.9, 0.3], [1.02, 1.0, 1.0], [1.05, 0.86, 1.0], [1.0, 0.5, 0.0], [1.04, 0.0, 0.8]])
+	roll.scale = Vector3(inner, 0.4, inner) * 0.96
+	var tween := roll.create_tween()
+	tween.tween_property(roll, "scale", Vector3(outer * 0.6, 1.7, outer * 0.6), 0.2)
+	tween.tween_property(roll, "scale", Vector3(outer * 0.96, 1.3, outer * 0.96), 0.25)
+	tween.tween_property(roll, "scale", Vector3(outer * 1.05, 0.02, outer * 1.05), 0.3)
+	tween.tween_callback(roll.queue_free)
+	for i in 14:
+		var out := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 14.0)
+		_burst(parent, at + out * (inner + outer) * 0.5 + Vector3(0, 0.4, 0), FOAM, 14, 0.8, 2.0, 5.0, 0.13, Vector3(0, -11.0, 0), 45.0, 1.6)
+
+
+## A round body of water from rows of [radius, height, share of foam].
+static func _water(parent: Node, at: Vector3, rows: Array) -> MeshInstance3D:
+	if not _waters.has(rows):
+		_waters[rows] = _water_mesh(rows)
+	var body := MeshInstance3D.new()
+	body.mesh = _waters[rows]
+	body.position = at
+	parent.add_child(body)
+	return body
+
+
+static func _water_mesh(rows: Array) -> ArrayMesh:
+	const SIDES := 56
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for n in rows.size() - 1:
+		for i in SIDES:
+			for corner in [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]:
+				var row: Array = rows[n + corner[0]]
+				var out := Vector3.RIGHT.rotated(Vector3.UP, TAU * (i + corner[1]) / SIDES)
+				var foam: float = clampf(row[2] + 0.25 * sin((i + corner[1]) * 2.3 + n), 0.0, 1.0)
+				st.set_color(Color(0.1, 0.55, 0.7, 0.85).lerp(FOAM, foam))
+				st.add_vertex(out * row[0] + Vector3.UP * row[1])
+	st.generate_normals()
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.vertex_color_is_srgb = true
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.roughness = 0.25
+	st.set_material(material)
+	return st.commit()
 
 
 ## Crystals shooting up out of the ground and sinking back.

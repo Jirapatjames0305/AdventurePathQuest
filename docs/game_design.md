@@ -46,7 +46,7 @@ stand** — no separate combat screen, no clicking an enemy card.
 
 - Ravenfall (walled town, existing) → south gate → **road into the wilds** → **Blackwood** (pines, clearing, wolves + boars) → **Alpha Wolf's lair** deeper in (the boss appears after 3 Forest Wolves and 2 Wild Boars are defeated).
 - Same isometric camera that follows the hero; the minimap grows to show the region around the hero.
-- Region edges and locked future areas (Crystal Caves, Ancient Ruins, Saltmere Harbor) are blocked by terrain or gates for now.
+- Region edges and locked future areas (Ancient Ruins, Saltmere Harbor) are blocked by terrain or gates for now.
 
 ### Blackwood region (OW1, built)
 
@@ -150,7 +150,7 @@ Damage is in normal hits; all are starting values.
 | Rate | 25% of active hunting |
 | Longest time counted | 8 hours |
 | EXP cap per claim | One level at the hero's current level for the full 8 hours, and the same share of it for less time |
-| Gives | EXP, gold, materials |
+| Gives | EXP, gold, materials, all less for a hero more than 5 levels away from the monster |
 | Never gives | Bosses, rare items, quest progress, Power |
 
 - The EXP cap is needed because levels are cheap (level × 100): at 3 wolves a minute, 8 hours at 25% is about 14,400 EXP, enough to go from Lv.5 to about Lv.17.
@@ -205,7 +205,7 @@ Damage is in normal hits; all are starting values.
 | Charge | 0.9 s, red lane of 9 m | ×1.5 (14) | Step out of the lane |
 
 - **HP is 600** (was 90): real-time hits would have ended the fight in seconds.
-- **Chests:** five, in camp clearings, opened once with F.
+- **Chests:** five, in camp clearings, opened with F. In every zone (user, 2026-12-31): a hero can open each chest once, what is in it is fixed and never random (the zones' `CHESTS` lists), and then it disappears for good. Party members each have their own.
 
 | Chest | Gold | Item |
 |---|---|---|
@@ -221,7 +221,7 @@ Every monster drops a material; its data file lists them as `drops = {id: chance
 
 - **Straight into the bag**, like gold and EXP; the piece hops up beside the hero to show it. Nothing lies on the ground, so there is nothing to grab from others.
 - **Everyone rolls for themselves**, and the chance follows the damage share: half the damage, half the chance. A party divides it like gold, so a group finds as much in total as one hero would.
-- **Selling:** all at once at the General Store, or one kind from the inventory (F2) in town, with a click only, never a key. No shop sells materials.
+- **Selling:** all but the epic ones at once at the General Store, or one kind from the inventory (F2) in town, with a click only, never a key. No shop sells materials.
 - **Inventory (F2), built 2026-12-31:** a page over the whole screen, `scripts/ui/inventory.gd`, test `tests/inventory_test.tscn`. Left the hero with weapon and stats, middle the items as tiles, right the chosen item next to the equipped one. Q and E turn the tabs, F equips or drinks, Esc closes. The colour of a tile is the item's rarity (`ItemData.rarity`: common, rare, epic, legendary), which has no effect on play so far. The hero can't move and the world isn't drawn meanwhile, but it goes on: monsters still hit.
 - **Offline hunting** brings the average number for the kills it pays, rounded down: 8 hours of wolves at Lv. 9 are 7 pelts.
 
@@ -266,7 +266,7 @@ Borin the smith (or F5) upgrades the equipped weapon with materials and gold, up
 The Crystal Caves' boss, Lv. 15, in the far south corner (1131, 30). Data: `data/enemies/crystal_golem.tres`; moves: `KITS` in `boss_monster.gd`; tests: `tests/boss_test.tscn`, `tests/net_zone_test.tscn`. All numbers are starting values.
 
 - **Slow and heavy:** walks at 4 m/s and never charges, but keeping away doesn't help: its crystals reach 14 m.
-- **Moves, repeating:** punch, punch, slam, punch, crystals. If its target is more than 6 m away it uses the crystals instead. Below 50% HP the pauses are 40% shorter, like the Alpha's.
+- **Moves, repeating:** punch, punch, slam, punch, crystals. If its target is more than 6 m away, or it has come no nearer for 1.5 s (held up by a chest or a rock), it uses the crystals instead. Below 50% HP the pauses are 40% shorter, like the Alpha's.
 
 | Move | Warning | Damage | How to avoid |
 |---|---|---|---|
@@ -279,11 +279,54 @@ The Crystal Caves' boss, Lv. 15, in the far south corner (1131, 30). Data: `data
 - **Reward:** 600 EXP, 80 gold, 90 Power (first kill), its hoard (300 gold and an Elixir), a Golem Core and a Crystal Shard.
 - Marked `boss = true` in its data, which also keeps it out of offline hunting and lowers the damage share a kill needs to 5%.
 
+### Greenwater Coast (built 2026-12-31)
+
+The third zone, Lv. 16–30: green meadows and groves on a mainland and four islands in a turquoise sea, joined by boardwalks, with a lighthouse, fishers' huts and a jetty (`scripts/world/greenwater_coast.gd`). Everyone passes through it on the way to class 2. All numbers are starting values.
+
+- **Way in:** where the cobbled road from Ravenfall's gate ends (149, 0). So a hero of Lv. 20 is there soon after logging in, without crossing the caves. No level is required, like everywhere.
+- **Land:** 235 × 180 m at x 3000. Every camp lies on the waterline, half beach and half shallows, because these are monsters of the sea. A hero can wade out 4 m; deep water is closed, except round the Kraken. Weaker monsters live near the warp, the boss at the far end in its cove.
+- **The shape of the land** comes from circles in the script (`CIRCLES`, `LAGOONS`). Sea, grass, beach, walls and minimap all read the same map of "metres from the sea", so they can't disagree. `tests/zone_test.tscn` checks that every camp and chest can be walked to.
+- **The first version was sandy** and looked like a desert with sea monsters in it (user, 2026-12-31). That map is kept as `saltmere_coast.gd`, zone `desert` ("Saltmere Sands"), without a warp. If it is used one day it needs monsters of the desert.
+- **Pace:** 5 hits a kill at Lv. 16, 9 at Lv. 28, for a hero with the first-kill Power of the older zones. 6 to 8 kills a level.
+
+| Monster | Level | HP | Power | EXP | Gold | Material (35%) |
+|---|---|---|---|---|---|---|
+| Sand Crab | 16 | 440 | 135 | 260 | 33 | Crab Claw (45) |
+| Drift Jelly, floats | 18 | 560 | 145 | 280 | 36 | Jelly Drop (50) |
+| Barrel Hermit, a hermit crab in a barrel | 20 | 680 | 160 | 300 | 40 | Crab Claw |
+| Greedy Pelican | 22 | 800 | 175 | 320 | 43 | Sea Feather (58) |
+| Reef Turtle, coral on its back | 24 | 1000 | 190 | 345 | 47 | Coral Branch (66) |
+| Lantern Angler, a deep-sea fish on two feet | 26 | 1100 | 205 | 370 | 52 | Glow Lure (74) |
+| Old Walrus | 28 | 1250 | 220 | 400 | 56 | Walrus Tusk (84) |
+| **Kraken**, boss | 30 | 45000 | 320 | 2500 | 200 | Tide Heart (900) 100%, Pearl (60) 100% |
+
+All but the boss also drop a Pearl (10%). 51 monsters in 13 camps; 4 chests: crab cove, smugglers' camp, walrus rock and the Kraken's hoard (500 gold, 2 Elixirs).
+
+**Kraken:** always in its cove, back 5 minutes after dying, like the golem. Moves, repeating: punch, wave, punch, slam, geysers.
+
+| Move | Warning | Damage | How to avoid |
+|---|---|---|---|
+| Punch | 0.6 s, "!" | ×1 (32) | Step aside or back |
+| Wave | 1.5 s, red ring from 4.5 to 10 m, white at its safe middle | ×2 (64) | Run **to** the Kraken, or out of the ring |
+| Slam | 1.3 s, red circle of 5.5 m | ×2.5 (80) | Leave the circle or roll as it lands |
+| Geysers | 1.2 s, red circle of 2.2 m under every hero within 14 m | ×1.5 (48) | Keep moving |
+
+- A target more than 6 m away gets geysers and waves in turn. So does one the Kraken can't get at, for example behind a rock; the golem uses its crystals then.
+- Bosses give up 26 m from home, other monsters 18 m.
+
+**After three reviews (2026-12-31):** art, gameplay and code. Offline hunting now pays gold and materials by the level-gap rule too, not only EXP. "Sell all" keeps epic materials. Bosses mark their moves with a bright edge.
+
+**Proposed, not built (the user decides):**
+- **Levels are quick:** Lv. 16 to 30 took about 13 minutes of steady hunting before the monsters got their present HP (not measured since). Above Lv. 15 a level could need `level × 100 × (1 + 0.2 × (level − 15))` EXP.
+- **First-kill Power has no level check:** a beginner near a strong party can collect it for every monster, up to +773 on the coast. It could be paid only for monsters at most 5 levels above the hero.
+- Uses for the new materials: upgrades beyond +10, the Tide Heart in a class 3 weapon.
+- Guild quests for the caves and the coast. A boss whose HP grows with the number of heroes. Gulls, small crabs that flee and fish shadows.
+
 - Kills and opened chests live in `PlayerData` (`kills`, `opened_chests`), ready for the save system.
 
 ### Online: MMO with zones (2026-12-28)
 
-**Decision (user, 2026-12-28):** THE FRONTIER is an online game played with other people: an MMO split into zones, about 30–50 players per channel. OW1–OW6 were built as single-player and are being moved to the server step by step.
+**Decision (user, 2026-12-28):** THE FRONTIER is an online game played with other people: an MMO split into zones. Since 2026-12-31: shared towns, own maps outside them (see [below](#online-mmo-with-zones-2026-12-28)). OW1–OW6 were built as single-player and are being moved to the server step by step.
 
 **Principle:** clients draw the game and send input; the server decides anything that has value (damage, rewards, items, saves).
 
@@ -305,7 +348,7 @@ The Crystal Caves' boss, Lv. 15, in the far south corner (1131, 30). Data: `data
 **ON2, built 2026-12-28:** the server builds `ForestRegion` and simulates every monster; clients show puppets (`scripts/net/remote_monsters.gd`). Heroes on the server are `scripts/net/net_hero.gd`.
 
 - The server checks each swing: rate, reach and the claimed targets.
-- **The boss online** is always there, respawns 5 minutes after dying and has no unlock condition, because one player's kills can't lock a shared boss. Offline rules are unchanged.
+- **The boss online** is always there, respawns 5 minutes after dying and has no unlock condition, because one member's kills can't lock a party's boss. Offline rules are unchanged.
 - **Chests** are per player.
 
 **ON3, built 2026-12-28:** accounts and heroes live in the server's SQLite database (`scripts/net/account_store.gd`). Offline play and `user://save.json` still exist separately; an offline hero can't be taken online.
@@ -323,15 +366,16 @@ The Crystal Caves' boss, Lv. 15, in the far south corner (1131, 30). Data: `data
 **ON4, built 2026-12-28:** chat and parties, `scripts/ui/social_hud.gd`; the rules run on the server in `scripts/net/net.gd`.
 
 - **Chat:** Enter to type, Enter to send, Esc to cancel; the hero stands still meanwhile. The button beside the box switches between everyone on the server (all zones) and the party. 120 characters, 5 messages (or invitations) per 10 seconds. Nothing is stored.
-- **Party:** up to 4. F6 lists the players in the same channel with Invite; an invitation lasts 30 seconds. The leader (👑) invites and removes; if the leader leaves, the next member leads. A party ends when one member is left, and a player who disconnects leaves it.
+- **Party:** up to 4. F6 lists the players in the same town with Invite; an invitation lasts 30 seconds. The leader (👑) invites and removes; if the leader leaves, the next member leads. A party ends when one member is left, and a player who disconnects leaves it.
 - **Shared reward (proposed, tune after playtests):** the party counts as one fighter against other players, so its members' damage is added up. That share is split equally between the members who fought or are within 50 m, and EXP gets +10% per extra member (two get 55% each, four get 32.5% each). Gold has no bonus. The level-gap rule then applies to each member separately. Quests and first-kill Power count for all of them if the party did enough damage.
 - **Before a public launch:** mute, report and a word filter for chat.
 
-**ON5, built 2026-12-28:** the server runs *rooms* (`scripts/net/room.gd`): one channel of one zone, each with its own physics world, heroes and monsters. Players only see, meet and fight others in the same room. Tests: `tests/zone_test.tscn` (offline), `tests/net_zone_test.tscn` (online).
+**ON5, built 2026-12-28:** the server runs *rooms* (`scripts/net/room.gd`): a town, or one hero's map of a zone, each with its own physics world, heroes and monsters. Players only see, meet and fight others in the same room. Tests: `tests/zone_test.tscn` (offline), `tests/net_zone_test.tscn` (online).
 
 - **Zones** are listed with their warps in `scripts/world/zones.gd`. Each has its own stretch of coordinates. `scenes/main.tscn` is the scene for every zone; `scripts/world/world.gd` swaps the town for the zone's region.
 - **Ravenfall and Blackwood stay one zone,** so walking from the fountain into the forest still has no loading screen.
 - **Crystal Caves** (`crystal_caves.gd`), the second zone: 23 monsters in 6 camps, the [Crystal Golem](#crystal-golem-built-2026-12-29) in its lair, 3 chests. The warp is deep in Blackwood, past the bat camp in the far south-east. No level is required.
+- **Greenwater Coast** (`greenwater_coast.gd`), the third zone, Lv. 16 to 30: see [Greenwater Coast](#greenwater-coast-built-2026-12-31).
 
 | Crystal Caves monster (starting values) | Level | HP | Power | EXP | Gold |
 |---|---|---|---|---|---|
@@ -342,9 +386,23 @@ The Crystal Caves' boss, Lv. 15, in the far south corner (1131, 30). Data: `data
 | Crystal Bear | 15 | 220 | 125 | 250 | 50 |
 
 - **Warps:** walk into the ring. Online the server checks the hero really stands there. Fainting in any zone leads back to the fountain, and a login always starts there.
-- **Channels:** 40 players each. When all channels of a zone are full, the server opens another. A hero goes to the channel of their party if it has room, else keeps the same number. F6 lists the channels; changing is only possible in town, so it's no way out of a fight. The Alpha Wolf lives in each channel separately.
 - **Across rooms:** chat to everyone and party chat work everywhere, and the party's HP bars show where a member is. Kills are shared only with members in the same room or who helped fight.
-- **Limits:** one server process holds at most 120 players. That number has not been load-tested.
+
+**Towns and own maps (user, 2026-12-31; replaces the shared channels):** in a town you meet everyone who is online there; outside, every hero has a map of their own, and nobody can take their monsters. Only a party meets outside.
+
+| Rule | Value |
+|---|---|
+| Town | One room for everyone, no limit for now. Channels, each with a limit, come later |
+| Outside | One map per hero and zone, with its own monsters and bosses |
+| Party | Everyone plays in the leader's map, up to 4. Joining or leaving outside moves the hero over at once, to the same spot |
+| The leader leaves | The next leader takes the map over; the others stay in their fight, the old leader goes to another one |
+| An empty map | Stands still and is kept 5 minutes, as long as a boss takes to return, so leaving and coming back doesn't revive a boss |
+
+- **No loading screen at the gate:** the server swaps the people and monsters round the hero while they walk. A town ends 3 m outside its wall for those who leave and at the wall for those who return.
+- New towns only need `"town"` with their bounds in `zones.gd`.
+- **Cost:** a map opens in 1.5 ms and takes about 1 MB (building one used to take 500 ms), because the colliders of a zone are worked out once and shared, and the server no longer builds monster models.
+- **Consequences:** the rules for sharing a kill between strangers (below) stay in the code but no longer come up, since strangers never share a map. A boss is fought alone or by up to 4.
+- **Not measured:** how many players one server holds. A full town sends everyone's position to everyone, which grows with the square of the crowd; that is what the channels are for.
 
 **Sharing a kill (user, 2026-12-28):** players may compete for the same monster; the reward follows the damage.
 
@@ -514,7 +572,7 @@ The weapon in the hero's hand follows the one worn. The beginner, common and rar
    - The trial is a quest at Captain Aldric from Lv. 30 on: defeat the Crystal Golem once, alone or with others. Claiming it brings the title, the outfit and stronger skills (`second` in `skills.gd`: about a third more damage, and most reach further, wider or last longer).
    - Rare weapons: Reinforced Sword, Ember Crescent (staff), Emerald Fangs, Warden's Axe, Greenheart Bow. ATK 90, +14 for each upgrade, Lv. 30. The smith forges one out of the job's first weapon, which hands its upgrades on, for 800 gold, 1 Golem Core and 10 Crystal Shards. The class doesn't matter for wearing it.
    - What a crowd costs is moving each point of a model by the bones, not the triangles drawn. Other players and NPCs therefore wear a mesh with half the points (`CharacterModel.simple`), made once per outfit in a thread. 40 heroes at the widest zoom, in ms per frame: class 1 16.5 → 15.5, class 2 17.3 → 16.0.
-4. CL4: zones, monsters and bosses for Lv. 16 to 50, then class 3 and epic weapons.
+4. CL4: zones, monsters and bosses for Lv. 16 to 50, then class 3 and epic weapons. Lv. 16 to 30 is built: [Greenwater Coast](#greenwater-coast-built-2026-12-31).
 5. CL5: the same for 50 to 80, class 4 outfits and legendary weapons.
 
 ### Planned, not started (2026-12-29)
@@ -532,7 +590,7 @@ Ideas only: nothing here is built or decided beyond what is written. New feature
 | Item | Why |
 |---|---|
 | Two real computers | Online play has only run on one computer; the slow connection was simulated (160 ms there and back, 2% loss) |
-| Load test | At most 2 people have fought together so far; a channel is meant to hold 40 |
+| Load test | At most 2 people have fought together so far; a town has no limit yet |
 | Password reset | There is no e-mail address on file, so a forgotten password loses the hero |
 | Database backups | All heroes are in one file |
 | Chat: mute, report, word filter | Players can't protect themselves from abuse |

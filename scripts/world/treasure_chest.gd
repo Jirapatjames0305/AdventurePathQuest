@@ -1,7 +1,7 @@
 class_name TreasureChest
 extends Node3D
 ## Wooden treasure chest with gold bands and a hinged lid. open() swings the
-## lid back (animated unless `instant`), revealing a glowing pile of coins.
+## lid back, revealing a glowing pile of coins.
 
 const WOOD := Color(0.48, 0.3, 0.16)
 const BAND := Color(0.92, 0.72, 0.28)
@@ -49,15 +49,12 @@ func _ready() -> void:
 	_box(Vector3(0.18, 0.22, 0.06), band, Vector3(0, 0.02, 0.83), _lid)
 
 
-func open(instant := false) -> void:
+func open() -> void:
 	if is_open:
 		return
 	is_open = true
 	_coins.visible = true
-	if instant:
-		_lid.rotation.x = -1.9
-	else:
-		create_tween().tween_property(_lid, "rotation:x", -1.9, 0.45).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	create_tween().tween_property(_lid, "rotation:x", -1.9, 0.45).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 
 
 func _material(color: Color, metallic := 0.0) -> StandardMaterial3D:

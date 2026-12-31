@@ -1,14 +1,14 @@
 extends "res://tests/net_test.gd"
-## Test for channels, skills and warps online, with a server that has one place per
-## channel and a second player. Shares its helpers with net_test.gd.
+## Test for towns, everyone's own maps, skills and warps online, with a second
+## player. Shares its helpers with net_test.gd.
 ## Run: Godot --headless res://tests/net_zone_test.tscn
 
 
 func _ready() -> void:
-	result_file = "user://test_channel_result.json"
+	result_file = "user://test_maps_result.json"
 	folder = "user://test_server_small"
 	address = "127.0.0.1:24598"
-	summary = "channels, skills and warps work through the server"
+	summary = "towns, own maps, skills and warps work through the server"
 	_clean()
 	await get_tree().process_frame
 	get_tree().current_scene = null  # so zone changes don't free this test
@@ -16,7 +16,7 @@ func _ready() -> void:
 	await _until(func() -> bool: return FileAccess.file_exists(folder + "/server.crt"), 20.0)
 	await _wait(1.0)
 	_check(await _join("Alice", "correct horse", true) == "", "should create an account: " + Net.last_error)
-	await _test_channels()
+	await _test_maps()
 	await _test_skills()
 	await _test_drops()
 	await _test_warp()
@@ -30,24 +30,55 @@ func _ready() -> void:
 	_finish()
 
 
-## This server has one place per channel.
-func _test_channels() -> void:
-	_spawn("res://tests/net_bot.tscn", "--channel")
+## Everyone meets in town. Outside each hero has a map of their own, unless they
+## are in a party.
+func _test_maps() -> void:
+	await _until(func() -> bool: return get_tree().current_scene is Node3D, 5.0)
+	_spawn("res://tests/net_bot.tscn", "--maps")
+	await _until(func() -> bool: return Net.players.size() == 1, 15.0)
+	_check(Net.players.size() == 1 and Net.monsters.is_empty(), "two players should meet in town, without monsters: %d, %d" % [Net.players.size(), Net.monsters.size()])
+	if not _ok:
+		return
+	await _wait(1.0)
+	var carol: int = Net.players.keys()[0]
+	var world := get_tree().current_scene
+	var hero: Player = get_tree().get_first_node_in_group("player")
+	var out := []
+	Net.chatted.connect(func(_channel: String, _name: String, text: String) -> void: out.append(text))
+	for i in 60:
+		if hero.global_position.x > 67.0:
+			break
+		hero.global_position.x += 0.2
+		await _wait(0.03)
+	await _until(func() -> bool: return Net.monsters.size() > 0, 3.0)
+	_check(Net.players.is_empty() and Net.monsters.size() == 48, "outside a hero should be alone with the monsters: %d, %d" % [Net.players.size(), Net.monsters.size()])
+	_check(get_tree().current_scene == world and hero.global_position.x > 65.0, "walking through the gate should not load anything")
+	await _until(func() -> bool: return "out" in out, 10.0)
+	var mine: int = Net.monsters.keys().min()
+	_check(Net.players.is_empty(), "another hero outside should not be visible")
+	Net.party_do("invite", carol)
+	await _until(func() -> bool: return Net.players.size() == 1, 5.0)
+	await _wait(0.5)
+	_check(Net.players.has(carol) and Net.monsters.keys().min() == mine, "a party member should come into the leader's map")
+	_check(get_tree().get_nodes_in_group("monster").size() == 48, "48 monsters should be drawn, not %d" % get_tree().get_nodes_in_group("monster").size())
+	await _wait(1.5)  # Carol looks round
+	Net.party_do("leave")
+	await _until(func() -> bool: return Net.players.is_empty(), 3.0)
+	await _wait(1.0)
+	_check(Net.players.is_empty() and Net.monsters.size() == 48 and Net.monsters.keys().min() != mine, "without the party the map is another one")
+	_check(get_tree().get_nodes_in_group("monster").size() == 48, "the other map's monsters should be gone")
 	await _until(func() -> bool: return FileAccess.file_exists(result_file), 10.0)
 	await _wait(0.2)
-	var carol: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(result_file))
-	_check(carol.get("channel") == 2.0 and carol.get("players") == 0.0 and carol.get("monsters", 0) > 40, "the next player should get a channel of their own: %s" % carol)
-	_check(Net.channel == 1 and Net.players.is_empty(), "players in another channel shouldn't be visible")
-	Net.ask_channels()
-	await _until(func() -> bool: return not Net.channels.is_empty(), 3.0)
-	_check(Net.channels == [[1, 1], [2, 1]], "both channels should be listed: %s" % [Net.channels])
-	Net.change_channel(2)
+	var seen: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(result_file))
+	_check(seen.town.players == 1.0 and seen.town.monsters == 0.0, "Carol should meet Alice in town: %s" % seen)
+	_check(seen.alone.players == 0.0 and seen.alone.monsters == 48.0 and int(seen.alone.first) != mine, "Carol should have a map of her own: %s" % seen)
+	_check(seen.party.players == 1.0 and int(seen.party.first) == mine, "Carol should be in Alice's map: %s" % seen)
+	_check(seen.after.players == 0.0 and int(seen.after.first) == mine, "who leads next should keep the map: %s" % seen)
+	Net.leave()
+	await _wait(1.0)
+	_check(await _join("Alice", "correct horse") == "", "should log in again: " + Net.last_error)
+	GameManager.goto_ravenfall()
 	await _wait(0.5)
-	_check(Net.channel == 1, "a full channel should refuse")
-	await _wait(4.0)
-	Net.change_channel(2)
-	await _until(func() -> bool: return Net.channel == 2 and get_tree().current_scene is Node3D, 5.0)
-	_check(Net.channel == 2 and Net.monsters.size() > 40, "should move to channel 2 once it has room")
 
 
 func _test_skills() -> void:

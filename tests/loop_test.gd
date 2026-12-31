@@ -113,10 +113,15 @@ func _ready() -> void:
 		printerr("[TEST] FAIL: 3 pelts should bring 36 gold, have %d" % p.gold)
 		ok = false
 	p.add_item(load("res://data/items/wolf_pelt.tres"))
+	p.add_item(load("res://data/items/tide_heart.tres"))
 	GameManager.act("sell")
 	GameManager.act("sell")
-	if p.gold != 1056 or p.inventory.size() != 1:
-		printerr("[TEST] FAIL: selling all should bring 20 gold once, have %d" % p.gold)
+	if p.gold != 1056 or p.inventory.size() != 2 or not p.has_item("tide_heart"):
+		printerr("[TEST] FAIL: selling all should bring 20 gold once and keep the epic, have %d" % p.gold)
+		ok = false
+	GameManager.act("sell", "tide_heart")
+	if p.gold != 1956 or p.has_item("tide_heart"):
+		printerr("[TEST] FAIL: an epic should sell on its own for 900, have %d" % p.gold)
 		ok = false
 
 	# --- Upgrades: the equipped weapon, for the exact price, up to +10 ---

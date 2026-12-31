@@ -73,17 +73,21 @@ func _ready() -> void:
 	_check(hoard.is_open and data.gold == gold + 150 and data.item_qty("elixir") == 1, "F should open the hoard")
 	await _press_f()
 	_check(data.gold == gold + 150, "a chest should pay out once")
+	var hoard_id := hoard.get_instance_id()
+	await _until(func() -> bool: return not is_instance_id_valid(hoard_id), 3.0)
+	_check(not is_instance_id_valid(hoard_id), "an opened chest should disappear")
 
 	# Both stay that way when the world is loaded again.
 	world.free()
 	world = load("res://scenes/main.tscn").instantiate()
 	add_child(world)
 	_check(world.get_node("ForestRegion")._boss == null, "a defeated boss should not come back")
-	for chest: WorldChest in get_tree().get_nodes_in_group("chest"):
-		_check(chest.is_open == (chest.id == "alpha_hoard"), "chest %s has the wrong state after a reload" % chest.id)
+	var left := get_tree().get_nodes_in_group("chest").map(func(chest: WorldChest) -> String: return chest.id)
+	_check(left.size() == ForestRegion.CHESTS.size() - 1 and "alpha_hoard" not in left, "only the opened chest should be gone after a reload: %s" % [left])
 
 	world.free()
 	await _test_golem()
+	await _test_kraken()
 
 	if _ok:
 		print("[TEST] PASS — lair unlock, boss moves and chests work")
@@ -137,6 +141,61 @@ func _test_golem() -> void:
 	var gold := data.gold
 	GameManager.act("chest", "golem_hoard")
 	_check(data.gold == gold + 300, "the golem's hoard should open once it is defeated")
+	world.free()
+
+
+## The Kraken: a slam to run from, and a wave that spares those close to it.
+func _test_kraken() -> void:
+	GameManager.zone = "coast"
+	GameManager.spawn = Vector3(3198, 1, -20)
+	var world: Node3D = load("res://scenes/main.tscn").instantiate()
+	add_child(world)
+	var hero: Player = world.get_node("Player")
+	var data := GameManager.player_data
+	var kraken: BossMonster = null
+	for other: Monster in get_tree().get_nodes_in_group("monster"):
+		if other.boss:
+			kraken = other
+		else:
+			other.free()
+	_check(kraken != null and kraken.data.display_name == "Kraken", "the Kraken should be in its cove without a condition")
+	var hit := kraken.data.hit_damage()
+	data.level = 30
+	kraken.take_hit(1, hero)
+	for spot in [[3.5, 0.0], [7.0, 2.0], [11.0, 0.0]]:
+		kraken.global_position = kraken._home
+		hero.global_position = kraken._home + Vector3(0, 0.8, spot[0])
+		data.hp = 1000
+		await _force(kraken, BossMonster.Move.WAVE)
+		_check(kraken._wave_mark.visible and not kraken._slam_mark.visible, "the wave should be marked as a ring")
+		await _until(func() -> bool: return kraken.state != Monster.State.WINDUP, 2.0)
+		_check(data.hp == 1000 - roundi(hit * spot[1]), "the wave at %s m left HP %d" % [spot[0], data.hp])
+		_check(not kraken._wave_mark.visible, "the ring should go once the wave has rolled")
+
+	# On a hero it can't get at, geysers and waves take turns.
+	kraken.global_position = kraken._home
+	hero.global_position = kraken._home + Vector3(0, 0.8, 8.0)
+	data.hp = 1000
+	await _force(kraken, BossMonster.Move.SPIKES)
+	await _until(func() -> bool: return kraken.state != Monster.State.WINDUP, 2.0)
+	hero.global_position = kraken.global_position + Vector3(0, 0.8, 8.0)
+	kraken._attack_wait = 0.0
+	await _until(func() -> bool: return kraken.state == Monster.State.WINDUP, 1.0)
+	_check(kraken._move == BossMonster.Move.WAVE, "a wave should follow the geysers")
+
+	# One held up closer by gets them too.
+	await _until(func() -> bool: return kraken.state != Monster.State.WINDUP, 2.0)
+	hero.global_position = kraken.global_position + Vector3(0, 0.8, 5.0)
+	kraken._attack_wait = 0.0
+	kraken._nearest = 0.0
+	kraken._nearest_at = Time.get_ticks_msec() - BossMonster.STUCK_MS - 1
+	await _until(func() -> bool: return kraken.state == Monster.State.WINDUP, 1.0)
+	_check(kraken._move in [BossMonster.Move.SPIKES, BossMonster.Move.WAVE], "a boss that is stuck should strike from where it is")
+	kraken.take_hit(99999, hero)
+	var gold := data.gold
+	GameManager.act("chest", "kraken_hoard")
+	_check(data.gold == gold + 500, "the Kraken's hoard should open once it is defeated")
+	world.free()
 
 
 ## Makes the boss start a given move now.

@@ -12,6 +12,8 @@ enum State { WANDER, CHASE, WINDUP, CHARGE, RETURN, DEAD }
 const AGGRO_RANGE := 7.0
 ## Gives up the chase this far from home.
 const LEASH := 18.0
+## Comes at least this near, or a big one would stay out of the hero's reach (2.4 m).
+const CLOSE := 2.1
 const WANDER_RADIUS := 3.0
 const WANDER_SPEED := 1.2
 const WINDUP_TIME := 0.6
@@ -26,6 +28,7 @@ const LAYER := 2
 
 var data: EnemyData
 var boss := false
+var leash := LEASH
 var hp := 0
 var state := State.WANDER
 ## Seconds from death until a new one appears. Offline the boss never comes back.
@@ -40,6 +43,7 @@ var _radius := 0.55
 var _home: Vector3
 var _goal: Vector3
 var _wait := 0.0
+var _asleep := 0.0
 var _windup_left := 0.0
 var _attack_wait := 0.0
 var _knockback := Vector3.ZERO
@@ -70,12 +74,6 @@ func _ready() -> void:
 	var size := 1.4 if boss else 1.0
 	var look: Dictionary = CreatureModel.KINDS[data.model]
 	_radius = look.get("radius", 1.0 if boss else 0.55)
-	_model = CreatureModel.new()
-	_model.kind = data.model
-	_model.scale = Vector3.ONE * size
-	if Net.is_server:
-		_model.process_mode = Node.PROCESS_MODE_DISABLED  # nobody watches it there
-	add_child(_model)
 	var cylinder := CylinderShape3D.new()
 	cylinder.radius = _radius
 	cylinder.height = 2.0
@@ -83,13 +81,19 @@ func _ready() -> void:
 	shape.shape = cylinder
 	shape.position.y = 1.0
 	add_child(shape)
-	_build_overhead(look.get("top", 1.6) * size * look.scale + 0.3)
-	if puppet:
-		_refresh_bar()
-	if Net.is_server:
+	if Net.is_server:  # nobody watches it there
+		set_process(false)
 		if boss:
 			respawn_time = BOSS_RESPAWN
 		Net.add_monster(self)
+		return
+	_model = CreatureModel.new()
+	_model.kind = data.model
+	_model.scale = Vector3.ONE * size
+	add_child(_model)
+	_build_overhead(look.get("top", 1.6) * size * look.scale + 0.3)
+	if puppet:
+		_refresh_bar()
 
 
 func _process(delta: float) -> void:
@@ -104,8 +108,13 @@ func _process(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if state == State.DEAD or puppet:
 		return
-	if state == State.WANDER and not _hero_within(SLEEP_RANGE):
-		return
+	if state == State.WANDER:
+		_asleep -= delta
+		if _asleep > 0.0:
+			return
+		if not _hero_within(SLEEP_RANGE):
+			_asleep = randf_range(0.4, 0.6)  # not every frame: the server has a map for everyone
+			return
 	if state == State.WANDER or state == State.CHASE:
 		_target = _pick_target()
 	var to_hero := _flat(_target.global_position - global_position) if is_instance_valid(_target) else Vector3.INF
@@ -133,7 +142,7 @@ func _pick_target() -> Node3D:
 	for hero in _heroes_here():
 		var distance := _flat(hero.global_position - global_position).length()
 		var damage: int = _damage_by.get(hero, 0)
-		if hero.fainted or distance > LEASH or damage == 0 and distance > AGGRO_RANGE and hero != _target:
+		if hero.fainted or distance > leash or damage == 0 and distance > AGGRO_RANGE and hero != _target:
 			continue
 		if damage > best_damage or damage == best_damage and distance < best_distance:
 			best = hero
@@ -143,8 +152,8 @@ func _pick_target() -> Node3D:
 
 
 ## The server runs several worlds at once; only heroes in this one count.
-func _heroes_here() -> Array[Node]:
-	return get_tree().get_nodes_in_group("hero").filter(func(hero: Node3D) -> bool: return hero.get_world_3d() == get_world_3d())
+func _heroes_here() -> Array:
+	return (get_viewport() as Room).heroes.values() if Net.is_server else get_tree().get_nodes_in_group("hero")
 
 
 func _hero_within(distance: float) -> bool:
@@ -173,11 +182,12 @@ func take_hit(damage: int, hero: Node3D) -> void:
 		state = State.CHASE
 
 
-## Shows something here and, on the server, on every player's screen.
+## Shows something here or, from the server, on every player's screen.
 func _tell(event: String, value: Variant = null) -> void:
-	show_event(event, value)
 	if Net.is_server:
 		Net.tell_monster(self, event, value)
+	else:
+		show_event(event, value)
 
 
 func show_event(event: String, value: Variant) -> void:
@@ -200,9 +210,7 @@ func show_event(event: String, value: Variant) -> void:
 			hp = value
 			_refresh_bar()
 		"die":
-			state = State.DEAD
-			remove_from_group("monster")
-			collision_layer = 0
+			_fall()
 			_alert.hide()
 			_bar.hide()
 			if _tag:
@@ -213,6 +221,12 @@ func show_event(event: String, value: Variant) -> void:
 			tween.tween_property(_model, "position:y", -2.5, 0.8).set_delay(1.2)
 			if puppet:
 				tween.tween_callback(queue_free)
+
+
+func _fall() -> void:
+	state = State.DEAD
+	remove_from_group("monster")
+	collision_layer = 0
 
 
 ## Cave monsters sound like their forest relatives, the Alpha like a wolf.
@@ -238,12 +252,12 @@ func _wander(delta: float) -> void:
 
 
 func _chase(to_hero: Vector3) -> void:
-	if _target == null or global_position.distance_to(_home) > LEASH:
+	if _target == null or global_position.distance_to(_home) > leash:
 		state = State.RETURN
 		collision_mask = 0  # walks straight home, never stuck behind a tree
 		return
 	_face(to_hero)
-	if to_hero.length() > _reach() * 0.85:
+	if to_hero.length() > minf(_reach() * 0.85, CLOSE):
 		velocity = to_hero.normalized() * _move_speed()
 	elif _attack_wait <= 0.0:
 		_start_attack()
@@ -271,7 +285,7 @@ func _wind_up(delta: float, to_hero: Vector3) -> void:
 
 func _land_attack(to_hero: Vector3) -> void:
 	_tell("attack")
-	if to_hero.length() < _reach() + 0.3 and global_basis.z.angle_to(to_hero) < STRIKE_HALF_ARC:
+	if _target in _heroes_here() and to_hero.length() < _reach() + 0.3 and global_basis.z.angle_to(to_hero) < STRIKE_HALF_ARC:
 		_target.take_hit(data.hit_damage())
 
 
@@ -286,13 +300,15 @@ func _return_home() -> void:
 	state = State.WANDER
 	collision_mask = 1 | LAYER
 	_damage_by.clear()
-	_tell("heal", data.max_hp)
+	hp = data.max_hp
+	_tell("heal", hp)
 	_goal = _home
 
 
 func _die() -> void:
 	_tell("die")
 	if Net.is_server:
+		_fall()
 		Net.reward_kill(self, _damage_by)
 	else:
 		for hero in _damage_by:
@@ -312,6 +328,8 @@ func _respawn() -> void:
 	monster.position = _home
 	monster.rotation.y = randf() * TAU
 	get_parent().add_child(monster)
+	if Net.is_server:
+		return
 	var full := monster._model.scale
 	monster._model.scale = full * 0.05
 	monster.create_tween().tween_property(monster._model, "scale", full, 0.4)

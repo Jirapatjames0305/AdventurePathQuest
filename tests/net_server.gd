@@ -7,19 +7,18 @@ extends Node
 ## Golem then waits for them in the caves, and three seconds there strike them down. The trial of class 2 is passed as soon as it is accepted.
 ## With "--small", "wolf_cull" gives level 30, what a first
 ## weapon upgrade costs and a still treant
-## that always drops its bark. With "-- --small" a channel holds one player.
+## that always drops its bark, and Alice and Carol first appear inside the town gate.
 
+var _small := "--small" in OS.get_cmdline_user_args()
+var _at_gate := ["Alice", "Carol"]
 var _party_kill := false
 var _in_caves := 0.0
 
 
 func _ready() -> void:
-	var small := "--small" in OS.get_cmdline_user_args()
-	if small:
-		Net.channel_size = 1
 	get_tree().set_deferred("current_scene", null)  # so the server keeps this scene
-	Net._start_server(24598 if small else 24599, "127.0.0.1", "user://test_server_small" if small else "user://test_server")
-	if small:
+	Net._start_server(24598 if _small else 24599, "127.0.0.1", "user://test_server_small" if _small else "user://test_server")
+	if _small:
 		return
 	var treant := Monster.create(load("res://data/enemies/treant_sapling.tres"))
 	treant.position = Vector3(6.5, 0, 0)
@@ -28,16 +27,28 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	for hero: NetHero in Net._heroes.values():
-		if hero.data.quests.get("wolf_cull", {}).get("state", 0) == QuestManager.State.ACTIVE and hero.data.level < 30 and Net.channel_size == 1:
+		if _small and Net.players[hero.peer].name in _at_gate:
+			_at_gate.erase(Net.players[hero.peer].name)
+			Net._put(hero, "ravenfall", Vector3(57, 1, 0))
+		if hero.data.quests.get("wolf_cull", {}).get("state", 0) == QuestManager.State.ACTIVE and hero.data.level < 30 and _small:
 			hero.data.level = 30
 			hero.data.gold += 100
 			hero.data.add_item(PlayerData.find_item("slime_gel"), 3)
+			for old: Monster in hero.room.monsters.values():  # the last player's
+				Net.tell_monster(old, "die", null)
+				old.queue_free()
 			var target := Monster.create(load("res://data/enemies/treant_sapling.tres"))
 			target.position = Vector3(6.5, 0, 0)
+			target.respawn_time = 9999.0
 			hero.room.add_child(target)
 			target.set_physics_process(false)
 			target.data.drops = {"treant_bark": 1.0}
-		if hero.party.size() == 2 and not _party_kill:
+			if hero.data.character_id == "beginner" and Net.players[hero.peer].name == "Robin":  # who must not hit both
+				var second := Monster.create(target.data)
+				second.position = Vector3(6.5, 0, -3)
+				hero.room.add_child(second)
+				second.set_physics_process(false)
+		if hero.party.size() == 2 and not _party_kill and not _small:
 			_party_kill = true
 			var treant := Monster.create(load("res://data/enemies/treant_sapling.tres"))
 			treant.position = Vector3(6.5, 0, 3)
@@ -47,7 +58,7 @@ func _process(delta: float) -> void:
 			GameManager.run_as(hero.data, QuestManager.record_kill.bind("Crystal Golem"))
 		if hero.data.quests.get("alpha_hunt", {}).get("state", 0) == QuestManager.State.ACTIVE:
 			hero.data.quests.erase("alpha_hunt")
-			Net._put(hero, hero.room, Vector3(262, 1, -92))
+			Net._put(hero, "ravenfall", Vector3(262, 1, -92))
 		if hero.room.zone == "caves" and not hero.fainted:
 			if _in_caves == 0.0:
 				for monster: Monster in hero.room.monsters.values():
@@ -59,4 +70,4 @@ func _process(delta: float) -> void:
 				hero.take_hit(9999)
 		if hero.data.quests.get("boar_trouble", {}).get("state", 0) == QuestManager.State.ACTIVE:
 			hero.data.quests.erase("boar_trouble")
-			hero.take_hit(20 if Net.channel_size == 1 else 9999)
+			hero.take_hit(20 if _small else 9999)

@@ -1,7 +1,7 @@
 extends Node
 ## Second player for net_test: joins, walks, fights, tries to cheat, leaves.
 ## With "-- --twice" it only tries to log in as player A, who is already playing.
-## With "-- --channel" it reports which channel it was put in, and leaves.
+## With "-- --maps" it leaves town after player A and joins their party outside.
 
 var result_file := "user://test_bot_result.json"
 
@@ -12,17 +12,8 @@ func _ready() -> void:
 	if "--twice" in OS.get_cmdline_user_args():
 		Net.join_server("127.0.0.1:24599", "alice", "correct horse")
 		return
-	if "--channel" in OS.get_cmdline_user_args():
-		result_file = "user://test_channel_result.json"
-		Net.join_server("127.0.0.1:24598", "Carol", "battery staple", true)
-		await Net.logged_in
-		Net.create_hero("beginner_sword", {})
-		await Net.joined
-		await _wait(1.0)
-		_report({"channel": Net.channel, "players": Net.players.size(), "monsters": Net.monsters.size()})
-		await _wait(3.0)
-		Net.leave()
-		get_tree().quit()
+	if "--maps" in OS.get_cmdline_user_args():
+		await _walk_out_and_meet()
 		return
 	Net.join_server("127.0.0.1:24599", "บอท_2", "battery staple", true)
 	await Net.logged_in
@@ -88,6 +79,52 @@ func _ready() -> void:
 	await _wait(0.5)
 	_report(result)
 	get_tree().quit()
+
+
+## Player A leaves town first. Reports who and what it saw at each point.
+func _walk_out_and_meet() -> void:
+	result_file = "user://test_maps_result.json"
+	get_tree().set_deferred("current_scene", null)  # the server sends us to the gate
+	Net.join_server("127.0.0.1:24598", "Carol", "battery staple", true)
+	await Net.logged_in
+	Net.create_hero("beginner_sword", {})
+	await Net.joined
+	var result := {}
+	await _until(func() -> bool: return Net.players.size() == 1)
+	result["town"] = _seen()
+	await _until(func() -> bool: return Net.players.is_empty())
+	var hero: Player = get_tree().get_first_node_in_group("player")
+	for i in 60:
+		if hero.global_position.x > 67.0:
+			break
+		hero.global_position.x += 0.2
+		await _wait(0.03)
+	await _until(func() -> bool: return Net.monsters.size() > 0)
+	await _wait(0.5)
+	result["alone"] = _seen()
+	Net.say("out", false)
+	await Net.party_invited
+	Net.party_do("accept")
+	await _until(func() -> bool: return Net.players.size() == 1)
+	await _wait(0.5)
+	result["party"] = _seen()
+	await _until(func() -> bool: return Net.party.is_empty())
+	await _wait(1.0)
+	result["after"] = _seen()
+	_report(result)
+	await _wait(1.0)
+	Net.leave()
+	get_tree().quit()
+
+
+func _seen() -> Dictionary:
+	return {"players": Net.players.size(), "monsters": Net.monsters.size(), "first": Net.monsters.keys().min()}
+
+
+func _until(done: Callable) -> void:
+	var end := Time.get_ticks_msec() + 15000
+	while not done.call() and Time.get_ticks_msec() < end:
+		await get_tree().process_frame
 
 
 func _report(result: Dictionary) -> void:

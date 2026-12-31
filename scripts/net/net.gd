@@ -18,9 +18,9 @@ signal party_changed
 signal party_invited(player_name: String)
 signal monster_event(id: int, event: String, value: Variant)
 
-const PROTOCOL := 16
+const PROTOCOL := 18
 const DEFAULT_PORT := 24565
-const MAX_PLAYERS := 120
+const MAX_PLAYERS := 4095  # the most ENet can take: no limit of our own yet
 const SEND_RATE := 15.0
 const NAME_LENGTH := 16
 ## Fastest legal movement (the dodge roll) plus some slack for lag.
@@ -29,6 +29,12 @@ const SPEED_SLACK := 3.0
 ## Monsters further away than this aren't sent to a player.
 const SIGHT := 50.0
 const MAX_TARGETS := 12
+## Who walks out of a town leaves its room this far outside, so nobody flickers
+## between two rooms in the gate.
+const GATE_SLACK := 3.0
+## An empty map is kept this long. As long as a boss takes to come back, or
+## leaving and returning would bring it back at once.
+const KEEP_MAP_MS := int(Monster.BOSS_RESPAWN * 1000)
 const REACH_SLACK := 2.0
 ## How far from a chest a player may open it, with slack for lag.
 const CHEST_REACH := 5.0
@@ -63,18 +69,15 @@ const ACTIONS := ["1H_Melee_Attack_Slice_Horizontal", "Dodge_Forward",
 	"2H_Melee_Attack_Spinning", "Jump_Full_Short",
 	"Bow_Shoot", "Bow_Fan", "Bow_Up"]
 
-## Everyone else in the same channel (client) or everyone (server): peer id -> {name, character,
+## Everyone else in the same room (client) or everyone (server): peer id -> {name, character,
 ## rank, weapon, look, position, yaw, anim, action_id, action_time}
 var players := {}
 ## Client: living monsters, id -> {enemy, position, yaw, hp, boss}
 var monsters := {}
 ## Client: our party, leader first: {id, name, level, hp, max_hp,
-## where}; `where` is empty for members in the same channel. Empty if none.
+## where}; `where` is empty for members in the same room. Empty if none.
 var party: Array = []
 var zone := "ravenfall"
-var channel := 1
-## Client: this zone's channels, [number, players] each. See ask_channels().
-var channels: Array = []
 ## Client: what the hero hunted while logged out, until it has been shown.
 var hunted := {}
 var last_error := ""
@@ -84,8 +87,6 @@ var online := false
 ## Server only
 var _heroes := {}  # peer id -> NetHero
 var _rooms: Array[Room] = []
-## A zone's channel is full with this many; then another one opens.
-var channel_size := 40
 var _next_monster := 1
 var _world: Node
 
@@ -132,6 +133,7 @@ func _process(delta: float) -> void:
 		_party_wait -= 1.0 / SEND_RATE
 		if _party_wait <= 0.0:
 			_party_wait = 0.5
+			_close_empty_maps()
 			for hero: NetHero in _heroes.values():
 				_send_party(hero)
 	else:
@@ -241,13 +243,11 @@ func _welcome(data: Dictionary, hunt: Dictionary) -> void:
 	joined.emit()
 
 
-## The server put our hero in a zone's channel: at login, through a warp, by
-## changing channel, or on waking up in town.
+## The server put our hero in a zone: at login, through a warp, or on waking up
+## in town.
 @rpc("authority", "reliable")
-func _entered(new_zone: String, new_channel: int, at: Vector3, moves: int) -> void:
+func _entered(new_zone: String, at: Vector3, moves: int) -> void:
 	zone = new_zone
-	channel = new_channel
-	channels = []
 	players.clear()
 	monsters.clear()
 	var first := _moves == 0
@@ -256,18 +256,12 @@ func _entered(new_zone: String, new_channel: int, at: Vector3, moves: int) -> vo
 		GameManager.goto_zone(zone, at)
 
 
-## The answer arrives in `channels`.
-func ask_channels() -> void:
-	_ask_channels.rpc_id(1)
-
-
+## Our hero walked on into another room of the same zone: through a town's gate,
+## or into or out of the party's map. The place stays, the people and monsters change.
 @rpc("authority", "reliable")
-func _channels(list: Array) -> void:
-	channels = list
-
-
-func change_channel(number: int) -> void:
-	_change_channel.rpc_id(1, number)
+func _switched() -> void:
+	players.clear()
+	monsters.clear()
 
 
 @rpc("authority", "reliable")
@@ -404,8 +398,10 @@ func _start_server(port: int, bind: String, folder: String) -> void:
 	_world = Node.new()
 	_world.name = "Rooms"
 	get_tree().root.add_child.call_deferred(_world)
-	for name_of_zone in Zones.ALL:
-		_open_room(name_of_zone)
+	Room.plan_all.call_deferred(_world)
+	for in_zone in Zones.ALL:
+		if Zones.ALL[in_zone].has("town"):
+			_open_room(in_zone, Room.TOWN)
 	print("[Net] Server listening on %s:%d" % [bind, port])
 
 
@@ -536,53 +532,73 @@ func _enter(id: int, hunt: Dictionary) -> void:
 	hero.account = account_id
 	hero.data = data
 	_heroes[id] = hero
-	_put(hero, _find_room(hero, "ravenfall"), Player.WAKE_SPAWN)
+	_put(hero, "ravenfall", Player.WAKE_SPAWN)
 	print("[Net] %s joined (%d online)" % [info.name, players.size()])
 
 
-## Opens another channel of a zone.
-func _open_room(in_zone: String) -> Room:
-	var number := 1
+## Whose room a hero at this place belongs in. A town is everyone's; outside,
+## every hero has a map of their own, and a party plays in its leader's.
+func _owner_of(hero: NetHero, in_zone: String, at: Vector3) -> int:
+	var from_town := hero.room and hero.room.owner_account == Room.TOWN
+	if Zones.is_town(in_zone, at, GATE_SLACK if from_town else 0.0):
+		return Room.TOWN
+	return hero.party[0].account if hero.party else hero.account
+
+
+func _find_room(in_zone: String, owner_account: int) -> Room:
 	for room in _rooms:
-		if room.zone == in_zone:
-			number += 1
-	var room := Room.new(in_zone, number)
+		if room.zone == in_zone and room.owner_account == owner_account:
+			return room
+	return _open_room(in_zone, owner_account)
+
+
+func _open_room(in_zone: String, owner_account: int) -> Room:
+	var room := Room.new(in_zone, owner_account)
 	_rooms.append(room)
 	_world.add_child(room)
-	print("[Net] Opened %s, channel %d" % [in_zone, number])
 	return room
 
 
-## The channel for a hero coming into a zone: where their party is, else the
-## same number as before, else the first with room.
-func _find_room(hero: NetHero, in_zone: String) -> Room:
-	var open := _rooms.filter(func(room: Room) -> bool: return room.zone == in_zone and room.heroes.size() < channel_size)
-	for member: NetHero in hero.party:
-		if member != hero and member.room in open:
-			return member.room
-	for room: Room in open:
-		if hero.room and room.channel == hero.room.channel:
-			return room
-	return open[0] if open else _open_room(in_zone)
+func _close_empty_maps() -> void:
+	for room in _rooms.duplicate():
+		if room.owner_account != Room.TOWN and room.heroes.is_empty() and Time.get_ticks_msec() - room.empty_since > KEEP_MAP_MS:
+			_rooms.erase(room)
+			room.queue_free()
 
 
-## Moves a hero into a room and tells everyone concerned.
-func _put(hero: NetHero, room: Room, at: Vector3) -> void:
-	_take_out(hero)
-	hero.room = room
+## Moves a hero to another place.
+func _put(hero: NetHero, in_zone: String, at: Vector3) -> void:
 	hero.moves += 1
 	var player: Dictionary = players[hero.peer]
 	player.position = at
 	player.anim = "Idle"
 	player.seen = Time.get_ticks_msec()
-	_entered.rpc_id(hero.peer, room.zone, room.channel, at, hero.moves)
+	_entered.rpc_id(hero.peer, in_zone, at, hero.moves)
+	_enter_room(hero, _find_room(in_zone, _owner_of(hero, in_zone, at)))
+
+
+## Puts a hero in the right room where they stand, if they aren't in it.
+func _settle(hero: NetHero) -> void:
+	var owner_account := _owner_of(hero, hero.room.zone, players[hero.peer].position)
+	if owner_account != hero.room.owner_account:
+		_switched.rpc_id(hero.peer)
+		_enter_room(hero, _find_room(hero.room.zone, owner_account))
+
+
+## Tells everyone concerned.
+func _enter_room(hero: NetHero, room: Room) -> void:
+	_take_out(hero)
+	hero.room = room
+	var player: Dictionary = players[hero.peer]
 	for other in room.heroes:
 		_player_joined.rpc_id(hero.peer, other, players[other])
 		_player_joined.rpc_id(other, hero.peer, player)
 	for id in room.monsters:
 		_monster_added.rpc_id(hero.peer, id, _monster_info(room.monsters[id]))
+	if room.heroes.is_empty():
+		room.set_awake(true)
 	room.heroes[hero.peer] = hero
-	hero.position = at
+	hero.position = player.position
 	room.add_child(hero)
 
 
@@ -591,39 +607,11 @@ func _take_out(hero: NetHero) -> void:
 		return
 	hero.room.remove_child(hero)
 	hero.room.heroes.erase(hero.peer)
+	if hero.room.heroes.is_empty():
+		hero.room.empty_since = Time.get_ticks_msec()
+		hero.room.set_awake(false)
 	for other in hero.room.heroes:
 		_player_left.rpc_id(other, hero.peer)
-
-
-@rpc("any_peer", "reliable")
-func _ask_channels() -> void:
-	var hero: NetHero = _heroes.get(multiplayer.get_remote_sender_id())
-	if hero:
-		var list := []
-		for room in _rooms:
-			if room.zone == hero.room.zone:
-				list.append([room.channel, room.heroes.size()])
-		_channels.rpc_id(hero.peer, list)
-
-
-## Only from town, so it's no way out of a fight.
-@rpc("any_peer", "reliable")
-func _change_channel(number: int) -> void:
-	var hero: NetHero = _heroes.get(multiplayer.get_remote_sender_id())
-	if not hero or hero.fainted or number == hero.room.channel:
-		return
-	if not hero.in_town():
-		_tell(hero, "You can only change channel in town")
-		return
-	for room in _rooms:
-		if room.zone == hero.room.zone and room.channel == number:
-			if room.heroes.size() >= channel_size:
-				_tell(hero, "Channel %d is full" % number)
-			elif not hero.may_talk():
-				_tell(hero, "You're changing channel too fast")
-			else:
-				_put(hero, room, Player.WAKE_SPAWN)
-			return
 
 
 func _may_try(address: String) -> bool:
@@ -686,7 +674,9 @@ func _report(moves: int, position: Vector3, yaw: float, anim: String, action_id:
 	hero.follow(position, rolled)
 	var warp := Zones.warp_at(hero.room.zone, position)
 	if warp:
-		_put(hero, _find_room(hero, warp.to), warp.arrive)
+		_put(hero, warp.to, warp.arrive)
+	else:
+		_settle(hero)
 
 
 @rpc("any_peer", "reliable")
@@ -742,13 +732,14 @@ func hurt_hero(hero: NetHero, damage: int) -> void:
 ## A fainted hero got up by the fountain.
 func wake_hero(hero: NetHero) -> void:
 	if hero.room.zone != "ravenfall":
-		_put(hero, _find_room(hero, "ravenfall"), Player.WAKE_SPAWN)
+		_put(hero, "ravenfall", Player.WAKE_SPAWN)
 		return
 	hero.global_position = Player.WAKE_SPAWN
 	var player: Dictionary = players[hero.peer]
 	player.position = Player.WAKE_SPAWN
 	player.anim = "Idle"
 	player.seen = Time.get_ticks_msec()
+	_settle(hero)
 
 
 ## Pays for a kill. A party counts as one fighter: its members' damage is added
@@ -817,9 +808,11 @@ func _party_do(action: String, id: int) -> void:
 				hero.inviter = null
 		"leave":
 			_leave_party(hero)
+			_settle(hero)
 		"remove":
 			if other and other != hero and hero.party and hero.party[0] == hero and other in hero.party:
 				_leave_party(other)
+				_settle(other)
 
 
 func _invite(hero: NetHero, other: NetHero) -> void:
@@ -855,13 +848,21 @@ func _accept(hero: NetHero) -> void:
 	for member: NetHero in hero.party:
 		_send_party(member)
 		_tell(member, "%s joined the party" % players[hero.peer].name)
+	_settle(hero)
 
 
-## The next member leads if the leader goes; a party of one is no party.
+## The next member leads if the leader goes; a party of one is no party. The
+## others stay where they are: the next leader takes over the leader's maps.
 func _leave_party(hero: NetHero) -> void:
 	var members := hero.party
 	if members.is_empty():
 		return
+	if members[0] == hero:
+		for room in _rooms:
+			if room.owner_account == hero.account:
+				room.owner_account = members[1].account
+			elif room.owner_account == members[1].account:
+				room.owner_account = hero.account
 	members.erase(hero)
 	hero.party = []
 	_party.rpc_id(hero.peer, [])
@@ -881,7 +882,7 @@ func _send_party(hero: NetHero) -> void:
 	if hero.party:
 		_party.rpc_id(hero.peer, hero.party.map(func(member: NetHero) -> Dictionary:
 			return {"id": member.peer, "name": players[member.peer].name, "level": member.data.level, "hp": member.data.hp, "max_hp": member.data.max_hp,
-				"where": "" if member.room == hero.room else "%s, channel %d" % [Zones.ALL[member.room.zone].name, member.room.channel]}))
+				"where": "" if member.room == hero.room else member.room.title()}))
 
 
 func _monster_info(monster: Monster) -> Dictionary:

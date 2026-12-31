@@ -13,3 +13,6 @@ export_presets.cfg
 *.db
 *.db-wal
 *.db-shm
+
+# Python
+__pycache__/
