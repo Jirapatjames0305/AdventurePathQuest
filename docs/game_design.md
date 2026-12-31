@@ -464,6 +464,47 @@ Code: `scripts/systems/sound.gd` (autoload `Sound`). Files: [assets.md](assets.m
 
 New sound: put `<name>.ogg` in `audio/sfx/` and call `Sound.play("<name>")` or `Sound.play_at("<name>", position)`. `tests/sound_test.tscn` fails if a file is missing.
 
+### Classes and weapons (draft 2026-12-31, not built)
+
+Asked for by the user: everyone starts without a job; class 1 at Lv. 10, class 2 at 30, class 3 at 50, class 4 at 70; levels end at 80 in Phase 1; the beginner wears a wooden club, a rusty sword or a rusty knife. Everything else here is a proposal.
+
+**The beginner** is called **Beginner** (chosen by the user; not "Novice", which is Ragnarok's word). No job on the creation screen, only the look. Class changes happen at Captain Aldric in the Guild Hall: at Lv. 10 the player picks one of the five jobs, for good; at 30, 50 and 70 a trial for that job's next class.
+
+| | Beginner (1) | Class 1 (10) | Class 2 (30) | Class 3 (50) | Class 4 (70) |
+|---|---|---|---|---|---|
+| Sword | Beginner | Knight | Vanguard | Highblade | Dawnblade |
+| Staff | Beginner | Mage | Runeweaver | Astromancer | Starcaller |
+| Dagger | Beginner | Rogue | Shadowblade | Nightstalker | Moonreaper |
+| Axe | Beginner | Barbarian | Ravager | Warbringer | Sunbreaker |
+| Bow | Beginner | Archer | Strider | Hawkeye | Skypiercer |
+| Outfit | to make, plain travel clothes | made | made | made | to make |
+| Skills | one plain blow (Q) at Lv. 3 | Q at 10, E at 15, R at 22 | stronger Q, E, R | again | again |
+| Weapons | the three beginner ones | common | rare | epic | legendary |
+
+**Weapons.** A job wears only its own kind, from the level of the class. Power without a weapon is 190 at Lv. 10, 390 at 30, 590 at 50 and 790 at 70.
+
+| Rarity | Lv. | ATK | Each upgrade | From |
+|---|---|---|---|---|
+| Beginner: Rusty Knife / Rusty Sword / Wooden Club | 1 | 5 / 7 / 9, the knife swings faster, the club slower | none | one of choice at the start, the others at the smith for a few gold |
+| Common | 10 | 30 | +8 | a gift at the class change, then the smith |
+| Rare | 30 | 90 | +14 | the smith, from monster materials |
+| Epic | 50 | 170 | +20 | zone bosses |
+| Legendary | 70 | 280 | +28 | the smith, from parts of several bosses |
+
+The weapon in the hero's hand follows the one worn, so the 18 weapon icons and the 3 beginner weapons need models. The Iron Sword becomes the Knight's common weapon and the Reinforced Sword the rare one.
+
+**What stands in the way**
+- Monsters end at Lv. 15. It takes about 50 kills to Lv. 10 and 430 to Lv. 30 (the best monster up to 2 levels above the hero), but then the level-gap rule leaves 10% of the EXP: over 3,000 kills from 30 to 50 and over 7,000 more to 80. Lv. 30 to 80 need new zones and monsters.
+- Outfits of class 2 and 3 are too heavy for a crowd (40 heroes in class 1 already take 16.3 of 16.6 ms): simpler models for heroes further away come first.
+- Heroes made so far already have a job. They keep it whatever their level.
+
+**Order**
+1. CL1: Beginner, the three beginner weapons, choice of job at Lv. 10, skill levels, level cap 80, server checks.
+2. CL2: the five common weapons, weapon kinds per job, the weapon in the hand.
+3. CL3: class 2 at Lv. 30 with rare weapons, simpler models at a distance.
+4. CL4: zones, monsters and bosses for Lv. 16 to 50, then class 3 and epic weapons.
+5. CL5: the same for 50 to 80, class 4 outfits and legendary weapons.
+
 ### Planned, not started (2026-12-29)
 
 Ideas only: nothing here is built or decided beyond what is written. New features are written down here first and built after the user agrees.

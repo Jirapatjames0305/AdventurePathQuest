@@ -14,8 +14,8 @@ const TURN_SPEED := 2.5
 ## Camera: position and what it looks at, for everyone, one hero and a face.
 const VIEWS := {
 	"all": [Vector3(0, 2.3, 8.2), Vector3(0, 0.75, 0)],
-	"hero": [Vector3(0, 1.7, 5.4), Vector3(0, 1.05, 0)],
-	"face": [Vector3(0, 2.0, 2.7), Vector3(0, 1.85, 0)],
+	"hero": [Vector3(0, 1.6, 5.4), Vector3(0, 0.95, 0)],
+	"face": [Vector3(0, 1.7, 2.9), Vector3(0, 1.58, 0)],
 }
 ## Look key -> title, and the names or colours to choose from.
 const CHOICES := {

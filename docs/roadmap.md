@@ -99,7 +99,7 @@ all tests. Not planned: outdoor light shafts, motion blur, realism.
 - [x] 4. Monsters modelled and animated in Blender: all 16 kinds — 2026-12-29
 - [x] 5. Caves: 4 kinds of pillars, rubble, rock walls, crystals that light the ground, 8 light shafts, standing stones round the lair — 2026-12-29
 - [x] 6. Town: streets, walls and roofs with real relief and moss, wood and cloth surfaces, timbered gables, new fountain and market stalls, street lamps, benches, flowers and lawns — 2026-12-31
-- [ ] 7. New heroes, dressed by what they wear. Done 2026-12-31: bare hero with 8 faces, 8 hairstyles and a choice of colours; 15 outfits (5 jobs with the new Archer, class 1 to 3) in slots; one skeleton with 25 clips, capes and robes that move; relaxed standing poses, one of its own for Mage and Archer; one shader for cloth, leather, metal and so on; creation screen, and a screen with the account's hero before entering. The game shows class 1 outfits, joined into one mesh each; townspeople have looks of their own. 40 heroes on the square, zoomed out to 20: 16.3 ms a frame, 2.7 of it for them, so close to the limit. Open: classes 2 and 3 and single pieces of equipment in the game, which need simpler models for heroes further away first (class 3 has twice the triangles)
+- [ ] 7. New heroes, dressed by what they wear. Done 2026-12-31: bare hero with 8 faces, 8 hairstyles and a choice of colours; 15 outfits (5 jobs with the new Archer, class 1 to 3) in slots; one skeleton with 25 clips, capes and robes that move; relaxed standing poses, one of its own for Mage and Archer; one shader for cloth, leather, metal and so on; creation screen, and a screen with the account's hero before entering. The game shows class 1 outfits, joined into one mesh each; townspeople have looks of their own. 40 heroes on the square, zoomed out to 20: 16.3 ms a frame, 2.7 of it for them, so close to the limit. Open: classes 2 and 3 and single pieces of equipment in the game, which need simpler models for heroes further away first (class 3 has twice the triangles) Restyled the same day after the look of Petit Planet, with the same clothes: 2.5 heads tall instead of 3.3, short slim limbs, big shoes, bigger eyes, a tiny nose, hair in smooth masses and a softer, less shiny finish (townspeople share the body and changed with it).
 
 ### UI in the style of a full-page inventory — 2026-12-31
 
@@ -117,7 +117,7 @@ Gameplay:
 
 Assets for these are prepared, see [assets.md](assets.md) (2026-12-29).
 
-- [ ] Weapons for every class in four rarities (icons of 18 new ones ready): stats, where they come from, and the look in the hero's hand
+- [ ] Classes and weapons: start as a Beginner, a job at Lv. 10, classes 2 to 4 at 30, 50 and 70, level cap 80, weapons in four rarities. Draft and order (CL1 to CL5): [game_design.md](game_design.md#classes-and-weapons-draft-2026-12-31-not-built)
 - [ ] A bundled font with Thai letters
 
 Before a public launch:

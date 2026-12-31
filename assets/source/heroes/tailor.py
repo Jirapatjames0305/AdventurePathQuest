@@ -1,6 +1,6 @@
 """Tools for the heroes: one bare body, and clothes, armour and weapons cut to its measure, one part per equipment slot.
 
-Metres before the game's 0.7 scale, Z up. The hero faces -Y (Godot's +Z); its left is +X. T-pose: arms along X, palms down.
+Metres before the game's 0.85 scale, Z up. The hero faces -Y (Godot's +Z); its left is +X. T-pose: arms along X, palms down.
 Colours are sRGB vertex colours. What a surface is made of (`mat`, see MATERIALS) goes into the alpha of its colour: the game has one shader for all
 (shaders/hero.gdshader), which adds weave, grain and strands, and tints skin, hair and eyes to the player's choice.
 Solids are closed, but for `fit`, which is an outer face with a rim. Joint names are those of the KayKit skeleton, so that its
@@ -22,8 +22,12 @@ MATERIALS = {"matte": (0.75, 0.0, 0.0), "metal": (0.32, 0.85, 0.0), "glow": (0.4
 CODES = {"cloth": 1, "skin": 2, "hair": 3, "eye": 4, "leather": 5, "fur": 6, "wood": 7, "metal": 8, "glow": 9, "matte": 16}      # sixteenths of the alpha
 EDGES = {"metal": .30, "wood": .16, "leather": .16, "matte": .10, "cloth": .06}      # how much lighter worn edges are
 GRIP = V((.915, 0, 1.392))  # the middle of what the left fist holds; it runs along Y
-# The head is drawn small and made this much larger at the very end (`grown`), with all that is worn on or round it: draw on the small one.
-HEAD = 1.16
+# Everything is drawn on a body of 3.3 heads. At the very end `grown` gives it the build the game shows, 2.5 heads: a big head, short slim limbs, big shoes.
+HEAD = 1.36              # the head, and all that is worn on or round it
+HELD = .85               # weapons, wings and what floats: made smaller, but not bent
+TALL = ((0, 0), (.13, .145), (.48, .36), (.82, .60), (1.20, .92), (1.50, 1.175), (1.60, 1.225))      # height as drawn -> as shown
+SLIM, ARM = .92, ((.20, .184), (.80, .60), (1.0, .79))       # the width of body and legs; how far out a place on the arm is
+SHOE = 1.22
 STRING = .20             # a bow's string is this far from the middle of the grip, towards the elbow
 ARROW, ARROW_WAY = (-.17, .25, 1.64), V((.36, .03, -.93)).normalized()      # the nock of the arrow that waits in the quiver, and where it points
 # Left side; the right one is mirrored. name -> (head, parent)
@@ -278,7 +282,7 @@ def pose(name):
         for n, (h, up) in JOINTS.items():
             k = n + (side if sided(n) else ""); 
             if k in M: continue
-            q = joint(k); pr = up and M[up + (side if sided(up) else "")]
+            q = rest(k); pr = up and M[up + (side if sided(up) else "")]
             a = POSES[name].get(k, (0, 0, 0)) if n != "knee" else [w / 2 for w in POSES[name].get("lowerleg" + side, (0, 0, 0))]
             M[k] = (pr if pr else Matrix.Identity(4)) @ Matrix.Translation(q) @ turn(*a) @ Matrix.Translation(-q)
     return M
@@ -291,7 +295,27 @@ def material(name):
     if light: t.links.new(g.outputs[0], b.inputs["Emission Color"]); b.inputs["Emission Strength"].default_value = light
     return m
 RAYS = [V((math.cos(i * 2.4) * math.sqrt(1 - z * z), math.sin(i * 2.4) * math.sqrt(1 - z * z), z)) for i in range(26) for z in [1 - (i + .5) / 26]]
-def grown(p, bone=None): bone = "head" if bone == "halo" else bone; k = lerp(1, HEAD, 1.0 if bone == "head" else ease(1.50, 1.62, p.z)); return V((p.x * k, p.y * k, 1.60 + (p.z - 1.60) * k if k > 1 and (bone == "head" or p.z > 1.60) else p.z))
+def steps(rows, x):
+    """Straight lines through rows of (x, y), going on beyond both ends, with their corners rounded."""
+    def at(x): (a, p), (b, q) = next((r for r in zip(rows, rows[1:]) if x < r[1][0]), rows[-2:]); return p + (q - p) * (x - a) / (b - a)
+    return (at(x - .03) + 2 * at(x) + at(x + .03)) / 4
+HANGS = {"wing": "wing", "wingtip": "wing", "float": "float", "handslot": "handslot", "shield": "handslot", "string": "handslot", "arrow": "arrow"}      # stiff things, and the joint they shrink towards
+NOCK = V((-.19, .26, 1.16))      # where the arrow in the quiver ends up: lower, under the big head
+def grown(p, bone=None):
+    """From the body as drawn to the one shown. bone: what the point is fixed to; None goes by place."""
+    if HEAD == 1: return V(p)        # body.blend stays as drawn
+    p = V(p); side = -1 if p.x < 0 else 1; x, y, z = abs(p.x), p.y, p.z; neck = steps(TALL, 1.60)
+    if bone in ("head", "halo", "plume"): return V((p.x * HEAD, y * HEAD, neck + (z - 1.60) * HEAD))
+    if bone in HANGS:
+        n = HANGS[bone]; a = V(JOINTS[n][0]); b = NOCK if n == "arrow" else grown(a, "hand" if n == "handslot" else None)
+        if side < 0 and sided(n): a.x, b.x = -a.x, -b.x
+        return b + (p - a) * HELD
+    arm = 1.0 if bone in ("upperarm", "lowerarm", "hand") else ease(1.0, 1.2, z); up = lerp(1, 0, 1.0 if bone in ("upperarm", "lowerarm", "hand") else 1 - ease(1.50, 1.62, z))
+    X = lerp(x * SLIM, steps(ARM, x) if x > .23 else x * SLIM, arm); Y = y * lerp(SLIM, .86, arm * ease(.15, .30, x)); Z = steps(TALL, min(z, 1.60)) + max(z - 1.60, 0) * lerp(.85, HEAD, up)
+    X, Y = lerp(X, x * HEAD, up), lerp(Y, y * HEAD, up)
+    if z < .90:          # legs: slim, but for the shoes
+        w = 1.0 if bone in ("upperleg", "lowerleg", "knee", "foot") else (1 - ease(.74, .90, z)) * (1 - ease(.17, .28, math.hypot(x - .118, y))); k = lerp(SHOE, SLIM, ease(.10, .24, z)); X, Y = lerp(X, .118 * SLIM + (x - .118) * k, w), lerp(Y, y * k, w)
+    return V((X * side, Y, Z))
 def make(part, body=None, dark=.50):
     """Part -> Blender object, with the head at its real size. Folds and undersides are darkened by looking how much sky each point sees."""
     if part.slot in ("main", "off"): part.B = [b if b in ("shield", "string", "arrow", "chest") else "handslot" for b in part.B]     # the clips turn weapons apart from the hand
@@ -329,13 +353,12 @@ def make(part, body=None, dark=.50):
         for n, x in w.items():
             if x > .002: o.vertex_groups[n].add([i], x, "REPLACE")
     if part.hides: o["hides"] = ",".join(part.hides)
-    if part.slot not in ("main", "off"):
-        for v, b in zip(me.vertices, part.B): v.co = grown(v.co, b)
+    for v, b in zip(me.vertices, part.B): v.co = grown(v.co, "arrow" if part.slot in ("main", "off") and b == "chest" else b)      # a quiver goes with its arrow
     return o
 def triangles(o): return sum(len(f.vertices) - 2 for f in o.data.polygons)
 def rest(b):
-    """Where a bone begins once the head has its real size."""
-    return joint(b) if b == "arrow" else grown(joint(b), "head" if b in ("plume", "halo") else None)
+    """Where a bone begins on the body the game shows."""
+    n = b.partition(".")[0]; return grown(joint(b), "hand" if n == "hand" else n if n in HANGS or n in ("plume", "halo") else None)
 def skeleton():
     """The bones all parts and clips share. None is turned at rest: a bone's turn is how far it has left the T-pose."""
     arm = bpy.data.objects.new("Skeleton", bpy.data.armatures.new("Skeleton")); bpy.context.collection.objects.link(arm); bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode="EDIT")

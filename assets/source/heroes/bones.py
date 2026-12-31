@@ -21,8 +21,8 @@ CLIPS.update({n: (0, s) for n, s in zip(SHOTS, (.7, .6, 1.0))}); RELEASE = .45  
 RELAX = {"Idle": (.20, .24, .5), "2H_Melee_Idle": (.5, .5, 1), "Walking_A": (.45, .40, 1), "Running_A": (.62, .55, 1), "Running_B": (.62, .55, 1)}
 FPS = 30
 KAYKIT = os.path.join(HERE, "..", "..", "characters", "kaykit_adventurers", "Knight.glb")
-LEGS = .82 / .52        # our hip joint above the ground, and KayKit's
-JUMP = .7 / .75         # the scales in the game, KayKit's and ours: a jump stays as high as it was
+LEGS = rest("upperleg.l").z / .52        # our hip joint above the ground, and KayKit's
+JUMP = .7 / .85         # the scales in the game, KayKit's and ours: a jump stays as high as it was
 BONES = [n + s for n in JOINTS for s in ((".l", ".r") if sided(n) else ("",))]
 REST = {b: rest(b) for b in BONES}
 def parent(b): n, _, s = b.partition("."); up = JOINTS[n][1]; return up and (up + "." + s if sided(up) else up)
@@ -73,22 +73,22 @@ def reach(root, goal, a, b, pole, x):
     return along(elbow - root), along(end - elbow)
 def shot(idle, legs, high, tip, n=27):
     """Reach over the shoulder, nock, draw, let go, and back to standing. Returns frames like read()'s; the fourth value is where string and arrow are."""
-    frames = []; way = V((0, -math.cos(math.radians(high)), math.sin(math.radians(high)))); over = Matrix.Rotation(math.radians(tip), 3, way); up = over @ V((0, 0, 1)); up = (up - way * up.dot(way)).normalized(); long = [(joint(b) - joint(a)).length for a, b in (("upperarm.l", "lowerarm.l"), ("lowerarm.l", "hand.l"), ("hand.l", "handslot.l"))]
+    frames = []; way = V((0, -math.cos(math.radians(high)), math.sin(math.radians(high)))); over = Matrix.Rotation(math.radians(tip), 3, way); up = over @ V((0, 0, 1)); up = (up - way * up.dot(way)).normalized(); long = [(REST[b] - REST[a]).length for a, b in (("upperarm.l", "lowerarm.l"), ("lowerarm.l", "hand.l"), ("hand.l", "handslot.l"))]
     for i in range(n):
         t = i / (n - 1); on = ease(0, .16, t) * (1 - ease(.72, 1, t)); R = {}
         for b in legs: R[b] = idle[b].to_quaternion().slerp(legs[b].to_quaternion(), on).to_matrix() if b in idle else legs[b]
         lean = turn(x=0).to_3x3() if not high else Matrix.Rotation(math.radians(-high * .35), 3, V((1, 0, 0)))
         for b, yaw in (("spine", -58), ("chest", -72)): R[b] = idle[b].to_quaternion().slerp((lean @ turn(z=yaw).to_3x3()).to_quaternion(), on).to_matrix()
         R["head"] = idle["head"].to_quaternion().slerp((Matrix.Rotation(math.radians(-high * .7), 3, V((1, 0, 0))) @ turn(z=-10).to_3x3()).to_quaternion(), on).to_matrix()
-        M = place(R, REST["hips"]); L, S = M["chest"] @ joint("upperarm.l"), M["chest"] @ joint("upperarm.r")
-        hand = frame(way, -up); gripped = V((GRIP.x - .80, 0, GRIP.z - 1.42)); wrist = L + way * (sum(long[:2]) * .985) - V((0, 0, .02)); bow = wrist + hand @ gripped
+        M = place(R, REST["hips"]); L, S = M["chest"] @ REST["upperarm.l"], M["chest"] @ REST["upperarm.r"]
+        hand = frame(way, -up); gripped = REST["handslot.l"] - REST["hand.l"]; wrist = L + way * (sum(long[:2]) * .985) - V((0, 0, .02)); bow = wrist + hand @ gripped
         a, b = reach(L, wrist, long[0], long[1], V((0, .2, -1)), 1); left = {"upperarm.l": a, "lowerarm.l": b, "hand.l": hand, "handslot.l": hand}
         # the right hand: quiver -> string -> cheek. The arrow lies on the fist, not in the arm
-        quiver = M["chest"] @ V(ARROW); nocked = bow - way * STRING + up * .075; pulled = bow - way * .62 + up * .13;
+        quiver = M["chest"] @ REST["arrow"]; nocked = bow - way * STRING * HELD + up * .064; pulled = bow - way * .47 + up * .02;
         draw = ease(.32, RELEASE - .03, t); fetch = ease(.17, .30, t)
         pinch = quiver.lerp(nocked, fetch) + V((0, 0, .10 * math.sin(math.pi * fetch))) if t < .31 else nocked.lerp(pulled, draw); after = ease(RELEASE, RELEASE + .10, t); pinch = pinch if t <= RELEASE else pulled - way * .10 * after + up * .02 * after
-        point = (M["chest"].to_3x3() @ ARROW_WAY).lerp((bow + up * .075 - pinch).normalized() if fetch == 1 and t <= RELEASE else way, fetch).normalized(); fingers = frame(-point, -up) if fetch > .5 else frame(-(M["chest"].to_3x3() @ V((0, .55, .25))).lerp(way, fetch * 2), -up)
-        wrist = pinch - fingers @ V((-(GRIP.x - .80), 0, GRIP.z - 1.42)); a, b = reach(S, wrist, long[0], long[1], M["chest"].to_3x3() @ V((-1, .25, .35)), -1); right = {"upperarm.r": a, "lowerarm.r": b, "hand.r": fingers, "handslot.r": fingers}
+        point = (M["chest"].to_3x3() @ ARROW_WAY).lerp((bow + up * .064 - pinch).normalized() if fetch == 1 and t <= RELEASE else way, fetch).normalized(); fingers = frame(-point, -up) if fetch > .5 else frame(-(M["chest"].to_3x3() @ V((0, .55, .25))).lerp(way, fetch * 2), -up)
+        wrist = pinch - fingers @ (REST["handslot.r"] - REST["hand.r"]); a, b = reach(S, wrist, long[0], long[1], M["chest"].to_3x3() @ V((-1, .25, .35)), -1); right = {"upperarm.r": a, "lowerarm.r": b, "hand.r": fingers, "handslot.r": fingers}
         for b, q in {**left, **right}.items(): R[b] = idle[b].to_quaternion().slerp(q.to_quaternion(), on).to_matrix()
         held = {}
         if .17 <= t <= RELEASE: held["arrow"] = (pinch, ARROW_WAY.rotation_difference(point).to_matrix())
@@ -122,7 +122,7 @@ class Skinned:
         """A hero on his back is turned about his feet until his back or head touches the ground too: our legs are longer than KayKit's."""
         w = ease(.35, .75, 1 - (R["chest"] @ V((0, 0, 1))).z)
         if not w: return R, at
-        top, a, b = s.P[:, 2] > 1.0, -35.0, 35.0
+        top, a, b = s.P[:, 2] > .75, -35.0, 35.0
         def gap(q): h = s.heights(place({k: tilt(q) @ m for k, m in R.items()}, at)); return h[top].min() - h[~top].min()
         tilt = lambda q: turn(x=q).to_3x3(); down = gap(a) > gap(b)
         for _ in range(12): m = (a + b) / 2; a, b = (m, b) if (gap(m) > 0) == down else (a, m)
@@ -143,10 +143,10 @@ def flat(M):
     d = M.to_3x3() @ V((0, 1, 0)); return Matrix.Rotation(math.atan2(-d.x, d.y), 3, "Z") if math.hypot(d.x, d.y) > .3 else Matrix.Identity(3)
 def solids(M, side):
     """Balls the cloth must not enter: (middle, radius)."""
-    out = [(M["hips"] @ V((0, .0, .88)), .20), (M["spine"] @ V((0, 0, 1.05)), .19), (M["chest"] @ V((0, 0, 1.30)), .20)]
+    out = [(M[b] @ grown((0, 0, z)), r) for b, z, r in (("hips", .88, .185), ("spine", 1.05, .175), ("chest", 1.30, .185))]
     for s, x in ((".l", .115), (".r", -.115)):
-        out += [(M["upperleg" + s] @ V((x, 0, z)), r + (.075 if side < 0 else 0)) for z, r in ((.74, .15), (.65, .145), (.56, .135))] + [(M["lowerleg" + s] @ V((x, 0, z)), r + (.075 if side < 0 else 0)) for z, r in ((.48, .125), (.40, .13), (.32, .13), (.24, .115), (.15, .11))]
-        out.append((M["foot" + s] @ V((x, .02 if side > 0 else -.08, .06)), .10))
+        out += [(M["upperleg" + s] @ grown((x, 0, z)), r * SLIM + (.075 if side < 0 else 0)) for z, r in ((.74, .15), (.65, .145), (.56, .135))] + [(M["lowerleg" + s] @ grown((x, 0, z)), r * SLIM + (.075 if side < 0 else 0)) for z, r in ((.48, .125), (.40, .13), (.32, .13), (.24, .115), (.15, .11))]
+        out.append((M["foot" + s] @ grown((x, .02 if side > 0 else -.08, .06)), .12))
     return out
 def keep_out(p, q, balls, turn_, side):
     """Pushes the lower end q of a piece of cloth, held at p, out of all balls: to the back or front of hips turned by turn_."""
@@ -164,7 +164,7 @@ def cloth(poses, speed, loop, seconds):
     """Adds the turns of the chains to every pose [(R, M)]."""
     n = len(poses); dt = (seconds or (n - 1) / FPS) / (n - 1) / STEPS; pace = dt * 120; tour = [(i, k) for i in range(n - 1) for k in range(STEPS)] if loop else [(i, k) for i in range(n) for k in range(STEPS)]; rounds = 5 if loop else 1
     for name, (bones, end, stiff, weight, wind, side) in CHAINS.items():
-        pts = [REST[b] for b in bones] + [grown(V(end))]; long = [(b - a).length for a, b in zip(pts, pts[1:])]; up = parent(bones[0]); P = old = was = None
+        pts = [REST[b] for b in bones] + [grown(end, "plume" if name == "plume" else None)]; long = [(b - a).length for a, b in zip(pts, pts[1:])]; up = parent(bones[0]); P = old = was = None
         for lap in range(rounds):
             for i, k in ([(0, 0)] * 90 if lap == 0 else []) + tour:
                 j = min(i + 1, n - 1); t = k / STEPS; A, B = poses[i][1], poses[j][1]
@@ -172,7 +172,7 @@ def cloth(poses, speed, loop, seconds):
                 U = mid(up); balls = ([(x[0].lerp(y[0], t), x[1]) for x, y in zip(poses[i][2 + (side < 0)], poses[j][2 + (side < 0)])] if side else []); face = flat(mid("hips"))
                 if name == "cape": balls += [(x.lerp(y, t) - face @ V((0, .25, 0)), .25 + ROBE) for x, y in zip(poses[i][4]["train"], poses[j][4]["train"])]      # and not the robe under it
                 if P is None: P = [U @ p for p in pts]; old = [p.copy() for p in P]
-                way = flat(U); q = Matrix.Identity(3) if was is None else Matrix.Identity(3).to_quaternion().slerp((way @ was.transposed()).to_quaternion(), CARRY).to_matrix(); c = U @ V((0, 0, 1.2)); P, old, was = [c + q @ (p - c) for p in P], [c + q @ (p - c) for p in old], way
+                way = flat(U); q = Matrix.Identity(3) if was is None else Matrix.Identity(3).to_quaternion().slerp((way @ was.transposed()).to_quaternion(), CARRY).to_matrix(); c = U @ grown((0, 0, 1.2)); P, old, was = [c + q @ (p - c) for p in P], [c + q @ (p - c) for p in old], way
                 T = U.to_3x3(); new = [U @ pts[0]]; phase = math.tau * (i + t) / max(n - 1, 1) * max(1, round((n - 1) / FPS * 2.2))
                 for q in range(1, len(pts)):
                     v = (P[q] - old[q]) * .955 ** pace; v *= min(1, FAST * dt / max(v.length, 1e-9)); blow = face @ V((.18 * math.sin(phase + q), 1, .10 * math.sin(phase * 2 + 1.3 * q))) * speed * wind * 1.7
@@ -189,13 +189,14 @@ def cloth(poses, speed, loop, seconds):
                 old, P = P, new
         if loop:
             for b in bones: poses[-1][0][b] = poses[0][0][b].copy()
-        if side: clear(poses, loop, name, bones, pts, long, side)
-def clear(poses, loop, name, bones, pts, long, side):
+        if side: clear(poses, loop, name, bones, pts, long, side, end)
+def clear(poses, loop, name, bones, pts, long, side, end):
     """The last word: turns each piece of cloth outwards by what it lacks to pass the skin (with the armour on it), and the cape the robe and the hands too.
     What a frame needs is given to its neighbours as well and then smoothed, so that nothing jumps."""
     n = len(poses); up = parent(bones[0]); hold = []; wide = .46 if name == "cape" else .17; plates = {"apron": .14, "train": .06, "cape": .11}[name]; names = [up, *bones]; stands = min(M["hips"][2][2] for _, M, *_ in poses) > .3
     line = [a.lerp(b, w) for a, b in zip(pts, pts[1:]) for w in (0, .25, .5, .75)] + [pts[-1], pts[-2].lerp(pts[-1], REACH)]; rest = np.array([[*p, 1] for p in line])      # the cloth bends softly, its bones do not
-    W = np.array([[w.get(b, 0) for b in names] for w in (drape(p, name, ".l") for p in line)])
+    drawn = [V(JOINTS[b][0]) for b in bones] + [V(end)]; drawn = [a.lerp(b, w) for a, b in zip(drawn, drawn[1:]) for w in (0, .25, .5, .75)] + [drawn[-1], drawn[-2].lerp(drawn[-1], REACH)]
+    W = np.array([[w.get(b, 0) for b in names] for w in (drape(p, name, ".l") for p in drawn)])
     for R, M, _, _, more in poses:
         H = np.array(M["hips"].to_3x3()); upright = ease(.5, .8, H[2, 2]) if side > 0 else 1.0; things = [(more["legs"], plates, 1)]
         if name == "cape": things += [(np.array([p + M["hips"].to_3x3() @ V((x, 0, 0)) for p in more["train"] for x in (-.3, -.15, 0, .15, .3)]), .10, 1), (more["hands"], .05, 0)]
@@ -215,7 +216,7 @@ def clear(poses, loop, name, bones, pts, long, side):
                     a = float((np.arctan2(side * w[ok, 1], -w[ok, 2]) + np.arcsin(m / far[ok]) - np.interp(far[ok], r, have)).max())
                     need = max(need, a if always else a * (1 - ease(.5, .9, a)))      # a hand far behind the back goes through all the same
             if last and name == "cape" and stands:        # nor does its hem go into the ground
-                R, M, *_ = poses[i]; X = M["hips"].to_3x3() @ V((1, 0, 0)); hem = [R[b] @ (V((x, .43, .13)) - pts[q]) for x in (-.55, 0, .55)]; foot = (H @ p)[2]
+                R, M, *_ = poses[i]; X = M["hips"].to_3x3() @ V((1, 0, 0)); hem = [R[b] @ (grown((x, .43, .13)) - pts[q]) for x in (-.55, 0, .55)]; foot = (H @ p)[2]
                 need = max(need, next((a for a in np.arange(0, 1.2, .05) if foot + min((Matrix.Rotation(a, 3, X) @ h).z for h in hem) > -.02), 0))
             lack.append(min(need, 1.2) * upright)
         def near(f, k): return [f([lack[(i + j) % (n - 1)] if loop else lack[min(max(i + j, 0), n - 1)] for j in range(-k, k + 1)]) for i in range(n)]
@@ -224,9 +225,10 @@ def clear(poses, loop, name, bones, pts, long, side):
     if name == "train":
         for i, p in enumerate(poses): p[4]["train"] = [V(hold[i][0] @ c) for c in hang(i)[1][1:]]
 # what is stiff and stands behind the hero -> the points of it that would touch the ground first when he lies on his back
-BEHIND = {"halo": [(math.sin(a) * r, .53, 1.90 + math.cos(a) * r) for a, r in ((math.tau * k / 12, .92 if k in (0, 1, 2, 3, 9, 10, 11) else .58) for k in range(12))],
+BEHIND = {"halo": [(math.sin(a) * r / 1.16, .457, 1.86 + math.cos(a) * r / 1.16) for a, r in ((math.tau * k / 12, .92 if k in (0, 1, 2, 3, 9, 10, 11) else .58) for k in range(12))],
           "float": [(math.sin(a) * r, .44, 1.80 + math.cos(a) * r) for a, r in ((math.tau * k / 16, .82 if 4 < k < 12 else 1.12) for k in range(16))],
           "wing.l": [(.12, .32, .80), (.5, .42, 1.1), (.9, .45, 1.3), (1.2, .45, 1.85), (.46, .38, 1.80)], "wing.r": [(-.12, .32, .80), (-.5, .42, 1.1), (-.9, .45, 1.3), (-1.2, .45, 1.85), (-.46, .38, 1.80)]}
+BEHIND = {b: [grown(p, b.partition(".")[0]) for p in rim] for b, rim in BEHIND.items()}
 def upright(poses, loop):
     """Turns a shield in its own plane until its tip points down, unless he lies."""
     f = math.radians(28); n = V((0, -math.cos(f), math.sin(f))); up = Matrix.Rotation(math.radians(-20), 3, n) @ V((-1, 0, 0)); turns = []; N = len(poses)

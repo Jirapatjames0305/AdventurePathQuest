@@ -27,8 +27,8 @@ def sculpt():
     for i, r in enumerate((.026, .020, .019, .018, .016)): s.add(clay.ball((.084 + .0245 * i + .003 * (i > 0), -.160 + .009 * i * i * .35, .026), (r * .85, r * 1.45, r * 1.1)), "feet", .008)
     def h(c, r, rot=(0, 0, 0), p=2): return clay.ball((c[0] * SMALL, c[1] * SMALL, up(c[2])), [q * SMALL for q in r], rot, p)
     s.add(h((0, .012, 1.925), (.286, .290, .300), p=2.15), "head", .05)
-    s.add([h((0, -.055, 1.770), (.200, .205, .150)), h((0, -.14, 1.685), (.092, .105, .085))], "head", .10)
-    s.add(h((0, -.305, 1.785), (.021, .026, .020)), "head", .03)
+    s.add([h((0, -.035, 1.785), (.268, .238, .182)), h((0, -.11, 1.700), (.155, .135, .095))], "head", .10)
+    s.add(h((0, -.288, 1.765), (.012, .016, .011)), "head", .02)
     s.add(h((.290, .018, 1.825), (.026, .048, .072), (0, 12, -14)), "head", .02).cut(h((.324, -.004, 1.826), (.016, .028, .046), (0, 12, -14)), .012)
     s.cut(clay.ball((0, 0, -.06), (2, 2, .064)), .004)
     return s
@@ -93,6 +93,7 @@ class Face:
         def arc(u, p): return max(0.0, 1 - abs(u) ** p) ** (1 / p)
         def over(u): q = max(-1, min(1, u)); return tilt * q / 2 + top * arc(q - lean * (1 - q * q) * .5, round[0])
         def below(u): q = max(-1, min(1, u)); return tilt * q / 2 - low * arc(q + .1 * (1 - q * q), round[1])
+        x, z, w, top, low, iris = x + .006, z - .022, w * 1.10, top * 1.16, low * 1.14, (iris[0] * 1.26, iris[1] * 1.30)
         U = [-math.cos(math.pi * i / 16) for i in range(17)]; cx, cz = look; rx, rz = iris; mid_z = (over(0) + below(0)) / 2
         for side in (1, -1):
             s.side, s.eye = side, V((x, z))
@@ -110,7 +111,7 @@ class Face:
             if crease:
                 B = [(u * w * 1.04, over(u) + t + crease * (.30 + .70 * arc(u * .97, 2)), .0025) for u, t in zip(L, thick)]
                 s.grid([[(q[0], q[1] - .004, .0028) for q in b[:15]], B], lambda i, j: shade(shadow or blend(TONE, BLUSH, .22), lid + .05 - (.05 if i else 0)), "skin")
-                s.stroke([(q[0], q[1], .0032 * (.25 + .75 * arc(u, 2))) for q, u in list(zip(B, L))[::2]], shade(TONE, .66), lift=.0035, k=1)
+                s.stroke([(q[0], q[1], .0032 * (.25 + .75 * arc(u, 2))) for q, u in list(zip(B, L))[::2]], shade(TONE, .82), lift=.0035, k=1)
         s.side, s.eye = 1, V((0, 0))
     def brows(s, points, color=.60, lift=.004, other=None):
         """points for the hero's left brow, from the nose outwards; other: (up, turn) of the right one."""
@@ -118,10 +119,10 @@ class Face:
             s.side = side; q = points if side > 0 or not other else [(x, z + other[0] + (x - .06) * other[1], w) for x, z, w in points]; s.stroke(q, [shade(HAIR, color * .92), shade(HAIR, color * 1.1), shade(HAIR, color)], "hair", lift, 3, .45)
         s.side = 1
     def both(s, f): f(); s.side = -1; f(); s.side = 1
-    def nose(s, w=.014, tone=.74, z=1.757): s.stroke([(-w, z + .004, .0005), (-w * .5, z - .001, .0032), (w * .5, z - .001, .0032), (w, z + .004, .0005)], shade(TONE, tone), k=3, lift=.0015)
+    def nose(s, w=.014, tone=.74, z=1.757): w, tone, z = w * .55, tone + .08, z - .006; s.stroke([(-w, z + .004, .0005), (-w * .5, z - .001, .0032), (w * .5, z - .001, .0032), (w, z + .004, .0005)], shade(TONE, tone), k=3, lift=.0015)
     def lips(s, line, tone=.50, under=.018, full=None):
         """A closed mouth. line: strokes points; full: (upper, lower) heights of painted lips."""
-        rose = rgb("de7c6e"); xs = [p[0] for p in line]; a, b = min(xs), max(xs)
+        line = [(x * .74, z, q * .85) for x, z, q in line]; rose = rgb("de7c6e"); xs = [p[0] for p in line]; a, b = min(xs), max(xs)
         def h(x): return next((lerp(p[1], q[1], (x - p[0]) / (q[0] - p[0])) for p, q in zip(line, line[1:]) if p[0] <= x <= q[0]), line[-1][1])
         if full:
             X = [lerp(a, b, i / 12) for i in range(13)]; v = lambda x: (x - (a + b) / 2) / ((b - a) / 2)
@@ -131,7 +132,7 @@ class Face:
         s.stroke([(x * 1.18, z, q * 1.2) for x, z, q in line], blend(shade(TONE, tone), rgb("8a3a30"), .45), lift=.0065 if full else .0025, k=3)
     def grin(s, w=.050, h=.036, z=1.728, lift=.012, teeth=.36, turn=0.0):
         """An open mouth: its corners are `lift` higher than the middle of the upper lip."""
-        X = [-math.cos(math.pi * i / 14) for i in range(15)]; t = lambda x: z + lift * x * x + turn * x; b = lambda x: t(x) - h * max(0.0, 1 - abs(x) ** 2.4) ** .6
+        w, h = w * .84, h * .90; X = [-math.cos(math.pi * i / 14) for i in range(15)]; t = lambda x: z + lift * x * x + turn * x; b = lambda x: t(x) - h * max(0.0, 1 - abs(x) ** 2.4) ** .6
         def part(lo, hi, c, up_, mat="matte"): s.grid([[(x * w, lerp(b(x), t(x), q), up_) for x in X] for q in (lo, (lo + hi) / 2, hi)], c, mat)
         part(-.10, 1.08, shade(TONE, .62), .0015, "skin"); part(0, 1, rgb("6b2230"), .0030); part(1 - teeth, .99, rgb("fffaf2"), .0045)
         s.grid([[(x * w * .62, max(b(x * .62) + .001, z - h * (1 - q * (.42 - .30 * x * x))), .0045) for x in X] for q in (.02, .5, 1)], lambda i, j: shade(rgb("e5727a"), .9 + .08 * i), "matte")
@@ -184,13 +185,14 @@ class Hair:
     def __init__(s, n, body): s.p = {k: Part("hair_%d_%s" % (n, k), body) for k in ("top", "low", "fringe")}; [(setattr(q, "bone", "head"), setattr(q, "mat", "hair")) for q in s.p.values()]
     def lock(s, path, w, tone=1.0, to=None, k=3, high=.42, back=False, colors=(.66, .86, 1.0, 1.06), up=None, twist=0.0):
         """A lock of hair: arched outside, open on the skull (back closes it). w: half widths along the path. to: its piece; without, it is cut in two at the brim of a hat."""
-        w = [w * q for q in (.55, 1, .95, .70, 0)] if not isinstance(w, (list, tuple)) else w; m = len(path); W = [lerp(w[min(int(t), len(w) - 2)], w[min(int(t), len(w) - 2) + 1], t - min(int(t), len(w) - 2)) for t in (i / (m - 1) * (len(w) - 1) for i in range(m))]
+        tone, high, colors = 1 + (tone - 1) * .45, high * .72, [1 + (q - 1) * .45 for q in colors]      # smooth, doll-like masses
+        w = [w * q for q in (.60, 1.12, 1.18, .95, 0)] if not isinstance(w, (list, tuple)) else w; m = len(path); W = [lerp(w[min(int(t), len(w) - 2)], w[min(int(t), len(w) - 2) + 1], t - min(int(t), len(w) - 2)) for t in (i / (m - 1) * (len(w) - 1) for i in range(m))]
         rows = curve([(*p, q) for p, q in zip(path, W)], k); n = len(rows); ring = []; last = None
         for i, r in enumerate(rows):
             p = V(r[:3]); d = (V(rows[min(i + 1, n - 1)][:3]) - V(rows[max(i - 1, 0)][:3])).normalized(); u = p - MID; u = V((u.x / ROUND.x ** 2, u.y / ROUND.y ** 2, max(u.z, u.z * .15) / ROUND.z ** 2)).normalized() if up is None else V(up); u = u - d * u.dot(d); u = u if u.length > .15 or last is None else last - d * last.dot(d); u.normalize(); last = u.copy()
             if twist: u = Matrix.Rotation(math.radians(twist) * i / (n - 1), 3, d) @ u
             t = i / (n - 1); q = t * (len(colors) - 1); a = min(int(q), len(colors) - 2); c = shade(HAIR, lerp(colors[a], colors[a + 1], q - a) * tone * 1.28); side = d.cross(u); h = max(r[3], .0006)
-            ring.append((p.z, [(p + side * h - u * h * .12, shade(c, .74)), (p + side * h * .42 + u * h * high, shade(c, 1.0)), (p - side * h * .30 + u * h * high * 1.06, shade(c, 1.10)), (p - side * h - u * h * .12, shade(c, .80))]))
+            ring.append((p.z, [(p + side * h - u * h * .12, shade(c, .90)), (p + side * h * .42 + u * h * high, shade(c, 1.0)), (p - side * h * .30 + u * h * high * 1.06, shade(c, 1.03)), (p - side * h - u * h * .12, shade(c, .93))]))
         def put(run, piece):
             if len(run) < 2: return
             P = [q for r in run for q, _ in r]; C = [c for r in run for _, c in r]; F = [[i * 4 + g, i * 4 + g + 1, i * 4 + g + 5, i * 4 + g + 4] for i in range(len(run) - 1) for g in range(3)] + ([[i * 4 + 3, i * 4, i * 4 + 4, i * 4 + 7] for i in range(len(run) - 1)] if back else [])
@@ -324,11 +326,16 @@ class Among:
         s.P, s.F = list(body.P), list(body.F)
         for q in all_:
             if q is not g and q.slot[:6] == g.slot[:6]: n = len(s.P); s.P += q.P; s.F += [[n + i for i in f] for f in q.F]
+def smooth(o):
+    """Turns the light on the locks towards that of the whole head, so that they read as one mass."""
+    def out(p): d = p - MID; return V((d.x, d.y, max(d.z, d.z * .15))).normalized()
+    def turned(p, n): d = out(p); k = lerp(.25, .65, ease(1.50, 1.66, p.z)); return (n * (1 - k if n.dot(d) >= 0 else k - 1) + d * k).normalized()
+    me = o.data; me.normals_split_custom_set([turned(me.vertices[l.vertex_index].co, V(n.vector)) for l, n in zip(me.loops, me.corner_normals)]); return o
 def loosen(o):
     """Long hair leaves the head at the neck: from there on it goes with the chest in front, and like a cape behind."""
     names = lambda n: o.vertex_groups.get(n) or o.vertex_groups.new(name=n)
     for v in o.data.vertices:
-        z = 1.60 + (v.co.z - 1.60) * SIZE; h = ease(1.42, 1.64, z)
+        z = 1.60 + (v.co.z - 1.60) * SIZE / .85; h = ease(1.42, 1.64, z)
         if h < 1:
             back = ease(-.06, .08, v.co.y); w = {"head": h}
             for n, q in drape(V((v.co.x, v.co.y, z)), "cape", "").items(): w[n] = (1 - h) * q * back
@@ -380,7 +387,7 @@ tailor.HEAD = 1.0; objects = []         # body.blend keeps the small head, which
 for g, normals in skin(): o = make(g); o.data.normals_split_custom_set_from_vertices(normals); objects.append(o)
 bpy.data.libraries.write(blend_file, set(objects), fake_user=True)
 body = Body(); [bpy.data.objects.remove(o) for o in list(body.parts.values())]
-objects += [make(g, body) for g in (*faces(body), *linen(body))]; locks = hairs(body); objects += [loosen(make(g, Among(body, g, locks))) for g in locks]
+objects += [make(g, body) for g in (*faces(body), *linen(body))]; locks = hairs(body); objects += [loosen(smooth(make(g, Among(body, g, locks)))) for g in locks]
 bpy.data.libraries.write(blend_file, set(objects), fake_user=True)
 shutil.copy(blend_file, os.path.join(home, "body.new")); os.replace(os.path.join(home, "body.new"), os.path.join(home, "body.blend")); shutil.rmtree(tailor.HERE); tailor.HERE = home        # others may be reading it
 bpy.ops.wm.read_factory_settings(use_empty=True); tailor.HEAD = SIZE; objects = Body().wear()

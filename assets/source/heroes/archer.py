@@ -92,7 +92,7 @@ def falcon(g, at, size, color, thick=.012, mat="metal"):
 def real(p):
     """Where to draw a point that must end up at p, though `make` enlarges all that is near the head."""
     z, k = p[2], 1.0
-    for _ in range(8): k = grown(V((1, 0, z))).x; z = 1.60 + (p[2] - 1.60) / k if p[2] > 1.60 else p[2]
+    for _ in range(8): k = lerp(1, 1.16, ease(1.50, 1.62, z)); z = 1.60 + (p[2] - 1.60) / k if p[2] > 1.60 else p[2]
     return V((p[0] / k, p[1] / k, z))
 def right(): return Matrix.Scale(-1, 4, (1, 0, 0))
 def tube(g, limb, rows, color, n=14, both=True):

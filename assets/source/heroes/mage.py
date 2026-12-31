@@ -97,7 +97,7 @@ def curl(rows, side):
 def real(p):
     """Where to draw a point that must end up at p, though `make` enlarges all that is near the head."""
     z, k = p.z, 1.0
-    for _ in range(8): k = grown(V((1, 0, z))).x; z = 1.60 + (p.z - 1.60) / k if p.z > 1.60 else p.z
+    for _ in range(8): k = lerp(1, 1.16, ease(1.50, 1.62, z)); z = 1.60 + (p.z - 1.60) / k if p.z > 1.60 else p.z
     return V((p.x / k, p.y / k, z))
 def ring(g, r, w, color, sides, tube=3): g.sweep([(math.cos(math.tau * i / sides) * r, math.sin(math.tau * i / sides) * r, 0) for i in range(sides)], w, color, tube, 1, True)
 def border(g, co, no, r, color, gap, top, n=5):

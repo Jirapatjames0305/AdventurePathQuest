@@ -46,7 +46,7 @@ const CHARACTERS := {
 const LOOPING := ["Idle", "Idle_Staff", "Idle_Bow", "Running_A", "Running_B", "Walking_A", "2H_Melee_Idle"]
 const BLEND_TIME := 0.2
 ## How fast the running clips play, so that the feet keep up with the ground.
-const RUN_RATE := {"Running_A": 1.35, "Running_B": 2.2}
+const RUN_RATE := {"Running_A": 1.6, "Running_B": 2.6}
 ## Heard as these start. The heavy blows are heard when they land (Skills).
 const ACTION_SOUNDS := {"1H_Melee_Attack_Slice_Horizontal": "swing", "Dodge_Forward": "dodge",
 	"2H_Melee_Attack_Spin": "skill_sweep", "2H_Melee_Attack_Spinning": "skill_sweep",

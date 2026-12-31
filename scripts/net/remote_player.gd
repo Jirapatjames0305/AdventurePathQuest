@@ -20,7 +20,7 @@ func _ready() -> void:
 	_model.character_id = info.character
 	_model.look = info.look
 	# Same size and foot height as the local hero in main.tscn.
-	_model.scale = Vector3.ONE * 0.75
+	_model.scale = Vector3.ONE * 0.85
 	_model.position.y = -0.8
 	add_child(_model)
 	var label := Label3D.new()

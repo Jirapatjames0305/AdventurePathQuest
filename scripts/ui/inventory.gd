@@ -519,7 +519,7 @@ func _build_hero() -> VBoxContainer:
 	var camera := Camera3D.new()
 	camera.fov = 24.0
 	view.add_child(camera)
-	camera.look_at_from_position(Vector3(0, 1.45, 7.4), Vector3(0, 1.16, 0))
+	camera.look_at_from_position(Vector3(0, 1.35, 6.8), Vector3(0, 1.04, 0))
 	var sun := DirectionalLight3D.new()
 	sun.light_color = Color(1.0, 0.95, 0.85)
 	sun.rotation_degrees = Vector3(-35, 35, 0)
