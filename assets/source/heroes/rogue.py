@@ -9,6 +9,7 @@ SEA, DEEP, TEAL, RAVEN = rgb("2b8785"), rgb("10707a"), rgb("158c98"), rgb("114e6
 TAN, BARK, COAL = rgb("96704c"), rgb("6b4c38"), rgb("4a5f82")       # leather of class 1 and 2
 NIGHT, MIDNIGHT, SLATE = rgb("2b3a5c"), rgb("1e2a47"), rgb("485a80")       # cloth, deepest folds and lacquered plates of class 3
 RED, WINE, EMBER = rgb("d6262c"), rgb("a01c2c"), rgb("ff2a24")
+RAG = rgb("5f9a58")
 LINEN, IRON, STEEL, GOLD = rgb("d8c9a4"), rgb("a9b0b8"), rgb("cdd6e0"), rgb("cfa253")
 SKULL, ROUND = V((0, .010, 1.883)), V((.249, .252, .261))
 RAVEN_SIGN = [(0, -.50), (.13, -.26), (.10, -.08), (.42, -.30), (.38, -.06), (.70, -.02), (.60, .16), (1.0, .46), (.52, .36), (.20, .20), (.15, .36), (.0, .56)]
@@ -240,6 +241,8 @@ def one(b):
         k = Part(slot, b); long = slot == "main"
         with k.use(at=k.hand(side), bone="hand"):
             knife(k, [(.06, .026, .016), (.10, .036, .018), (.24, .038, .016), (.25, .031, .013, -.004), (.27, .038, .015), (.38, .030, .012, -.006), (.47, .002, .003, -.024)] if long else [(.06, .026, .016), (.09, .032, .017), (.27, .034, .015), (.35, .024, .012, -.004), (.42, .002, .003, -.016)], IRON, STEEL, BARK, LINEN if long else TAN, shade(IRON, .72), [(-.055, 0, .062), (0, 0, .066), (.055, 0, .062)])
+            if long:      # a green rag, as on its icon
+                with k.use(mat="cloth"): k.sweep([(math.cos(math.tau * i / 8) * .026, math.sin(math.tau * i / 8) * .026, .040) for i in range(8)], .010, RAG, 4, 1, True); k.sweep([(.024, -.016, .040), (.055, -.030, .020), (.085, -.026, -.030)], [.008, .016, .012], [RAG, shade(RAG, .75)], 4, 2, flat=.35, up=(0, 1, 0))
         out.append(k)
     return out
 
@@ -458,4 +461,4 @@ def three(b):
         out.append(k)
     return out
 
-run("rogue", {1: one, 2: two, 3: three})
+run("rogue", {1: one, 2: two, 3: three}, {1: ("dagger_common", "main", "off")})

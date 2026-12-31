@@ -34,7 +34,7 @@ func _ready() -> void:
 	add_child(world)
 	var data := GameManager.player_data
 	_check(data.look == {"face": 3, "eyes": 0, "hair": 5, "hair_color": 0, "skin": 2}, "the server should keep a valid look: %s" % data.look)
-	_check(data.character_id == "beginner" and data.outfit() == "beginner_sword", "a new hero should be a beginner with the chosen weapon")
+	_check(data.character_id == "beginner" and data.weapon_id() == "beginner_sword", "a new hero should be a beginner with the chosen weapon")
 	Net.request("job", "mage")  # too early
 	var chat := []
 	Net.chatted.connect(func(channel: String, player_name: String, text: String) -> void:
@@ -71,16 +71,16 @@ func _ready() -> void:
 	if not _ok:
 		_finish()
 		return
-	await _until(func() -> bool: return Net.players.values()[0].outfit != "beginner_sword", 5.0)
+	await _until(func() -> bool: return Net.players.values()[0].weapon != "beginner_sword", 5.0)
 	var info: Dictionary = Net.players.values()[0]
-	_check(info.outfit == "beginner_club", "B's new club should be visible: %s" % info.outfit)
+	_check(info.weapon == "beginner_club", "B's new club should be visible: %s" % info.weapon)
 	_check(info.look == {"face": 1, "eyes": 2, "hair": 3, "hair_color": 4, "skin": 5}, "B's look should arrive: %s" % [info.look])
 	_check(info.name == "บอท_2" and info.character == "beginner", "name and hero should arrive: '%s' %s" % [info.name, info.character])
 	await _wait(0.2)
 	var view := world.get_node("RemotePlayers")
 	_check(view.get_child_count() == 1, "the second player should be drawn")
 	var remote: RemotePlayer = view.get_child(0)
-	_check(remote._model.outfit == "beginner_club", "B should hold the club")
+	_check(remote._model.weapon == "beginner_club", "B should hold the club")
 	var from := remote.global_position
 	await _until(func() -> bool: return info.anim == "Running_A", 5.0)
 	await _until(func() -> bool: return info.anim == "Idle", 5.0)
@@ -189,7 +189,7 @@ func _test_screens() -> void:
 		await _wait(0.5)
 	start._on_enter_pressed()
 	await _until(func() -> bool: return Net.online, 5.0)
-	_check(Net.online and GameManager.player_data.outfit() == "beginner_sword", "Alice should enter with her hero")
+	_check(Net.online and GameManager.player_data.weapon_id() == "beginner_sword", "Alice should enter with her hero")
 	Net.leave()
 	start.free()
 	await _wait(1.0)

@@ -12,7 +12,10 @@ const BLACKSMITH_STOCK: Array[String] = [
 	"res://data/equipment/beginner_sword.tres",
 	"res://data/equipment/beginner_club.tres",
 	"res://data/equipment/rusty_sword.tres",
-	"res://data/equipment/reinforced_sword.tres",
+	"res://data/equipment/staff_common.tres",
+	"res://data/equipment/dagger_common.tres",
+	"res://data/equipment/axe_common.tres",
+	"res://data/equipment/bow_common.tres",
 ]
 
 const MAGIC_SHOP_STOCK: Array[String] = [
@@ -95,7 +98,7 @@ func next_upgrade() -> Dictionary:
 	var player := GameManager.player_data
 	var weapon := player.equipped_weapon()
 	var done: int = player.upgrades.get(weapon.id, 0) if weapon else UPGRADES.size()
-	return UPGRADES[done] if done < UPGRADES.size() and not weapon.beginner else {}
+	return UPGRADES[done] if done < UPGRADES.size() and weapon.job != "beginner" else {}
 
 
 func can_upgrade() -> bool:

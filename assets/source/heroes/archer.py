@@ -509,4 +509,4 @@ def three(b):
     p = sling(o, b, .040, EMERALD, None, .086); stud(o, p[8][0] + p[8][1] * .012, p[8][1], .024, GOLD)
     return [h, c, n, l, f_, k, m, o]
 
-run("archer", {1: one, 2: two, 3: three})
+run("archer", {1: one, 2: two, 3: three}, {1: ("bow_common", "main")})

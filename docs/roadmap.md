@@ -38,7 +38,7 @@ Ravenfall → Blackwood → Enemy Selection → Auto Combat → Reward → Raven
 - [x] Level-up growth: +20 Max HP, +10 Power, +2 Speed, full heal
 - [x] ItemData resource; items as `.tres` (`data/items/`, `data/equipment/`)
 - [x] Potion Shop: Small Potion +30 HP, 5 gold
-- [x] Blacksmith: Iron Sword (called Rusty Sword until 2026-12-31, id `rusty_sword`) ATK+10 (10g), Reinforced Sword ATK+25 (20g) — weapons own-once
+- [x] Blacksmith: Iron Sword (called Rusty Sword until 2026-12-31, id `rusty_sword`) ATK+10 (10g), Reinforced Sword ATK+25 (20g) — weapons own-once. Since 2026-12-31 each job has its own first weapon, ATK+30
 - [x] Inventory + Bag UI (use potions, equip weapons); combat uses Power + weapon ATK
 - [x] ShopManager autoload; quick potion use on the Blackwood map screen
 - [x] Tests extended: buy/use/equip/level-up all verified headless
@@ -117,7 +117,7 @@ Gameplay:
 
 Assets for these are prepared, see [assets.md](assets.md) (2026-12-29).
 
-- [ ] Classes and weapons: start as a Beginner, a job at Lv. 10, classes 2 to 4 at 30, 50 and 70, level cap 80, weapons in four rarities. Draft and order (CL1 to CL5): [game_design.md](game_design.md#classes-and-weapons-draft-2026-12-31-cl1-built). CL1 is done: Beginner, three beginner weapons, the job at Lv. 10, skills at 10, 15 and 22, level cap 80
+- [ ] Classes and weapons: start as a Beginner, a job at Lv. 10, classes 2 to 4 at 30, 50 and 70, level cap 80, weapons in four rarities. Draft and order (CL1 to CL5): [game_design.md](game_design.md#classes-and-weapons-draft-2026-12-31-cl1-and-cl2-built). CL1 and CL2 are done: Beginner, the job at Lv. 10, skills at 10, 15 and 22, level cap 80, a weapon of its own for every job, seen in the hand
 - [ ] A bundled font with Thai letters
 
 Before a public launch:

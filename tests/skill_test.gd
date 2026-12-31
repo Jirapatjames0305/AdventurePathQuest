@@ -20,6 +20,8 @@ func _ready() -> void:
 			_check(skill.anim not in anims, "%s has two moves that look the same: %s" % [id, skill.name])
 			anims.append(skill.anim)
 		model.free()
+		var first := PlayerData.find_item(CharacterModel.info(id).weapon)
+		_check(first.job == id and first.level == 1, "%s should be able to wear their first weapon" % id)
 
 	var world: Node3D = load("res://scenes/main.tscn").instantiate()
 	add_child(world)
@@ -219,7 +221,7 @@ func _test_beginner(world: Node3D, hero: Player) -> void:
 	data.equip_weapon(PlayerData.find_item("beginner_club"))
 	GameManager.player_changed.emit({})
 	await _wait(0.1)
-	_check(hero.model.character_id == "beginner" and hero.model.outfit == "beginner_club", "the hero should hold the club")
+	_check(hero.model.character_id == "beginner" and hero.model.weapon == "beginner_club", "the hero should hold the club")
 	var near := _monster(world, Vector3(102, 0, 0))
 	await _tap(KEY_Q)
 	await _wait(0.8)

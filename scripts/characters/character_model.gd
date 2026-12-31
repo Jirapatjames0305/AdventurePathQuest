@@ -1,31 +1,34 @@
 class_name CharacterModel
 extends Node3D
 ## Visual model for a playable character: one skeleton with three meshes, which
-## are the outfit joined with the bare skin, the face and the hair (see Look). Plays looping/one-shot animations.
+## are the outfit and the weapon joined with the bare skin, the face and the hair (see Look). Plays looping/one-shot animations.
 
 const BASE_PATH := "res://assets/characters/hero/"
 const MATERIAL := preload("res://materials/hero.tres")
 
-## id -> display data, the way of standing (else "Idle") + the outfit worn (class 1 of the job, until heroes have
-## more equipment than a weapon).
+## id -> display data, the way of standing (else "Idle"), the outfit worn (class 1 of the job, until heroes have
+## more equipment than a weapon) and the first weapon (item id).
 const CHARACTERS := {
 	"beginner": {
 		"name": "Beginner",
 		"icon": "star",
 		"blurb": "No job yet, but every road is open.",
-		"outfit": "beginner_sword",
+		"outfit": "beginner_1",
+		"weapon": "beginner_sword",
 	},
 	"knight": {
 		"name": "Knight",
 		"icon": "sword",
 		"blurb": "A steady swordsman who holds the line.",
 		"outfit": "knight_1",
+		"weapon": "rusty_sword",
 	},
 	"mage": {
 		"name": "Mage",
 		"icon": "staff",
 		"blurb": "A curious scholar of arcane staves.",
 		"outfit": "mage_1",
+		"weapon": "staff_common",
 		"idle": "Idle_Staff",
 	},
 	"rogue": {
@@ -33,18 +36,21 @@ const CHARACTERS := {
 		"icon": "dagger",
 		"blurb": "A quick shadow with twin knives.",
 		"outfit": "rogue_1",
+		"weapon": "dagger_common",
 	},
 	"barbarian": {
 		"name": "Barbarian",
 		"icon": "axe",
 		"blurb": "A cheerful brute with axe and shield.",
 		"outfit": "barbarian_1",
+		"weapon": "axe_common",
 	},
 	"archer": {
 		"name": "Archer",
 		"icon": "bow",
 		"blurb": "A keen eye who strikes from afar and never stands still.",
 		"outfit": "archer_1",
+		"weapon": "bow_common",
 		"idle": "Idle_Bow",
 	},
 }
@@ -69,6 +75,8 @@ const FOOTFALL := 0.12
 var look := Look.DEFAULT
 ## The outfit worn; empty for the one of the job.
 var outfit := ""
+## Item id of the weapon in hand; empty for the job's first one.
+var weapon := ""
 ## False takes off whatever covers the hair.
 var headgear := true
 
@@ -78,9 +86,9 @@ var current := "Idle"
 var action_id := 0
 var action_time := 0.5
 
-## Joined meshes, shared by everyone with the same outfit, face or hairstyle.
+## Joined meshes, shared by everyone with the same outfit and weapon, face or hairstyle.
 static var _meshes := {}
-## Outfit -> what it hides of the body
+## Outfit and weapon -> what they hide of the body
 static var _hidden := {}
 static var _body: Array[MeshInstance3D] = []
 static var _skin: Skin
@@ -132,9 +140,10 @@ func set_character(id: String) -> void:
 	add_child(model)
 	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
 	var file: String = outfit if outfit else data.outfit
-	var worn := file if headgear else file + " bare"
+	var held: String = weapon if weapon else data.weapon
+	var worn := "%s %s%s" % [file, held, "" if headgear else " bare"]
 	if not _meshes.has(worn):
-		_dress(worn, file, skeleton)
+		_dress(worn, [file, held], skeleton)
 	_add_mesh(skeleton, _meshes[worn])
 	_add_mesh(skeleton, _head_mesh("face", look.face, _hidden[worn], skeleton), false)
 	_add_mesh(skeleton, _head_mesh("hair", look.hair, _hidden[worn], skeleton))
@@ -193,28 +202,30 @@ func _add_mesh(skeleton: Skeleton3D, mesh: ArrayMesh, shadow := true) -> void:
 	part.skeleton = NodePath("..")
 
 
-## Joins the outfit with the skin and underwear it leaves bare. Everything is
+## Joins the outfit and the weapon with the skin and underwear it leaves bare. Everything is
 ## one surface: drawing 20 or so parts one by one is slow in a crowd.
-static func _dress(worn: String, file: String, skeleton: Skeleton3D) -> void:
+static func _dress(worn: String, files: Array, skeleton: Skeleton3D) -> void:
 	if not _skin:
 		_skin = Skin.new()
 		for bone in skeleton.get_bone_count():
 			_skin.add_bind(bone, skeleton.get_bone_global_rest(bone).affine_inverse())
 	var hidden := PackedStringArray()
 	var parts: Array[MeshInstance3D] = []
-	var model: Node = load(BASE_PATH + file + ".glb").instantiate()
-	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		var hides: PackedStringArray = part.get_meta("extras", {}).get("hides", "").split(",", false)
-		if worn != file and "hair_top" in hides:
-			continue
-		hidden.append_array(hides)
-		parts.append(part)
+	var models := files.map(func(file: String) -> Node: return load(BASE_PATH + file + ".glb").instantiate())
+	for model: Node in models:
+		for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			var hides: PackedStringArray = part.get_meta("extras", {}).get("hides", "").split(",", false)
+			if worn.ends_with(" bare") and "hair_top" in hides:
+				continue
+			hidden.append_array(hides)
+			parts.append(part)
 	for part in _body_parts():
 		if (part.name.begins_with("skin_") or part.name.begins_with("under_")) and not String(part.name) in hidden:
 			parts.append(part)
 	_hidden[worn] = hidden
 	_meshes[worn] = _join(parts, skeleton)
-	model.free()
+	for model: Node in models:
+		model.free()
 
 
 ## One hairstyle without the pieces that a hat or hood covers, or one face.

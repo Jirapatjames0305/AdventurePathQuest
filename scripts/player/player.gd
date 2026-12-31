@@ -65,7 +65,7 @@ func _enter_tree() -> void:
 	# Set before Model's _ready so it loads the chosen hero only once.
 	$Model.character_id = GameManager.player_data.character_id
 	$Model.look = GameManager.player_data.look
-	$Model.outfit = GameManager.player_data.outfit()
+	$Model.weapon = GameManager.player_data.weapon_id()
 	position = GameManager.spawn
 
 
@@ -294,8 +294,8 @@ func collect_reward(enemy: EnemyData, share := 1.0) -> void:
 
 func _on_player_changed(result: Dictionary) -> void:
 	var data := GameManager.player_data
-	if model.character_id != data.character_id or model.outfit != data.outfit():
-		model.outfit = data.outfit()
+	if model.character_id != data.character_id or model.weapon != data.weapon_id():
+		model.weapon = data.weapon_id()
 		model.set_character(data.character_id)
 	if result.get("level_ups", 0) > 0:
 		_show_level_up()

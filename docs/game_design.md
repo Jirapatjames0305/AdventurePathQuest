@@ -246,7 +246,7 @@ Borin the smith (or F5) upgrades the equipped weapon with materials and gold, up
 - **Each upgrade gives +8 ATK and always succeeds.** No chance of failing or breaking: the cost is the hunt, not luck.
 - **Each step needs the next monster's material**, so upgrades lead through Blackwood and the caves to the Crystal Golem.
 - **Upgrades belong to one weapon.** Changing to another sword starts at +0; the old one keeps its own.
-- All ten cost 3810 gold and give +80 ATK: with the Reinforced Sword that is 105 instead of 25, about 11% more damage for a Lv. 15 hero with 743 Power.
+- All ten cost 3810 gold and give +80 ATK: with a job's first weapon that is 110 instead of 30.
 
 | To | Gold | Materials |
 |---|---|---|
@@ -464,7 +464,7 @@ Code: `scripts/systems/sound.gd` (autoload `Sound`). Files: [assets.md](assets.m
 
 New sound: put `<name>.ogg` in `audio/sfx/` and call `Sound.play("<name>")` or `Sound.play_at("<name>", position)`. `tests/sound_test.tscn` fails if a file is missing.
 
-### Classes and weapons (draft 2026-12-31, CL1 built)
+### Classes and weapons (draft 2026-12-31, CL1 and CL2 built)
 
 Asked for by the user: everyone starts without a job; class 1 at Lv. 10, class 2 at 30, class 3 at 50, class 4 at 70; levels end at 80 in Phase 1; the beginner wears a wooden club, a rusty sword or a rusty knife. Everything else here is a proposal.
 
@@ -491,7 +491,7 @@ Asked for by the user: everyone starts without a job; class 1 at Lv. 10, class 2
 | Epic | 50 | 170 | +20 | zone bosses |
 | Legendary | 70 | 280 | +28 | the smith, from parts of several bosses |
 
-The weapon in the hero's hand follows the one worn, so the 18 weapon icons and the 3 beginner weapons need models. The Iron Sword becomes the Knight's common weapon and the Reinforced Sword the rare one.
+The weapon in the hero's hand follows the one worn. The common weapons, the Reinforced Sword and the beginner weapons have models; the other 13 icons still need one.
 
 **What stands in the way**
 - Monsters end at Lv. 15. It takes about 50 kills to Lv. 10 and 430 to Lv. 30 (the best monster up to 2 levels above the hero), but then the level-gap rule leaves 10% of the EXP: over 3,000 kills from 30 to 50 and over 7,000 more to 80. Lv. 30 to 80 need new zones and monsters.
@@ -503,9 +503,13 @@ The weapon in the hero's hand follows the one worn, so the 18 weapon icons and t
    - The creation screen asks for the look and the first weapon. The hero holds the beginner weapon that is equipped, for other players too.
    - `ItemData.pace`: a normal swing takes this many times as long and does this many times the damage (knife 0.8, sword 1, club 1.3), so the three do about the same per second. Skills don't change with it.
    - Beginner weapons cost 5 gold, can't be upgraded and only a Beginner can wear them; a Beginner can wear nothing else.
-   - The job is chosen at Captain Aldric by the fountain, after a warning that it is for good. The gift is the Iron Sword for every job until CL2 brings the common weapons.
-   - At Lv. 80 EXP stops at 0. Online the server decides on the weapon, the job and the level; clients need protocol 14.
-2. CL2: the five common weapons, weapon kinds per job, the weapon in the hand.
+   - The job is chosen at Captain Aldric by the fountain, after a warning that it is for good.
+   - At Lv. 80 EXP stops at 0. Online the server decides on the weapon, the job and the level; clients need the same protocol.
+2. ✅ CL2 (2026-12-31): the five common weapons, weapon kinds per job, the weapon in the hand.
+   - Iron Sword (Knight), Oak Staff (Mage), Twin Knives (Rogue), Hunter's Axe (Barbarian), Ash Bow (Archer): ATK 30, a gift with the job, 10 gold at the smith, who shows each job only its own.
+   - `ItemData.job` and `level` say who can wear a weapon; the server checks both.
+   - The Reinforced Sword is now rare: Knight, Lv. 30, ATK 90. The smith sells it again when CL3 brings a rare weapon for every job.
+   - Saves from before: a sword the hero can't wear becomes the job's first weapon and keeps the most upgrades; a hero with a job but no weapon gets one.
 3. CL3: class 2 at Lv. 30 with rare weapons, simpler models at a distance.
 4. CL4: zones, monsters and bosses for Lv. 16 to 50, then class 3 and epic weapons.
 5. CL5: the same for 50 to 80, class 4 outfits and legendary weapons.

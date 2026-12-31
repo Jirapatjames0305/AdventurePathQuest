@@ -10,8 +10,6 @@ const DAMAGE_FACTOR := 0.1
 const MAX_LEVEL := 80
 ## From here on a beginner may choose a job.
 const JOB_LEVEL := 10
-## What the hero gets with the job.
-const JOB_GIFT := "rusty_sword"
 const NUMBERS := ["level", "experience", "power", "hp", "max_hp", "speed", "gold"]
 const ITEM_FOLDERS := ["res://data/items/", "res://data/equipment/"]
 
@@ -57,18 +55,23 @@ func may_choose_job() -> bool:
 	return character_id == "beginner" and level >= JOB_LEVEL
 
 
-## For good. The beginner's weapon stays in the bag.
+## For good. The job's first weapon is a gift; the beginner's stays in the bag.
 func take_job(job: String) -> void:
 	character_id = job
-	var gift := find_item(JOB_GIFT)
-	add_item(gift)
+	_give_first_weapon()
+
+
+func _give_first_weapon() -> void:
+	var gift := find_item(CharacterModel.info(character_id).weapon)
+	if not has_item(gift.id):
+		add_item(gift)
 	equip_weapon(gift)
 
 
-## The CharacterModel outfit that goes with the equipment, or "" for the job's own.
-func outfit() -> String:
+## What the CharacterModel holds, or "" for the job's first weapon.
+func weapon_id() -> String:
 	var weapon := equipped_weapon()
-	return weapon.id if weapon and weapon.beginner else ""
+	return weapon.id if weapon else ""
 
 
 ## Everything worth keeping, as plain values for the save file, the database
@@ -114,6 +117,25 @@ func from_dict(dict: Dictionary) -> void:
 	quests = {}
 	for id in dict.quests:
 		quests[id] = {"state": int(dict.quests[id].state), "progress": int(dict.quests[id].progress)}
+	if character_id != "beginner":
+		_swap_old_swords()
+
+
+## In saves from before 2027 every job carried the two swords, at any level: one
+## that this hero can't wear becomes the job's first weapon and keeps its upgrades.
+func _swap_old_swords() -> void:
+	var own: String = CharacterModel.info(character_id).weapon
+	for id: String in ["rusty_sword", "reinforced_sword"]:
+		if not has_item(id) or can_wear(inventory[id].item):
+			continue
+		inventory.erase(id)
+		if not has_item(own):
+			add_item(find_item(own))
+		if upgrades.has(id):
+			upgrades[own] = maxi(upgrades.get(own, 0), upgrades[id])
+			upgrades.erase(id)
+	if not equipped_weapon():
+		_give_first_weapon()
 
 
 static func find_item(id: String) -> ItemData:
@@ -234,7 +256,7 @@ func use_best_potion() -> bool:
 # --- Equipment ---
 
 func can_wear(item: ItemData) -> bool:
-	return item.type == "weapon" and item.beginner == (character_id == "beginner")
+	return item.type == "weapon" and item.job == character_id and level >= item.level
 
 
 func equip_weapon(item: ItemData) -> void:

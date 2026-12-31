@@ -7,6 +7,7 @@ from tailor import *
 BLUE, NAVY, SKY = rgb("1d66d6"), rgb("1c4cae"), rgb("4a9af0")      # the warm light of the game pulls blue towards violet
 IRON, STEEL, WHITE = rgb("bac3cf"), rgb("dbe4f1"), rgb("e9edf7")
 GOLD, PALE, SNOW, LIGHT = rgb("f5bd3e"), rgb("ffe08a"), rgb("f6f7ff"), rgb("e08a00")
+RAG = rgb("c8402e")
 LEATHER, TAN, DARK, BROWN, LINEN = rgb("8a5632"), rgb("b07a48"), rgb("54382a"), rgb("6a5240"), rgb("d9ccb0")
 HIP = move(.225, 0, 1.42) @ turn(y=-62)      # stands upright at the left shoulder once the arm hangs down
 CLOSED = ("hair_top", "hair_low")            # what a helmet covers; the fringe shows under its brow
@@ -285,9 +286,9 @@ def one(b):
             forged(m, [(.09, .043, .030), (.22, .042, .029), (.300, .042, .028), (.312, .042, .028, .011), (.330, .042, .028), (.52, .040, .026), (.532, .040, .026, .008), (.548, .040, .026), (.68, .039, .025)], IRON, STEEL, shade(IRON, .62)); forged(m, [(.68, .039, .025), (.82, .036, .023), (.90, .024, .017), (.95, .001, .004)], IRON, STEEL, shade(IRON, .80), .9)
             m.sweep([(-.150, 0, .098), (-.120, 0, .094), (0, 0, .090), (.120, 0, .094), (.150, 0, .098)], [.019, .013, .018, .013, .019], shade(IRON, .72), 6, 2)
             with m.use(at=move(0, 0, -.200) @ turn(x=90)): m.lathe([(.001, -.020), (.022, -.020), (.037, -.010), (.037, .010), (.022, .020), (.001, .020)], shade(IRON, .78), 12)
-        with m.use(mat="cloth"):          # a strip of his lady's blue round the root of the blade
-            for i in range(3): m.sweep([(math.cos(math.tau * j / 8) * .046, math.sin(math.tau * j / 8) * .021, .122 + .020 * i + .006 * math.cos(math.tau * j / 8)) for j in range(8)], .011, shade(SKY, (1, .8, .95)[i]), 3, 1, True)
-            for x, z in ((.022, .27), (-.004, .25)): m.sweep([(.030, -.020, .145), (.024 + x, -.036, .19), (.018 + x, -.030, z)], [.008, .016, .013], [NAVY, SKY, SKY], 4, 2, flat=.35, up=(0, 1, 0))
+        with m.use(mat="cloth"):          # a red rag round the root of the blade, as on its icon
+            for i in range(3): m.sweep([(math.cos(math.tau * j / 8) * .046, math.sin(math.tau * j / 8) * .021, .122 + .020 * i + .006 * math.cos(math.tau * j / 8)) for j in range(8)], .011, shade(RAG, (1, .8, .95)[i]), 3, 1, True)
+            for x, z in ((.022, .27), (-.004, .25)): m.sweep([(.030, -.020, .145), (.024 + x, -.036, .19), (.018 + x, -.030, z)], [.008, .016, .013], [shade(RAG, .7), RAG, RAG], 4, 2, flat=.35, up=(0, 1, 0))
     return [c, l, f, m]
 
 # ---------- class 2: the knight ----------
@@ -486,4 +487,4 @@ def three(b):
                 with m.use(at=turn(z=90 * i) @ move(0, -.040, 0) @ turn(x=90)): m.ball((.018, .018, .012), LIGHT, 6, 1, 0)
     return [h, c, a, l, f, k, m]
 
-run("knight", {1: one, 2: two, 3: three})
+run("knight", {1: one, 2: two, 3: three}, {1: ("rusty_sword", "main"), 2: ("reinforced_sword", "main")})

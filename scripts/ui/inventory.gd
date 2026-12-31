@@ -118,8 +118,8 @@ func _refresh() -> void:
 	_clear(_grid)
 	for item in items:
 		_grid.add_child(_tile(item, item.id == _chosen))
-	if _hero.outfit != data.outfit():
-		_hero.outfit = data.outfit()
+	if _hero.weapon != data.weapon_id():
+		_hero.weapon = data.weapon_id()
 		_hero.set_character(data.character_id)
 	_clear(_weapon_slot)
 	var weapon := data.equipped_weapon()
@@ -245,7 +245,7 @@ func _fill_weapon(item: ItemData, body: VBoxContainer, buttons: HBoxContainer) -
 	var data := GameManager.player_data
 	var done: int = data.upgrades.get(item.id, 0)
 	var equipped := item == data.equipped_weapon()
-	if not item.beginner:
+	if item.job != "beginner":
 		body.add_child(_line("Upgrade level", "%d / %d" % [done, ShopManager.UPGRADES.size()]))
 	var bar := ProgressBar.new()
 	bar.max_value = ShopManager.UPGRADES.size()
@@ -256,7 +256,7 @@ func _fill_weapon(item: ItemData, body: VBoxContainer, buttons: HBoxContainer) -
 	fill.bg_color = UiKit.GOLD
 	fill.set_corner_radius_all(5)
 	bar.add_theme_stylebox_override("fill", fill)
-	bar.visible = not item.beginner
+	bar.visible = item.job != "beginner"
 	body.add_child(bar)
 	body.add_child(_title("Stats", "" if equipped else "compared with your weapon"))
 	var gain := _gain(item)
@@ -264,7 +264,7 @@ func _fill_weapon(item: ItemData, body: VBoxContainer, buttons: HBoxContainer) -
 	body.add_child(_line("Power with it", UiKit.number(data.attack_power() + gain), gain))
 	body.add_child(_line("Hit damage", UiKit.number(_hit_with(item)), _hit_change(item)))
 	body.add_child(_line("One swing takes", "%.2f s" % (data.swing_time() / data.pace() * item.pace)))
-	_main = ["Equipped" if equipped else "Equip" if data.can_wear(item) else "For beginners only" if item.beginner else "Needs a job", not equipped and data.can_wear(item), GameManager.act.bind("equip", item.id)]
+	_main = ["Equipped" if equipped else "Equip" if data.can_wear(item) else "Needs Lv. %d" % item.level if item.job == data.character_id else "Only for %s" % CharacterModel.a_name(item.job), not equipped and data.can_wear(item), GameManager.act.bind("equip", item.id)]
 	var cost := ShopManager.next_upgrade()
 	if not equipped or cost.is_empty():
 		return
@@ -528,7 +528,7 @@ func _build_hero() -> VBoxContainer:
 	_hero = CharacterModel.new()
 	_hero.character_id = data.character_id
 	_hero.look = data.look
-	_hero.outfit = data.outfit()
+	_hero.weapon = data.weapon_id()
 	_hero.rotation.y = 0.35
 	view.add_child(_hero)
 	var camera := Camera3D.new()

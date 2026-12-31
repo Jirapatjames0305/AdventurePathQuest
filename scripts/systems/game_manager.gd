@@ -114,7 +114,7 @@ func perform(action: String, id: String) -> Dictionary:
 			if player_data.may_choose_job() and id in CharacterModel.jobs():
 				player_data.take_job(id)
 				SaveManager.save_game()
-				return {"found": "You are %s now!   +1 %s" % [CharacterModel.a_name(id), PlayerData.find_item(PlayerData.JOB_GIFT).display_name], "sound": "quest_done"}
+				return {"found": "You are %s now!   +1 %s" % [CharacterModel.a_name(id), player_data.equipped_weapon().display_name], "sound": "quest_done"}
 		"hunt":
 			var prey := OfflineHunt.find(id)
 			if prey and OfflineHunt.unlocked(player_data, prey):

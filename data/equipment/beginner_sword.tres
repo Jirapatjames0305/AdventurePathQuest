@@ -8,6 +8,6 @@ id = "beginner_sword"
 display_name = "Rusty Sword"
 type = "weapon"
 value = 7
-beginner = true
+job = "beginner"
 price = 5
 description = "It was a good sword once. Neither fast nor slow."

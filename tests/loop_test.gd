@@ -32,7 +32,7 @@ func _ready() -> void:
 		printerr("[TEST] FAIL: cannot drink a potion you don't have / at full HP")
 		ok = false
 
-	# Buy + equip the rusty sword: attack = base power + 10
+	# Buy + equip the rusty sword: attack = base power + 30
 	var sword: ItemData = load("res://data/equipment/rusty_sword.tres")
 	if not ShopManager.buy(sword):
 		printerr("[TEST] FAIL: should afford rusty sword (10 gold)")
@@ -41,8 +41,8 @@ func _ready() -> void:
 		printerr("[TEST] FAIL: weapons can only be owned once")
 		ok = false
 	p.equip_weapon(sword)
-	if p.attack_power() != p.power + 10:
-		printerr("[TEST] FAIL: equipped sword should add +10 ATK, got %d vs base %d" % [p.attack_power(), p.power])
+	if p.attack_power() != p.power + 30:
+		printerr("[TEST] FAIL: equipped sword should add +30 ATK, got %d vs base %d" % [p.attack_power(), p.power])
 		ok = false
 
 	# Level up: 40 EXP + 60 more = 100 -> Lv.2, +20 max HP, +10 power, +2 speed, full heal
@@ -146,20 +146,26 @@ func _ready() -> void:
 		ok = false
 	p.gold = 100000
 	GameManager.act("upgrade")
-	if p.attack_power() != p.power + 18 or p.gold != 99970 or p.item_qty("slime_gel") != 1 or p.item_name(sword) != "Iron Sword +1":
+	if p.attack_power() != p.power + 38 or p.gold != 99970 or p.item_qty("slime_gel") != 1 or p.item_name(sword) != "Iron Sword +1":
 		printerr("[TEST] FAIL: +1 should give 8 ATK for 30 gold and 3 gels")
 		ok = false
 	for file in DirAccess.get_files_at("res://data/items"):
 		p.add_item(load("res://data/items/" + file.trim_suffix(".remap")), 50)
 	for i in 12:
 		GameManager.act("upgrade")
-	if p.upgrades != {"rusty_sword": 10} or p.attack_power() != p.power + 90 or p.gold != 100000 - 3810:
+	if p.upgrades != {"rusty_sword": 10} or p.attack_power() != p.power + 110 or p.gold != 100000 - 3810:
 		printerr("[TEST] FAIL: upgrades should stop at +10 after 3810 gold: %s, %d gold" % [p.upgrades, p.gold])
 		ok = false
 	var steel: ItemData = load("res://data/equipment/reinforced_sword.tres")
 	p.add_item(steel)
+	p.level = 29
 	p.equip_weapon(steel)
-	if p.attack_power() != p.power + 25:
+	if p.equipped_weapon() != sword:
+		printerr("[TEST] FAIL: the Reinforced Sword needs Lv. 30")
+		ok = false
+	p.level = 30
+	p.equip_weapon(steel)
+	if p.attack_power() != p.power + 90:
 		printerr("[TEST] FAIL: upgrades belong to one weapon")
 		ok = false
 
@@ -173,8 +179,8 @@ func _ready() -> void:
 		ok = false
 	p.add_item(sword)
 	GameManager.act("equip", "rusty_sword")
-	if p.outfit() != "beginner_knife" or p.hit_damage() != 11 or Skills.damage("strike", p) != 9 or not is_equal_approx(p.swing_time(), 0.56):
-		printerr("[TEST] FAIL: a beginner should keep the quick knife: %s, %d, %d, %.2f s" % [p.outfit(), p.hit_damage(), Skills.damage("strike", p), p.swing_time()])
+	if p.weapon_id() != "beginner_knife" or p.hit_damage() != 11 or Skills.damage("strike", p) != 9 or not is_equal_approx(p.swing_time(), 0.56):
+		printerr("[TEST] FAIL: a beginner should keep the quick knife: %s, %d, %d, %.2f s" % [p.weapon_id(), p.hit_damage(), Skills.damage("strike", p), p.swing_time()])
 		ok = false
 	p.level = 9
 	GameManager.act("job", "mage")
@@ -186,8 +192,10 @@ func _ready() -> void:
 	GameManager.act("job", "mage")
 	GameManager.act("job", "rogue")
 	GameManager.act("equip", "beginner_knife")
-	if p.character_id != "mage" or p.equipped_weapon() != sword or p.outfit() != "":
-		printerr("[TEST] FAIL: should be a Mage with the Iron Sword, once: %s, %s" % [p.character_id, p.equipped_weapon().id])
+	GameManager.act("equip", "rusty_sword")
+	stock = ShopManager.get_stock("smith").map(func(item: ItemData) -> String: return item.id)
+	if p.character_id != "mage" or p.weapon_id() != "staff_common" or stock != ["staff_common"]:
+		printerr("[TEST] FAIL: should be a Mage with only the Oak Staff, once: %s, %s" % [p.character_id, p.equipped_weapon().id])
 		ok = false
 	p.gain_exp(100000000)
 	if p.level != PlayerData.MAX_LEVEL or p.experience != 0 or p.gain_exp(500) != 0 or p.experience != 0:

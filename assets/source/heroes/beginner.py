@@ -1,4 +1,4 @@
-"""The Beginner: the bare hero's linen, a pair of plain shoes and one of three humble weapons. The files are named after the weapon items.
+"""The Beginner: the bare hero's linen, a pair of plain shoes and one of three humble weapons.
   Blender -b --factory-startup --python assets/source/heroes/beginner.py [-- club picture.png]"""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -37,7 +37,7 @@ def club(b):
             for x, y, z, r in ((.052, .012, .42, .020), (-.050, -.026, .54, .024), (.020, .058, .60, .018)): d = V((x, y, 0)).normalized(); g.sweep([V((x, y, z)) - d * .02, V((x, y, z)) + d * .026 + V((0, 0, .012))], [r, r * .7], [WOOD, PALE], 6, 1)
         with g.use(mat="cloth"):
             for i in range(3): g.sweep([(math.cos(math.tau * j / 8) * (.036 + .004 * i), math.sin(math.tau * j / 8) * (.036 + .004 * i), .235 + .020 * i) for j in range(8)], .011, shade(CORD, (1, .82, .95)[i]), 4, 1, True)
-    return [shoes(b), g]
+    return [g]
 
 def rusty(g, rows, chips):
     """A dull blade with spots of rust and a bite out of its edge."""
@@ -53,7 +53,7 @@ def sword(b):
             rusty(g, [(.09, .040, .026), (.30, .039, .025), (.33, .031, .024, -.007), (.36, .038, .024), (.52, .037, .023), (.545, .030, .022, .007), (.57, .036, .022), (.70, .033, .020), (.80, .001, .004, -.012)], ((.012, .20, .040), (-.012, .43, .034), (.008, .63, .040)))
             g.sweep([(-.105, 0, .100), (0, 0, .090), (.105, 0, .094)], [.015, .018, .015], shade(RUST, .85), 6, 2)
             with g.use(at=move(0, 0, -.165)): g.lathe([(.001, -.022), (.022, -.014), (.027, 0), (.018, .014), (.001, .016)], shade(RUST, .85), 8)
-    return [shoes(b), g]
+    return [g]
 
 def knife(b):
     g = Part("main", b)
@@ -62,6 +62,6 @@ def knife(b):
         with g.use(mat="metal"):
             rusty(g, [(.070, .028, .020), (.20, .034, .019), (.225, .027, .018, -.006), (.25, .033, .018), (.34, .026, .015, -.006), (.41, .001, .004, -.024)], ((.008, .145, .034), (-.008, .29, .030)))
             g.sweep([(-.036, 0, .074), (0, 0, .070), (.036, 0, .074)], [.010, .013, .010], shade(RUST, .85), 6, 2)
-    return [shoes(b), g]
+    return [g]
 
-run("beginner", {"club": club, "sword": sword, "knife": knife})
+run("beginner", {1: lambda b: [shoes(b)], "club": club, "sword": sword, "knife": knife}, {n: ("beginner_" + n, "main") for n in ("club", "sword", "knife")})

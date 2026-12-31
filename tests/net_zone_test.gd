@@ -74,15 +74,15 @@ func _test_skills() -> void:
 	_check(data.equipped_weapon().id == "rusty_sword", "a Knight can't take up the beginner's sword again")
 	await _tap(KEY_Q)
 	await _wait(0.7)
-	_check(Net.monsters[treant].hp == 103, "Sweep should do 17 damage, left %d HP" % Net.monsters[treant].hp)
+	_check(Net.monsters[treant].hp == 100, "Sweep should do 20 damage, left %d HP" % Net.monsters[treant].hp)
 	Net._swing.rpc_id(1, [treant], "sweep")
 	Net._swing.rpc_id(1, [treant], "no such skill")
 	Net._swing.rpc_id(1, [treant], "assassinate")  # another class's
 	await _wait(0.4)
-	_check(Net.monsters[treant].hp == 103, "the server should refuse a skill during its cooldown or of another class")
+	_check(Net.monsters[treant].hp == 100, "the server should refuse a skill during its cooldown or of another class")
 	await _tap(KEY_R)
 	await _wait(1.0)
-	_check(Net.monsters[treant].hp == 37, "Finisher should do 66 damage, left %d HP" % Net.monsters[treant].hp)
+	_check(Net.monsters[treant].hp == 22, "Finisher should do 78 damage, left %d HP" % Net.monsters[treant].hp)
 	# Dash from 7 m away.
 	var hero: Player = get_tree().get_first_node_in_group("player")
 	for i in 24:
@@ -90,7 +90,7 @@ func _test_skills() -> void:
 		await _wait(0.03)
 	await _tap(KEY_E)
 	await _wait(0.8)
-	_check(Net.monsters[treant].hp == 20, "Shoulder Charge should do 17 damage, left %d HP" % Net.monsters[treant].hp)
+	_check(Net.monsters[treant].hp == 2, "Shoulder Charge should do 20 damage, left %d HP" % Net.monsters[treant].hp)
 	var hp := GameManager.player_data.hp
 	Net.request("accept", "boar_trouble")  # struck for 20, see net_server.gd
 	await _wait(0.5)
@@ -110,7 +110,7 @@ func _test_drops() -> void:
 	Net.request("upgrade", "")
 	Net.request("upgrade", "")
 	await _wait(0.5)
-	_check(data.upgrades == {"rusty_sword": 1} and not data.has_item("slime_gel") and data.attack_power() == data.power + 18, "the smith should upgrade once: %s" % [data.upgrades])
+	_check(data.upgrades == {"rusty_sword": 1} and not data.has_item("slime_gel") and data.attack_power() == data.power + 38, "the smith should upgrade once: %s" % [data.upgrades])
 	var gold := data.gold
 	Net.request("sell", "elixir")
 	Net.request("sell", "treant_bark")
@@ -127,7 +127,7 @@ func _test_mage() -> void:
 	var gap := hero.global_position.distance_to(target.global_position)
 	await _tap(KEY_Q)
 	await _wait(0.9)
-	_check(gap > 7.0 and target.hp == hp - 17, "Fireball should do 17 from %.1f m, did %d" % [gap, hp - target.hp])
+	_check(gap > 7.0 and target.hp == hp - 20, "Fireball should do 20 from %.1f m, did %d" % [gap, hp - target.hp])
 
 
 ## A normal shot hits from there too, but the server allows it only one target.
@@ -136,14 +136,14 @@ func _test_archer() -> void:
 	var hp := target.hp
 	await _tap(KEY_J)
 	await _wait(0.9)
-	_check(target.hp == hp - 9, "a shot should do 9 from afar, did %d" % (hp - target.hp))
+	_check(target.hp == hp - 11, "a shot should do 11 from afar, did %d" % (hp - target.hp))
 	var other := 0
 	for id in Net.monsters:
 		if id != target.net_id:
 			other = id
 	Net._swing.rpc_id(1, [target.net_id, other], "")
 	await _wait(0.4)
-	_check(target.hp == hp - 18 and Net.monsters[other].hp == load(Net.monsters[other].enemy).max_hp, "a shot should hit one monster, the first")
+	_check(target.hp == hp - 22 and Net.monsters[other].hp == load(Net.monsters[other].enemy).max_hp, "a shot should hit one monster, the first")
 
 
 ## A new hero of this class, 7.5 m from a monster that stands still.
@@ -154,6 +154,7 @@ func _stand_off(player_name: String, character: String) -> Monster:
 	await _wait(0.4)
 	Net.request("job", character)
 	await _wait(0.4)
+	_check(GameManager.player_data.weapon_id() == CharacterModel.info(character).weapon, "the %s should get their own weapon" % character)
 	var hero: Player = get_tree().get_first_node_in_group("player")
 	var target := Player.nearest_monster(hero, 50.0)
 	_check(target != null, "the %s should see a monster" % character)

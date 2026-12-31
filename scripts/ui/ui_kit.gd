@@ -174,7 +174,7 @@ static func upgrade_row() -> PanelContainer:
 		return row(null, "Upgrade your weapon", ["Equip a weapon first."], "Upgrade", false, Callable())
 	var cost := ShopManager.next_upgrade()
 	var title := data.item_name(weapon)
-	var details := ["A beginner's weapon can't be upgraded." if weapon.beginner else "As good as it gets."]
+	var details := ["A beginner's weapon can't be upgraded." if weapon.job == "beginner" else "As good as it gets."]
 	if not cost.is_empty():
 		title = "Upgrade %s to +%d   (ATK +%d)" % [weapon.display_name, data.upgrades.get(weapon.id, 0) + 1, ShopManager.UPGRADE_ATK]
 		details = [gold_chip(number(cost.gold), data.gold >= cost.gold)]

@@ -18,7 +18,7 @@ signal party_changed
 signal party_invited(player_name: String)
 signal monster_event(id: int, event: String, value: Variant)
 
-const PROTOCOL := 14
+const PROTOCOL := 15
 const DEFAULT_PORT := 24565
 const MAX_PLAYERS := 120
 const SEND_RATE := 15.0
@@ -64,7 +64,7 @@ const ACTIONS := ["1H_Melee_Attack_Slice_Horizontal", "Dodge_Forward",
 	"Bow_Shoot", "Bow_Fan", "Bow_Up"]
 
 ## Everyone else in the same channel (client) or everyone (server): peer id -> {name, character,
-## outfit, look, position, yaw, anim, action_id, action_time}
+## weapon, look, position, yaw, anim, action_id, action_time}
 var players := {}
 ## Client: living monsters, id -> {enemy, position, yaw, hp, boss}
 var monsters := {}
@@ -524,7 +524,7 @@ func _enter(id: int, hunt: Dictionary) -> void:
 	var account_id: int = _waiting[id].account
 	var data: PlayerData = _waiting[id].data
 	var info := {
-		"name": _waiting[id].name, "character": data.character_id, "outfit": data.outfit(), "look": data.look,
+		"name": _waiting[id].name, "character": data.character_id, "weapon": data.weapon_id(), "look": data.look,
 		"position": Player.WAKE_SPAWN, "yaw": 0.0, "anim": "Idle", "action_id": 0, "action_time": 0.5,
 	}
 	_welcome.rpc_id(id, data.to_dict(), hunt)
@@ -655,10 +655,10 @@ func _act(action: String, id: String) -> void:
 ## Others see a new job or weapon: they get the hero anew.
 func _show_change(hero: NetHero) -> void:
 	var player: Dictionary = players[hero.peer]
-	if player.character == hero.data.character_id and player.outfit == hero.data.outfit():
+	if player.character == hero.data.character_id and player.weapon == hero.data.weapon_id():
 		return
 	player.character = hero.data.character_id
-	player.outfit = hero.data.outfit()
+	player.weapon = hero.data.weapon_id()
 	for other in hero.room.heroes:
 		if other != hero.peer:
 			_player_joined.rpc_id(other, hero.peer, player)

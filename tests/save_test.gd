@@ -30,13 +30,13 @@ func _ready() -> void:
 	QuestManager.claim("wolf_cull")
 	_check(int(SaveManager.read_save().quests.wolf_cull.state) == QuestManager.State.CLAIMED, "claiming a quest should save")
 	QuestManager.accept("boar_trouble")
-	var sword: ItemData = load("res://data/equipment/rusty_sword.tres")
+	var sword: ItemData = load("res://data/equipment/staff_common.tres")
 	ShopManager.buy(load("res://data/items/small_potion.tres"))
 	ShopManager.buy(load("res://data/items/small_potion.tres"))
 	ShopManager.buy(sword)
-	_check(SaveManager.read_save().items.has("rusty_sword"), "a purchase should save")
+	_check(SaveManager.read_save().items.has("staff_common"), "a purchase should save")
 	data.equip_weapon(sword)
-	data.upgrades["rusty_sword"] = 2
+	data.upgrades["staff_common"] = 2
 	data.opened_chests["bear_den"] = true
 	data.hp = 33
 	SaveManager.notification(NOTIFICATION_WM_CLOSE_REQUEST)
@@ -47,12 +47,26 @@ func _ready() -> void:
 	_check(_snapshot() != before, "the reset should change the state")
 	_check(SaveManager.load_game(), "the save should load")
 	_check(_snapshot() == before, "loading should restore everything:\n%s\n%s" % [before, _snapshot()])
-	_check(GameManager.player_data.equipped_weapon() == sword, "the sword should still be equipped")
+	_check(GameManager.player_data.equipped_weapon() == sword, "the staff should still be equipped")
 	var old := GameManager.player_data.to_dict()
 	old.erase("upgrades")
 	var older := PlayerData.new()
 	older.from_dict(old)
-	_check(older.upgrades == {} and older.attack_power() == older.power + 10, "a save from before upgrades should load")
+	_check(older.upgrades == {} and older.attack_power() == older.power + 30, "a save from before upgrades should load")
+
+	# A Mage from before weapons had jobs: the swords become a staff, upgrades and all.
+	old.items = {"rusty_sword": 1, "reinforced_sword": 1, "small_potion": 2}
+	old.weapon = "reinforced_sword"
+	old.upgrades = {"rusty_sword": 2, "reinforced_sword": 4}
+	older.from_dict(old)
+	_check(older.weapon_id() == "staff_common" and older.upgrades == {"staff_common": 4} and older.inventory.size() == 2, "old swords should become a staff: %s %s" % [older.weapon_id(), older.upgrades])
+	old.character = "knight"
+	old.level = 30
+	older.from_dict(old)
+	_check(older.weapon_id() == "reinforced_sword" and older.upgrades.size() == 2, "a Knight of Lv. 30 should keep both swords")
+	old.items = {}
+	older.from_dict(old)
+	_check(older.weapon_id() == "rusty_sword", "a Knight without a weapon should get one")
 
 	# Walking back into town saves.
 	var world: Node3D = load("res://scenes/main.tscn").instantiate()
@@ -78,13 +92,13 @@ func _ready() -> void:
 	start._choose_weapon("beginner_club")
 	start._step_look("hair", -1)
 	start._set_look("skin", 4)
-	_check(start._models.size() == 1 and start._models[0].character_id == "beginner" and start._models[0].outfit == "beginner_club" and start._models[0].look.skin == 4, "the new hero should show what is chosen")
+	_check(start._models.size() == 1 and start._models[0].character_id == "beginner" and start._models[0].weapon == "beginner_club" and start._models[0].look.skin == 4, "the new hero should show what is chosen")
 	_check(int(SaveManager.read_save().gold) == 777, "choosing a look must not touch the save")
 	start.free()
 	GameManager.player_data = PlayerData.beginner("beginner_knife", Look.DEFAULT)
 	SaveManager.save_game()
 	SaveManager.load_game()
-	_check(GameManager.player_data.outfit() == "beginner_knife", "a beginner should load with their knife")
+	_check(GameManager.player_data.weapon_id() == "beginner_knife", "a beginner should load with their knife")
 
 	# A damaged file counts as no save, but is kept.
 	var file := FileAccess.open(PATH, FileAccess.WRITE)

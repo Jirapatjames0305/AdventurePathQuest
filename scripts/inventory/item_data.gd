@@ -9,8 +9,9 @@ extends Resource
 @export_enum("common", "rare", "epic", "legendary") var rarity: String = "common"
 ## potion: heal amount. weapon: ATK bonus.
 @export var value: int = 0
-## For heroes without a job, and only for them.
-@export var beginner := false
+## weapon: the only CharacterModel id that can wear it, and from which level on.
+@export var job: String = ""
+@export var level := 1
 ## A normal attack takes this many times as long and does this many times the damage.
 @export var pace := 1.0
 ## What a shop asks; for a material, which no shop has, what it pays.

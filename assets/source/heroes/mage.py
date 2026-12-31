@@ -549,4 +549,4 @@ def three(b):
         with o.use(at=move(0, .16, .015) @ turn(x=70, y=12), mat="metal"): ring(o, .085, .006, GOLD, 14)
     return [hat, c, l, f, h, k, m, o]
 
-run("mage", {1: one, 2: two, 3: three})
+run("mage", {1: one, 2: two, 3: three}, {1: ("staff_common", "main")})

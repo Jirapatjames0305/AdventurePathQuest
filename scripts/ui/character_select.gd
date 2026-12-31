@@ -154,19 +154,19 @@ func _line_up() -> void:
 func _show_saved(hero: Dictionary) -> void:
 	var data := PlayerData.new()
 	data.from_dict(hero)
-	_show_hero(data.character_id, data.outfit(), data.look)
+	_show_hero(data.character_id, data.weapon_id(), data.look)
 
 
-func _show_hero(job: String, outfit: String, look: Dictionary) -> void:
+func _show_hero(job: String, weapon: String, look: Dictionary) -> void:
 	_clear_stage()
-	_add_model(job, outfit, look, 0.0)
+	_add_model(job, weapon, look, 0.0)
 	ring.show()
 
 
-func _add_model(job: String, outfit: String, look: Dictionary, x: float) -> void:
+func _add_model(job: String, weapon: String, look: Dictionary, x: float) -> void:
 	var model := CharacterModel.new()
 	model.character_id = job
-	model.outfit = outfit
+	model.weapon = weapon
 	model.look = look
 	model.headgear = _view != "face"
 	model.position.x = x

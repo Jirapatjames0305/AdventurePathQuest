@@ -511,4 +511,4 @@ def three(b):
     with o.use(at=haft(o, "left"), bone="hand"): great_axe(o, .76, .27)
     return [h, c, w, k, f, a, m, o]
 
-run("barbarian", {1: one, 2: two, 3: three})
+run("barbarian", {1: one, 2: two, 3: three}, {1: ("axe_common", "main")})

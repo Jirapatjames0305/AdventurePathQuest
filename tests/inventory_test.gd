@@ -12,6 +12,7 @@ func _ready() -> void:
 	for id in ["rusty_sword", "reinforced_sword", "small_potion", "slime_gel", "bat_wing"]:
 		data.add_item(PlayerData.find_item(id), 1 if id.ends_with("sword") else 4)
 	data.equip_weapon(PlayerData.find_item("rusty_sword"))
+	data.level = 30
 	data.gold = 100
 	data.hp = 40
 	var world: Node3D = load("res://scenes/main.tscn").instantiate()
@@ -27,7 +28,7 @@ func _ready() -> void:
 	_check(_page.is_open() and Player.skill_wait(Skills.OF[data.character_id][2]) == 0.0, "R should not cast a skill")
 
 	# Equip with F; the better weapon shows its gain first.
-	_check(_page._gain(PlayerData.find_item("reinforced_sword")) == 15, "the better sword should gain 15 ATK")
+	_check(_page._gain(PlayerData.find_item("reinforced_sword")) == 60, "the better sword should gain 60 ATK")
 	await _tap(KEY_F)
 	_check(data.equipped_weapon().id == "reinforced_sword", "F should equip the chosen sword")
 

@@ -19,7 +19,7 @@ func _ready() -> void:
 	_model = CharacterModel.new()
 	_model.character_id = info.character
 	_model.look = info.look
-	_model.outfit = info.outfit
+	_model.weapon = info.weapon
 	# Same size and foot height as the local hero in main.tscn.
 	_model.scale = Vector3.ONE * 0.85
 	_model.position.y = -0.8
