@@ -5,7 +5,7 @@ extends CanvasLayer
 ## While a window is open the hero can't move; F, Esc or Close shut it.
 
 const INTERACT_RANGE := 3.0
-const HUNTS_SHOWN := 5
+const HUNTS_SHOWN := 4
 
 ## NPC service -> shop key for ShopManager.get_stock().
 const SHOPS := {"store": "potion", "magic": "magic", "smith": "smith"}
@@ -154,11 +154,9 @@ func _ask_job(id: String) -> void:
 func _fill_shop(shop: String) -> void:
 	var player := GameManager.player_data
 	for item in ShopManager.get_stock(shop):
-		var details := [item.effect_text(player.upgrade_bonus(item)), UiKit.gold_chip(UiKit.number(item.price), player.gold >= item.price)]
-		var action := "Buy"
+		var details := UiKit.offer(item)
+		var action := "Forge" if item.materials else "Buy"
 		var enabled := ShopManager.can_buy(item)
-		if item.type == "potion" and player.has_item(item.id):
-			details.append("You have %d" % player.item_qty(item.id))
 		if item.type == "weapon" and player.has_item(item.id):
 			var equipped: bool = player.equipped_weapon() == player.inventory[item.id].item
 			action = "Equipped" if equipped else "Equip"
@@ -192,24 +190,34 @@ func _on_player_changed(result: Dictionary) -> void:
 
 
 func _fill_quests() -> void:
+	var data := GameManager.player_data
 	for quest in QuestManager.QUESTS:
+		var title: String = quest.title
+		var reward := "%d gold, %d EXP" % [quest.gold, quest.exp]
+		if quest.has("class"):
+			if data.character_id == "beginner" or data.rank >= quest.class:
+				continue
+			reward = "you become a %s" % CharacterModel.title(data.character_id, quest.class)
+			title = "Trial of the %s" % CharacterModel.title(data.character_id, quest.class)
 		var state := QuestManager.state(quest.id)
-		var details := "Defeat %d × %s   ·   %d gold, %d EXP" % [quest.count, quest.target, quest.gold, quest.exp]
+		var details := "Defeat %d × %s   ·   %s" % [quest.count, quest.target, reward]
 		var action := "Accept"
-		var enabled := true
+		var enabled := QuestManager.is_open(quest.id)
+		if not enabled:
+			details = "From Lv. %d on   ·   you are Lv. %d" % [PlayerData.CLASS_LEVELS[quest.class], data.level]
 		match state:
 			QuestManager.State.ACTIVE:
-				details = "In Blackwood: %d / %d %s defeated" % [QuestManager.progress(quest.id), quest.count, quest.target]
+				details = "In %s: %d / %d %s defeated" % [quest.zone, QuestManager.progress(quest.id), quest.count, quest.target]
 				action = "In progress"
 				enabled = false
 			QuestManager.State.READY:
-				details = "Complete! Reward: %d gold, %d EXP" % [quest.gold, quest.exp]
+				details = "Complete! Reward: %s" % reward
 				action = "Claim"
 			QuestManager.State.CLAIMED:
 				details = "Done — thank you, adventurer."
 				action = "Claimed"
 				enabled = false
-		_dialog_list.add_child(UiKit.row(UiKit.picture_card(UiKit.icon("quest"), UiKit.RARITY_COLOURS.legendary, 60), quest.title, [details], action, enabled, _on_quest.bind(quest.id)))
+		_dialog_list.add_child(UiKit.row(UiKit.picture_card(UiKit.icon("quest"), UiKit.RARITY_COLOURS.legendary, 60), title, [details], action, enabled, _on_quest.bind(quest.id)))
 
 
 ## Where the hero hunts while the player is logged out: the monsters they have

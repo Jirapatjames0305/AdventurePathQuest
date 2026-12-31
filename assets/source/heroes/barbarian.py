@@ -6,6 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tailor import *
 import random
 FUR, FUR2, FUR3 = [[rgb(h) for h in q.split()] for q in ("5e3c26 8f6038 c49760", "3a2a26 5f4334 97714e", "3a1016 7e1f1c c2461c")]      # what lies under the locks, dark locks, light locks
+GILT = rgb("e0a83c")
 LEATHER, DARK, HIDE, RED, CORD, WOOD, BONE = rgb("8f4e2c"), rgb("4a2d1f"), rgb("b98a58"), rgb("b02c26"), rgb("d9b070"), rgb("a8703c"), rgb("efe0bd")
 STEEL, IRON, EDGE, BRONZE, ROCK, LAVA, CHALK = rgb("7f8896"), rgb("4a5672"), rgb("cfd8e4"), rgb("b87c38"), rgb("263a50"), rgb("e04a00"), rgb("f3ead6")
 
@@ -352,14 +353,15 @@ def two(b):
         with m.use(mat="leather"):
             for z in (-.08, 0, .08): m.lathe([(.020, z - .041), (.031, z - .024), (.032, z + .024), (.020, z + .041)], shade(RED, .7 + 2 * abs(z)), 7)
         with m.use(at=move(0, 0, .50)):
-            bit(m, [(.215, .285), (.285, .250), (.335, .190), (.306, .165), (.360, .118), (.378, .040), (.374, -.030), (.338, -.050), (.362, -.095), (.338, -.165), (.308, -.182), (.306, -.225), (.250, -.290), (.180, -.325)], .070, .060, IRON, EDGE, bow=2.1)
+            bit(m, [(.215, .285), (.285, .250), (.335, .190), (.306, .165), (.360, .118), (.378, .040), (.374, -.030), (.338, -.050), (.362, -.095), (.338, -.165), (.308, -.182), (.306, -.225), (.250, -.290), (.180, -.325)], .070, .060, STEEL, rgb("eef3f8"), bow=2.1)
             with m.use(mat="metal"): m.slab([(-.060, -.075), (.050, -.082), (.050, .082), (-.060, .075)], .078, shade(IRON, .75), .014)
-            horn(m, [(-.03, 0, .0), (-.13, 0, .018), (-.225, 0, -.025), (-.270, 0, -.110)], [.050, .046, .030, .001], [shade(BONE, .42), shade(BONE, .8), BONE, shade(BONE, 1.05)], 3, .06, 7)
+            horn(m, [(-.03, 0, .0), (-.13, 0, .018), (-.225, 0, -.025), (-.270, 0, -.110)], [.050, .046, .030, .001], [shade(STEEL, .8), STEEL, EDGE, rgb("eef3f8")], 3, .06, 7)
             with m.use(mat="metal"):
                 for x, z in ((.020, .045), (.020, -.045)):
                     for s in (1, -1): stud(m, (x, s * .039, z), (0, s, 0), .014, BRONZE)
             for s in (1, -1):
-                with m.use(at=move(.165, s * .024, .012) @ turn(y=90)): paw(m, .085, shade(BRONZE, .9), .010)
+                with m.use(at=move(.165, s * .024, .012) @ turn(y=90)): paw(m, .085, GILT, .010)
+                with m.use(at=move(-.004, s * .040, 0), mat="glow"): m.ball((.030, .014, .030), rgb("c8242c"), 8, 4)
         lash(m, .400, .027, .013, CORD, 3, False); lash(m, .605, .028, .013, CORD, 2, False)
         fur(m, [(V((math.cos(t) * .026, math.sin(t) * .026, .375)), V((math.cos(t), math.sin(t), 0))) for t in (math.tau * i / 8 for i in range(8))], (0, 0, -1), .115, .026, FUR2[2], .32, 5)
         with m.use(at=move(0, 0, -.22) @ turn(x=180)): horn(m, [(0, 0, -.02), (0, 0, .03), (.02, 0, .08)], [.032, .028, .001], [shade(BONE, .5), BONE], 2, 0, 6)
@@ -511,4 +513,4 @@ def three(b):
     with o.use(at=haft(o, "left"), bone="hand"): great_axe(o, .76, .27)
     return [h, c, w, k, f, a, m, o]
 
-run("barbarian", {1: one, 2: two, 3: three}, {1: ("axe_common", "main")})
+run("barbarian", {1: one, 2: two, 3: three}, {1: ("axe_common", "main"), 2: ("axe_rare", "main")})

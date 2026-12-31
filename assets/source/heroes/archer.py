@@ -353,6 +353,8 @@ def two(b):
     # recurve bow, bronze at its tips
     T = (.625, .200); m, at = bow(b, [(0, 0, .025, .021), (.08, -.004, .025, .021), (.17, -.012, .021, .015), (.32, .030, .025, .012), (.46, .120, .022, .011), (.57, .195, .017, .010), (.635, .205, .012, .010), (.672, .165, .008, .009)], HEART, shade(YEW, 1.15))
     winding(m, at, -.052, .052, (.028, .030), SADDLE, 6); [winding(m, at, s * .205, s * .245, (.020, .027), LEAF, 3, "cloth") for s in (-1, 1)]; string(m, T, CREAM)
+    for z in (-1, 1):      # a green stone on each side of the grip, as on its icon
+        with m.use(at=move(*at(.095 * z)), mat="glow"): m.ball((.030, .022, .036), LEAF, 7, 4)
     with m.use(mat="metal"):
         for s in (-1, 1):
             m.sweep([at(s * .625) + V((-.004, 0, 0)), at(s * .655), at(s * .680) + V((.022, 0, 0)), at(s * .672) + V((.062, -s * .006, 0))], [.017, .016, .013, .002], [BRONZE, GOLD], 6, 2)
@@ -509,4 +511,4 @@ def three(b):
     p = sling(o, b, .040, EMERALD, None, .086); stud(o, p[8][0] + p[8][1] * .012, p[8][1], .024, GOLD)
     return [h, c, n, l, f_, k, m, o]
 
-run("archer", {1: one, 2: two, 3: three}, {1: ("bow_common", "main")})
+run("archer", {1: one, 2: two, 3: three}, {1: ("bow_common", "main"), 2: ("bow_rare", "main")})

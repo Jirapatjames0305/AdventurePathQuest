@@ -16,6 +16,11 @@ const BLACKSMITH_STOCK: Array[String] = [
 	"res://data/equipment/dagger_common.tres",
 	"res://data/equipment/axe_common.tres",
 	"res://data/equipment/bow_common.tres",
+	"res://data/equipment/reinforced_sword.tres",
+	"res://data/equipment/staff_rare.tres",
+	"res://data/equipment/dagger_rare.tres",
+	"res://data/equipment/axe_rare.tres",
+	"res://data/equipment/bow_rare.tres",
 ]
 
 const MAGIC_SHOP_STOCK: Array[String] = [
@@ -24,8 +29,8 @@ const MAGIC_SHOP_STOCK: Array[String] = [
 ]
 
 
-## ATK for each upgrade of a weapon.
-const UPGRADE_ATK := 8
+## ATK for each upgrade of a weapon, by rarity.
+const UPGRADE_ATK := {"common": 8, "rare": 14}
 ## What the smith needs for +1, +2, ... Always succeeds.
 const UPGRADES := [
 	{"gold": 30, "items": {"slime_gel": 3}},
@@ -41,7 +46,7 @@ const UPGRADES := [
 ]
 
 
-## shop: "potion" (general store), "smith" (the weapons this hero can wear) or "magic".
+## shop: "potion" (general store), "smith" (the weapons of this hero's job) or "magic".
 func get_stock(shop: String) -> Array[ItemData]:
 	var paths: Array[String] = BLACKSMITH_STOCK
 	match shop:
@@ -50,7 +55,7 @@ func get_stock(shop: String) -> Array[ItemData]:
 	var stock: Array[ItemData] = []
 	for path in paths:
 		var item: ItemData = load(path)
-		if item.type != "weapon" or GameManager.player_data.can_wear(item):
+		if item.type != "weapon" or item.job == GameManager.player_data.character_id:
 			stock.append(item)
 	return stock
 
@@ -62,7 +67,7 @@ func can_buy(item: ItemData) -> bool:
 		return false
 	if item.type == "weapon" and (player.has_item(item.id) or not player.can_wear(item)):
 		return false
-	return true
+	return item.materials.keys().all(func(id: String) -> bool: return player.item_qty(id) >= item.materials[id])
 
 
 func sells(item: ItemData) -> bool:
@@ -128,6 +133,13 @@ func buy(item: ItemData) -> bool:
 		return false
 	var player := GameManager.player_data
 	player.gold -= item.price
+	for id: String in item.materials:
+		player.take_item(id, item.materials[id])
+		if player.upgrades.has(id):
+			player.upgrades[item.id] = player.upgrades[id]
+			player.upgrades.erase(id)
+		if player.weapon_id() == id:
+			player.equip_weapon(item)
 	player.add_item(item)
 	SaveManager.save_game()
 	return true

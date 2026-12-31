@@ -121,11 +121,8 @@ func _open_shop(shop: String) -> void:
 	_clear_shop_list()
 	for item in ShopManager.get_stock(shop):
 		var owned := item.type == "weapon" and player.has_item(item.id)
-		var details := [item.effect_text(player.upgrade_bonus(item)), UiKit.gold_chip(UiKit.number(item.price), player.gold >= item.price)]
-		if item.type == "potion" and player.has_item(item.id):
-			details.append("You have %d" % player.item_qty(item.id))
-		shop_list.add_child(UiKit.row(UiKit.item_card(item), player.item_name(item), details,
-			"Owned" if owned else "Buy", ShopManager.can_buy(item), _on_buy_pressed.bind(item)))
+		shop_list.add_child(UiKit.row(UiKit.item_card(item), player.item_name(item), UiKit.offer(item),
+			"Owned" if owned else "Forge" if item.materials else "Buy", ShopManager.can_buy(item), _on_buy_pressed.bind(item)))
 	if shop == "smith":
 		shop_list.add_child(UiKit.upgrade_row())
 	shop_panel.show()

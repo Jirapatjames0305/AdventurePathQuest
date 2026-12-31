@@ -464,7 +464,7 @@ Code: `scripts/systems/sound.gd` (autoload `Sound`). Files: [assets.md](assets.m
 
 New sound: put `<name>.ogg` in `audio/sfx/` and call `Sound.play("<name>")` or `Sound.play_at("<name>", position)`. `tests/sound_test.tscn` fails if a file is missing.
 
-### Classes and weapons (draft 2026-12-31, CL1 and CL2 built)
+### Classes and weapons (draft 2026-12-31, CL1 to CL3 built)
 
 Asked for by the user: everyone starts without a job; class 1 at Lv. 10, class 2 at 30, class 3 at 50, class 4 at 70; levels end at 80 in Phase 1; the beginner wears a wooden club, a rusty sword or a rusty knife. Everything else here is a proposal.
 
@@ -491,11 +491,11 @@ Asked for by the user: everyone starts without a job; class 1 at Lv. 10, class 2
 | Epic | 50 | 170 | +20 | zone bosses |
 | Legendary | 70 | 280 | +28 | the smith, from parts of several bosses |
 
-The weapon in the hero's hand follows the one worn. The common weapons, the Reinforced Sword and the beginner weapons have models; the other 13 icons still need one.
+The weapon in the hero's hand follows the one worn. The beginner, common and rare weapons have models; the 10 epic and legendary icons still need one.
 
 **What stands in the way**
 - Monsters end at Lv. 15. It takes about 50 kills to Lv. 10 and 430 to Lv. 30 (the best monster up to 2 levels above the hero), but then the level-gap rule leaves 10% of the EXP: over 3,000 kills from 30 to 50 and over 7,000 more to 80. Lv. 30 to 80 need new zones and monsters.
-- Outfits of class 2 and 3 are too heavy for a crowd (40 heroes in class 1 already take 16.3 of 16.6 ms): simpler models for heroes further away come first.
+- Outfits of class 3 are heavier than those of class 2 and haven't been measured in a crowd yet.
 - Heroes made so far already have a job. They keep it whatever their level.
 
 **Order**
@@ -508,9 +508,12 @@ The weapon in the hero's hand follows the one worn. The common weapons, the Rein
 2. ✅ CL2 (2026-12-31): the five common weapons, weapon kinds per job, the weapon in the hand.
    - Iron Sword (Knight), Oak Staff (Mage), Twin Knives (Rogue), Hunter's Axe (Barbarian), Ash Bow (Archer): ATK 30, a gift with the job, 10 gold at the smith, who shows each job only its own.
    - `ItemData.job` and `level` say who can wear a weapon; the server checks both.
-   - The Reinforced Sword is now rare: Knight, Lv. 30, ATK 90. The smith sells it again when CL3 brings a rare weapon for every job.
+   - The Reinforced Sword is now rare: Knight, Lv. 30, ATK 90. Since CL3 every job has a rare weapon.
    - Saves from before: a sword the hero can't wear becomes the job's first weapon and keeps the most upgrades; a hero with a job but no weapon gets one.
-3. CL3: class 2 at Lv. 30 with rare weapons, simpler models at a distance.
+3. ✅ CL3 (2026-12-31): class 2 at Lv. 30 with rare weapons, simpler models for everyone but the player's own hero.
+   - The trial is a quest at Captain Aldric from Lv. 30 on: defeat the Crystal Golem once, alone or with others. Claiming it brings the title, the outfit and stronger skills (`second` in `skills.gd`: about a third more damage, and most reach further, wider or last longer).
+   - Rare weapons: Reinforced Sword, Ember Crescent (staff), Emerald Fangs, Warden's Axe, Greenheart Bow. ATK 90, +14 for each upgrade, Lv. 30. The smith forges one out of the job's first weapon, which hands its upgrades on, for 800 gold, 1 Golem Core and 10 Crystal Shards. The class doesn't matter for wearing it.
+   - What a crowd costs is moving each point of a model by the bones, not the triangles drawn. Other players and NPCs therefore wear a mesh with half the points (`CharacterModel.simple`), made once per outfit in a thread. 40 heroes at the widest zoom, in ms per frame: class 1 16.5 → 15.5, class 2 17.3 → 16.0.
 4. CL4: zones, monsters and bosses for Lv. 16 to 50, then class 3 and epic weapons.
 5. CL5: the same for 50 to 80, class 4 outfits and legendary weapons.
 

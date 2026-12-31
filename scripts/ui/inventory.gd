@@ -18,6 +18,7 @@ var _level: Label
 var _weapon_slot: VBoxContainer
 var _stats: VBoxContainer
 var _hero: CharacterModel
+var _job: Label
 var _tab_buttons: Array[Button] = []
 var _search: LineEdit
 var _sort: OptionButton
@@ -118,7 +119,9 @@ func _refresh() -> void:
 	_clear(_grid)
 	for item in items:
 		_grid.add_child(_tile(item, item.id == _chosen))
-	if _hero.weapon != data.weapon_id():
+	_job.text = CharacterModel.title(data.character_id, data.rank)
+	if _hero.weapon != data.weapon_id() or _hero.rank != data.rank:
+		_hero.rank = data.rank
 		_hero.weapon = data.weapon_id()
 		_hero.set_character(data.character_id)
 	_clear(_weapon_slot)
@@ -268,7 +271,7 @@ func _fill_weapon(item: ItemData, body: VBoxContainer, buttons: HBoxContainer) -
 	var cost := ShopManager.next_upgrade()
 	if not equipped or cost.is_empty():
 		return
-	body.add_child(_title("Next upgrade", "ATK +%d" % ShopManager.UPGRADE_ATK))
+	body.add_child(_title("Next upgrade", "ATK +%d" % ShopManager.UPGRADE_ATK[item.rarity]))
 	body.add_child(_need("Gold", data.gold, cost.gold))
 	for id: String in cost.items:
 		body.add_child(_need(PlayerData.find_item(id).display_name, data.item_qty(id), cost.items[id]))
@@ -298,8 +301,11 @@ func _fill_material(item: ItemData, body: VBoxContainer) -> void:
 	for i in ShopManager.UPGRADES.size():
 		if ShopManager.UPGRADES[i].items.has(item.id):
 			uses.append(i)
-	if uses:
+	var forged := ShopManager.get_stock("smith").filter(func(weapon: ItemData) -> bool: return weapon.materials.has(item.id))
+	if uses or forged:
 		body.add_child(_title("The smith needs it", ""))
+	for weapon: ItemData in forged:
+		body.add_child(_line(weapon.display_name, "×%d" % weapon.materials[item.id]))
 	for i in uses:
 		body.add_child(_line("Weapon to +%d" % (i + 1), "×%d" % ShopManager.UPGRADES[i].items[item.id]))
 	_main = ["Sell all for %s gold" % UiKit.number(gold) if _in_town() else "Sell in town", _in_town(), GameManager.act.bind("sell", item.id)]
@@ -512,7 +518,8 @@ func _build_hero() -> VBoxContainer:
 	var data := GameManager.player_data
 	var pane := VBoxContainer.new()
 	pane.custom_minimum_size.x = SIDE
-	pane.add_child(UiKit.label(CharacterModel.info(data.character_id).name, 36))
+	_job = UiKit.label("", 36)
+	pane.add_child(_job)
 	_level = UiKit.label("", 18, UiKit.CREAM)
 	pane.add_child(_level)
 	var stage := SubViewportContainer.new()
@@ -528,6 +535,7 @@ func _build_hero() -> VBoxContainer:
 	_hero = CharacterModel.new()
 	_hero.character_id = data.character_id
 	_hero.look = data.look
+	_hero.rank = data.rank
 	_hero.weapon = data.weapon_id()
 	_hero.rotation.y = 0.35
 	view.add_child(_hero)

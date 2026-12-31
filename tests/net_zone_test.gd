@@ -52,14 +52,14 @@ func _test_channels() -> void:
 
 func _test_skills() -> void:
 	await _wait(0.5)
-	Net.request("accept", "wolf_cull")  # level 22 and a treant, see net_server.gd
+	Net.request("accept", "wolf_cull")  # level 30 and a treant, see net_server.gd
 	await _wait(0.4)
 	var treant := 0
 	for id in Net.monsters:
 		if Net.monsters[id].position.x < 50.0:
 			treant = id
 	_check(treant != 0, "the treant should appear")
-	# The key still refuses: this client doesn't know about level 22 yet.
+	# The key still refuses: this client doesn't know about level 30 yet.
 	await _tap(KEY_Q)
 	await _wait(0.6)
 	_check(Net.monsters[treant].hp == 120, "a locked skill should do nothing")
@@ -125,9 +125,16 @@ func _test_mage() -> void:
 	var hero: Player = get_tree().get_first_node_in_group("player")
 	var hp := target.hp
 	var gap := hero.global_position.distance_to(target.global_position)
+	Net.request("claim", "trial_2")  # nothing to claim yet
+	Net.request("accept", "trial_2")  # passed at once, see net_server.gd
+	await _wait(0.4)
+	_check(GameManager.player_data.rank == 1, "the trial should only count once it is claimed")
+	Net.request("claim", "trial_2")
+	await _wait(0.4)
+	_check(GameManager.player_data.rank == 2 and hero.model.rank == 2, "the Mage should be a Runeweaver now")
 	await _tap(KEY_Q)
 	await _wait(0.9)
-	_check(gap > 7.0 and target.hp == hp - 20, "Fireball should do 20 from %.1f m, did %d" % [gap, hp - target.hp])
+	_check(gap > 7.0 and target.hp == hp - 26, "Fireball of class 2 should do 26 from %.1f m, did %d" % [gap, hp - target.hp])
 
 
 ## A normal shot hits from there too, but the server allows it only one target.

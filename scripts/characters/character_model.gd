@@ -6,28 +6,28 @@ extends Node3D
 const BASE_PATH := "res://assets/characters/hero/"
 const MATERIAL := preload("res://materials/hero.tres")
 
-## id -> display data, the way of standing (else "Idle"), the outfit worn (class 1 of the job, until heroes have
-## more equipment than a weapon) and the first weapon (item id).
+## id -> display data, the names of its classes, the way of standing (else "Idle") and the first weapon
+## (item id). The outfit is <id>_<class>.glb, until heroes have more equipment than a weapon.
 const CHARACTERS := {
 	"beginner": {
 		"name": "Beginner",
 		"icon": "star",
 		"blurb": "No job yet, but every road is open.",
-		"outfit": "beginner_1",
+		"classes": ["Beginner"],
 		"weapon": "beginner_sword",
 	},
 	"knight": {
 		"name": "Knight",
 		"icon": "sword",
 		"blurb": "A steady swordsman who holds the line.",
-		"outfit": "knight_1",
+		"classes": ["Knight", "Vanguard"],
 		"weapon": "rusty_sword",
 	},
 	"mage": {
 		"name": "Mage",
 		"icon": "staff",
 		"blurb": "A curious scholar of arcane staves.",
-		"outfit": "mage_1",
+		"classes": ["Mage", "Runeweaver"],
 		"weapon": "staff_common",
 		"idle": "Idle_Staff",
 	},
@@ -35,21 +35,21 @@ const CHARACTERS := {
 		"name": "Rogue",
 		"icon": "dagger",
 		"blurb": "A quick shadow with twin knives.",
-		"outfit": "rogue_1",
+		"classes": ["Rogue", "Shadowblade"],
 		"weapon": "dagger_common",
 	},
 	"barbarian": {
 		"name": "Barbarian",
 		"icon": "axe",
 		"blurb": "A cheerful brute with axe and shield.",
-		"outfit": "barbarian_1",
+		"classes": ["Barbarian", "Ravager"],
 		"weapon": "axe_common",
 	},
 	"archer": {
 		"name": "Archer",
 		"icon": "bow",
 		"blurb": "A keen eye who strikes from afar and never stands still.",
-		"outfit": "archer_1",
+		"classes": ["Archer", "Strider"],
 		"weapon": "bow_common",
 		"idle": "Idle_Bow",
 	},
@@ -73,12 +73,15 @@ const FOOTFALL := 0.12
 @export var character_id := "knight"
 ## Face, hair and colours: see Look.
 var look := Look.DEFAULT
-## The outfit worn; empty for the one of the job.
-var outfit := ""
+## The class within the job, whose outfit is worn.
+var rank := 1
 ## Item id of the weapon in hand; empty for the job's first one.
 var weapon := ""
 ## False takes off whatever covers the hair.
 var headgear := true
+## Half the points, for everyone but the player's own hero: each point is moved by
+## the bones in every frame, and that is what a crowd costs.
+var simple := false
 
 ## What is playing, for showing this hero on other players' screens. action_id
 ## goes up with every timed action, so a repeated swing can be told apart.
@@ -90,6 +93,10 @@ var action_time := 0.5
 static var _meshes := {}
 ## Outfit and weapon -> what they hide of the body
 static var _hidden := {}
+## Joined mesh -> the same with half the points, see `simple`
+static var _light := {}
+## Joined mesh -> {task, parts: those that wear it} until the lighter one is made
+static var _waiting := {}
 static var _body: Array[MeshInstance3D] = []
 static var _skin: Skin
 
@@ -100,6 +107,11 @@ var _foot := 0
 
 func _ready() -> void:
 	set_character(character_id)
+
+
+func _exit_tree() -> void:
+	for entry in _waiting.values():
+		_wait_for(entry)
 
 
 func _process(_delta: float) -> void:
@@ -131,6 +143,11 @@ static func info(id: String) -> Dictionary:
 	return CHARACTERS.get(id, CHARACTERS.knight)
 
 
+## "Knight", or "Vanguard" in class 2
+static func title(id: String, of_rank: int) -> String:
+	return info(id).classes[of_rank - 1]
+
+
 func set_character(id: String) -> void:
 	character_id = id if CHARACTERS.has(id) else "knight"
 	for child in get_children():
@@ -139,7 +156,7 @@ func set_character(id: String) -> void:
 	var model: Node3D = load(BASE_PATH + "clips.glb").instantiate()
 	add_child(model)
 	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
-	var file: String = outfit if outfit else data.outfit
+	var file := "%s_%d" % [character_id, rank]
 	var held: String = weapon if weapon else data.weapon
 	var worn := "%s %s%s" % [file, held, "" if headgear else " bare"]
 	if not _meshes.has(worn):
@@ -200,6 +217,8 @@ func _add_mesh(skeleton: Skeleton3D, mesh: ArrayMesh, shadow := true) -> void:
 		part.set_instance_shader_parameter(tint + "_tint", Look.tint(tint, look))
 	skeleton.add_child(part)
 	part.skeleton = NodePath("..")
+	if simple:
+		_lighten(part)
 
 
 ## Joins the outfit and the weapon with the skin and underwear it leaves bare. Everything is
@@ -285,6 +304,69 @@ static func _join(parts: Array[MeshInstance3D], skeleton: Skeleton3D) -> ArrayMe
 	if count > 0:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, to)
 	return mesh
+
+
+## Gives a part its lighter mesh. The first time that takes a thread some 30 ms.
+static func _lighten(part: MeshInstance3D) -> void:
+	var mesh := part.mesh
+	if _light.has(mesh):
+		part.mesh = _light[mesh]
+	elif _waiting.has(mesh):
+		_waiting[mesh].parts.append(part)
+	else:
+		var arrays := mesh.surface_get_arrays(0)
+		_waiting[mesh] = {"parts": [part], "task": WorkerThreadPool.add_task(
+			func() -> void: _lightened.call_deferred(mesh, _simplify(arrays)))}
+
+
+## A task that nobody has waited for crashes the game as it closes.
+static func _wait_for(entry: Dictionary) -> void:
+	if entry.task != -1:
+		WorkerThreadPool.wait_for_task_completion(entry.task)
+		entry.task = -1
+
+
+static func _lightened(mesh: ArrayMesh, arrays: Array) -> void:
+	_wait_for(_waiting[mesh])
+	_light[mesh] = ArrayMesh.new()
+	_light[mesh].add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	for part in _waiting[mesh].parts:
+		if is_instance_valid(part):
+			part.mesh = _light[mesh]
+	_waiting.erase(mesh)
+
+
+## The same shape with half the triangles, and only the points they need.
+static func _simplify(from: Array) -> Array:
+	var tool := ImporterMesh.new()
+	tool.add_surface(Mesh.PRIMITIVE_TRIANGLES, from)
+	tool.generate_lods(60, 25, [])
+	if tool.get_surface_lod_count(0) == 0:
+		return from
+	var indices := tool.get_surface_lod_indices(0, 0)
+	var kept := PackedInt32Array()
+	var number := {}  # point -> its new number
+	for i in indices.size():
+		var point := indices[i]
+		if not number.has(point):
+			number[point] = kept.size()
+			kept.append(point)
+		indices[i] = number[point]
+	var to := []
+	to.resize(Mesh.ARRAY_MAX)
+	var points: int = from[Mesh.ARRAY_VERTEX].size()
+	for kind in Mesh.ARRAY_INDEX:
+		if from[kind] == null:
+			continue
+		var each: int = from[kind].size() / points
+		var values: Variant = from[kind].duplicate()
+		values.resize(kept.size() * each)
+		for i in kept.size():
+			for k in each:
+				values[i * each + k] = from[kind][kept[i] * each + k]
+		to[kind] = values
+	to[Mesh.ARRAY_INDEX] = indices
+	return to
 
 
 ## Puffs behind the feet while running.

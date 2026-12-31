@@ -123,7 +123,11 @@ func perform(action: String, id: String) -> Dictionary:
 			QuestManager.accept(id)
 			return {"sound": "quest_accept"}
 		"claim":
-			return {"level_ups": QuestManager.claim(id), "sound": "quest_done"}
+			var rank := player_data.rank
+			var result := {"level_ups": QuestManager.claim(id), "sound": "quest_done"}
+			if player_data.rank > rank:
+				result["found"] = "You are a %s now! Your skills are stronger" % CharacterModel.title(player_data.character_id, player_data.rank)
+			return result
 		"chest":
 			return {"found": _open_chest(id)}
 	return {}

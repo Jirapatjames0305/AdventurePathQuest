@@ -16,6 +16,8 @@ extends Resource
 @export var pace := 1.0
 ## What a shop asks; for a material, which no shop has, what it pays.
 @export var price: int = 0
+## What the smith needs besides, item id -> count. A weapon among them hands its upgrades on.
+@export var materials := {}
 @export_multiline var description: String = ""
 
 

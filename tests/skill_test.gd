@@ -21,6 +21,8 @@ func _ready() -> void:
 			anims.append(skill.anim)
 		model.free()
 		var first := PlayerData.find_item(CharacterModel.info(id).weapon)
+		for rank in CharacterModel.info(id).classes.size():
+			_check(ResourceLoader.exists("%s%s_%d.glb" % [CharacterModel.BASE_PATH, id, rank + 1]), "%s has no outfit for class %d" % [id, rank + 1])
 		_check(first.job == id and first.level == 1, "%s should be able to wear their first weapon" % id)
 
 	var world: Node3D = load("res://scenes/main.tscn").instantiate()

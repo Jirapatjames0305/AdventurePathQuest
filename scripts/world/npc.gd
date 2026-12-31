@@ -30,6 +30,7 @@ func _ready() -> void:
 	var model := CharacterModel.new()
 	model.character_id = character_id
 	model.look = look
+	model.simple = true
 	model.scale = Vector3.ONE * 0.85
 	add_child(model)
 	_build_nameplate()

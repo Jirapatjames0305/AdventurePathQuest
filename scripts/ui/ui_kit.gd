@@ -166,6 +166,28 @@ static func item_card(item: ItemData, side := 60) -> ColorRect:
 	return picture_card(item.icon(), RARITY_COLOURS[item.rarity], side)
 
 
+## What a shop says about an item: its use, its price and what else it takes.
+static func offer(item: ItemData) -> Array:
+	var data := GameManager.player_data
+	var details := [item.effect_text(data.upgrade_bonus(item))]
+	if item.level > data.level:
+		return details + ["Needs Lv. %d" % item.level]
+	if item.materials and data.has_item(item.id):
+		return details
+	details.append(gold_chip(number(item.price), data.gold >= item.price))
+	if item.type == "potion" and data.has_item(item.id):
+		details.append("You have %d" % data.item_qty(item.id))
+	return details + material_chips(item.materials)
+
+
+## What the smith needs and how much of it the hero has.
+static func material_chips(needed: Dictionary) -> Array:
+	return needed.keys().map(func(id: String) -> Control:
+		var item := PlayerData.find_item(id)
+		var owned := GameManager.player_data.item_qty(id)
+		return chip(item.icon(), "%s %d / %d" % [item.display_name, owned, needed[id]], TEXT if owned >= needed[id] else WORSE))
+
+
 ## The smith's offer for the weapon in hand.
 static func upgrade_row() -> PanelContainer:
 	var data := GameManager.player_data
@@ -176,10 +198,7 @@ static func upgrade_row() -> PanelContainer:
 	var title := data.item_name(weapon)
 	var details := ["A beginner's weapon can't be upgraded." if weapon.job == "beginner" else "As good as it gets."]
 	if not cost.is_empty():
-		title = "Upgrade %s to +%d   (ATK +%d)" % [weapon.display_name, data.upgrades.get(weapon.id, 0) + 1, ShopManager.UPGRADE_ATK]
+		title = "Upgrade %s to +%d   (ATK +%d)" % [weapon.display_name, data.upgrades.get(weapon.id, 0) + 1, ShopManager.UPGRADE_ATK[weapon.rarity]]
 		details = [gold_chip(number(cost.gold), data.gold >= cost.gold)]
-		for id: String in cost.items:
-			var item := PlayerData.find_item(id)
-			var enough: bool = data.item_qty(id) >= cost.items[id]
-			details.append(chip(item.icon(), "%s %d / %d" % [item.display_name, data.item_qty(id), cost.items[id]], TEXT if enough else WORSE))
+		details.append_array(material_chips(cost.items))
 	return row(item_card(weapon), title, details, "Upgrade", ShopManager.can_upgrade(), GameManager.act.bind("upgrade"))

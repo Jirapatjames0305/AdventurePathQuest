@@ -19,7 +19,9 @@ func _ready() -> void:
 	_model = CharacterModel.new()
 	_model.character_id = info.character
 	_model.look = info.look
+	_model.rank = info.rank
 	_model.weapon = info.weapon
+	_model.simple = true
 	# Same size and foot height as the local hero in main.tscn.
 	_model.scale = Vector3.ONE * 0.85
 	_model.position.y = -0.8
@@ -38,8 +40,8 @@ func _ready() -> void:
 	_action_id = info.action_id
 
 
-func _show_impact(id: String, aimed: Dictionary) -> void:
-	Skills.show_impact(id, self, aimed)
+func _show_impact(id: String, spec: Dictionary, aimed: Dictionary) -> void:
+	Skills.show_impact(id, spec, self, aimed)
 
 
 func _process(delta: float) -> void:
@@ -53,13 +55,13 @@ func _process(delta: float) -> void:
 		if info.anim in Net.ACTIONS:
 			_model.play_timed(info.anim, info.action_time)
 			for id in Skills.OF[info.character] + [Skills.basic(info.character)]:
-				var spec: Dictionary = Skills.ALL[id]
+				var spec: Dictionary = Skills.spec(id, info.rank)
 				if spec.anim == info.anim:
 					# Their dash lands as it arrives, 0.2 s before the end.
 					var impact: float = maxf(info.action_time - 0.2 if spec.has("dash") else info.action_time * spec.impact, 0.05)
-					var aimed := Skills.aim(id, self, global_basis.z)
-					Skills.show_start(id, self, aimed, impact)
-					get_tree().create_timer(impact).timeout.connect(_show_impact.bind(id, aimed))
+					var aimed := Skills.aim(spec, self, global_basis.z)
+					Skills.show_start(id, spec, self, aimed, impact)
+					get_tree().create_timer(impact).timeout.connect(_show_impact.bind(id, spec, aimed))
 	elif info.anim != _anim and info.anim in Net.LOOPS:
 		_model.play(info.anim)
 	_anim = info.anim

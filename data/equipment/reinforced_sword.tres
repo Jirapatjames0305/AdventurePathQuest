@@ -11,5 +11,10 @@ rarity = "rare"
 value = 90
 job = "knight"
 level = 30
-price = 20
-description = "Blacksmith-strengthened steel."
+price = 800
+materials = {
+"rusty_sword": 1,
+"golem_core": 1,
+"crystal_shard": 10
+}
+description = "Folded steel with a golden guard. It has taken an oath, too."

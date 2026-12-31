@@ -154,18 +154,19 @@ func _line_up() -> void:
 func _show_saved(hero: Dictionary) -> void:
 	var data := PlayerData.new()
 	data.from_dict(hero)
-	_show_hero(data.character_id, data.weapon_id(), data.look)
+	_show_hero(data.character_id, data.weapon_id(), data.look, data.rank)
 
 
-func _show_hero(job: String, weapon: String, look: Dictionary) -> void:
+func _show_hero(job: String, weapon: String, look: Dictionary, rank := 1) -> void:
 	_clear_stage()
-	_add_model(job, weapon, look, 0.0)
+	_add_model(job, weapon, look, 0.0, rank)
 	ring.show()
 
 
-func _add_model(job: String, weapon: String, look: Dictionary, x: float) -> void:
+func _add_model(job: String, weapon: String, look: Dictionary, x: float, rank := 1) -> void:
 	var model := CharacterModel.new()
 	model.character_id = job
+	model.rank = rank
 	model.weapon = weapon
 	model.look = look
 	model.headgear = _view != "face"
@@ -221,7 +222,7 @@ func _build_start(save: Dictionary) -> void:
 	var caption := _text(row, 20)
 	caption.text = "Play offline:"
 	if not save.is_empty():
-		_continue = _button("Continue — %s Lv.%d" % [CharacterModel.info(save.character).name, int(save.level)], _on_continue_pressed, 340)
+		_continue = _button("Continue — %s Lv.%d" % [CharacterModel.title(save.character, int(save.get("rank", 1))), int(save.level)], _on_continue_pressed, 340)
 		row.add_child(_continue)
 		_confirm = ConfirmationDialog.new()
 		_confirm.title = "New Game"
@@ -247,8 +248,7 @@ func _on_logged_in(hero: Dictionary) -> void:
 	if hero.is_empty():
 		_go(Step.CREATE)
 		return
-	var info := CharacterModel.info(hero.character)
-	_hero_label.text = "%s\n%s  ·  Lv.%d" % [_name_field.text, info.name, int(hero.level)]
+	_hero_label.text = "%s\n%s  ·  Lv.%d" % [_name_field.text, CharacterModel.title(hero.character, int(hero.get("rank", 1))), int(hero.level)]
 	_go(Step.HERO)
 	_show_saved(hero)
 	_models[0].play("Cheer")

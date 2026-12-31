@@ -10,6 +10,8 @@ const DAMAGE_FACTOR := 0.1
 const MAX_LEVEL := 80
 ## From here on a beginner may choose a job.
 const JOB_LEVEL := 10
+## Class -> the level at which its trial opens, see QuestManager.
+const CLASS_LEVELS := {2: 30}
 const NUMBERS := ["level", "experience", "power", "hp", "max_hp", "speed", "gold"]
 const ITEM_FOLDERS := ["res://data/items/", "res://data/equipment/"]
 
@@ -17,6 +19,8 @@ const ITEM_FOLDERS := ["res://data/items/", "res://data/equipment/"]
 @export var character_id: String = "knight"
 ## Face, hair and colours, see Look.
 @export var look := Look.DEFAULT.duplicate()
+## The class within the job: Knight 1, Vanguard 2.
+@export var rank: int = 1
 @export var level: int = 1
 @export var power: int = 100
 @export var hp: int = 100
@@ -79,7 +83,7 @@ func weapon_id() -> String:
 func to_dict() -> Dictionary:
 	var weapon := equipped_weapon()
 	var dict := {
-		"character": character_id, "look": look.duplicate(), "items": {}, "weapon": weapon.id if weapon else "",
+		"character": character_id, "rank": rank, "look": look.duplicate(), "items": {}, "weapon": weapon.id if weapon else "",
 		"kills": kills.duplicate(), "chests": opened_chests.keys(), "quests": quests.duplicate(true),
 		"hunting": hunting, "upgrades": upgrades.duplicate(),
 	}
@@ -93,6 +97,7 @@ func to_dict() -> Dictionary:
 ## Numbers may arrive as floats (from JSON).
 func from_dict(dict: Dictionary) -> void:
 	character_id = dict.character
+	rank = int(dict.get("rank", 1))  # missing in older saves
 	look = Look.clean(dict.get("look"))  # missing in older saves
 	hunting = dict.get("hunting", "")  # missing in older saves
 	for key in NUMBERS:
@@ -265,7 +270,7 @@ func equip_weapon(item: ItemData) -> void:
 
 
 func upgrade_bonus(item: ItemData) -> int:
-	return upgrades.get(item.id, 0) * ShopManager.UPGRADE_ATK
+	return upgrades.get(item.id, 0) * ShopManager.UPGRADE_ATK.get(item.rarity, 0)
 
 
 ## "Iron Sword +3"

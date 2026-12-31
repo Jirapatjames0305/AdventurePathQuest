@@ -65,6 +65,7 @@ func _enter_tree() -> void:
 	# Set before Model's _ready so it loads the chosen hero only once.
 	$Model.character_id = GameManager.player_data.character_id
 	$Model.look = GameManager.player_data.look
+	$Model.rank = GameManager.player_data.rank
 	$Model.weapon = GameManager.player_data.weapon_id()
 	position = GameManager.spawn
 
@@ -185,12 +186,17 @@ func _start_dodge(direction: Vector3) -> void:
 
 func _start_swing(direction: Vector3) -> void:
 	_skill = Skills.basic(GameManager.player_data.character_id)
-	var spec: Dictionary = Skills.ALL[_skill]
+	var spec := _spec()
 	_swing_left = GameManager.player_data.swing_time()
 	_impact_left = _swing_left * spec.impact
 	_aim(nearest_monster(self, spec.reach + TARGET_SLACK), direction)
 	_show_start()
 	model.play_timed(spec.anim, _swing_left)
+
+
+## The current move, see Skills.spec().
+func _spec() -> Dictionary:
+	return Skills.spec(_skill, GameManager.player_data.rank)
 
 
 func _is_basic() -> bool:
@@ -199,8 +205,8 @@ func _is_basic() -> bool:
 
 func _show_start() -> void:
 	_aimed.clear()  # calls off the arrow of a swing cut short
-	_aimed = Skills.aim(_skill, self, Vector3(sin(_swing_yaw), 0.0, cos(_swing_yaw)))
-	Skills.show_start(_skill, self, _aimed, _impact_left)
+	_aimed = Skills.aim(_spec(), self, Vector3(sin(_swing_yaw), 0.0, cos(_swing_yaw)))
+	Skills.show_start(_skill, _spec(), self, _aimed, _impact_left)
 
 
 ## Turns to the target, else the way the hero is moving (or facing).
@@ -218,8 +224,8 @@ static func skill_wait(id: String) -> float:
 
 ## Skills cut a normal swing short; only a dodge cuts a skill short.
 func _start_skill(id: String, direction: Vector3) -> void:
-	var spec: Dictionary = Skills.ALL[id]
 	_skill = id
+	var spec := _spec()
 	skill_ready[id] = Time.get_ticks_msec() + int(Skills.KEYS[spec.key].cooldown * 1000)
 	_dash_sign = 1.0
 	if spec.has("dash"):
@@ -242,11 +248,11 @@ func _start_skill(id: String, direction: Vector3) -> void:
 
 
 func _land_blow() -> void:
-	var spec: Dictionary = Skills.ALL[_skill]
+	var spec := _spec()
 	var reach: float = spec.get("area", spec.reach)
 	var half_arc := deg_to_rad(spec.get("half_arc", 180.0))
 	var centre := Skills.spot(_aimed) if spec.has("area") else global_position
-	Skills.show_impact(_skill, self, _aimed)
+	Skills.show_impact(_skill, spec, self, _aimed)
 	var facing := Vector3(sin(_swing_yaw), 0.0, cos(_swing_yaw))
 	var struck: Array[Monster] = []
 	for monster: Monster in get_tree().get_nodes_in_group("monster"):
@@ -294,7 +300,8 @@ func collect_reward(enemy: EnemyData, share := 1.0) -> void:
 
 func _on_player_changed(result: Dictionary) -> void:
 	var data := GameManager.player_data
-	if model.character_id != data.character_id or model.weapon != data.weapon_id():
+	if model.character_id != data.character_id or model.rank != data.rank or model.weapon != data.weapon_id():
+		model.rank = data.rank
 		model.weapon = data.weapon_id()
 		model.set_character(data.character_id)
 	if result.get("level_ups", 0) > 0:

@@ -368,12 +368,12 @@ def two(b):
             for z in (-.118, .118, .46, .74): m.lathe([(.022, z - .020), (.036, z - .008), (.036, z + .008), (.022, z + .020)], GOLD, 8)
             m.sweep([(math.cos(t) * .027, math.sin(t) * .027, .48 + .24 * t / 12.6) for t in (i * .7 for i in range(19))], .008, GOLD, 4, 1)
             m.lathe([(.022, .86), (.040, .885), (.026, .905), (.048, .955), (.020, .975)], GOLD, 8)
-            with m.use(at=move(0, 0, 1.185)): m.slab(moon(.245, .36, .80, 12), .056, GOLD, .012)
+            with m.use(at=move(0, 0, 1.185)): m.slab(moon(.245, .36, .80, 12), .056, SILVER, .012); m.slab(moon(.252, .36, .87, 12), .040, GOLD, .008)
             for x in (-1, 1): m.sweep([(x * .035, 0, .94), (x * .10, 0, .925), (x * .135, 0, .965)], [.016, .012, .004], GOLD, 5, 2); m.sweep([(x * .163, 0, 1.36), (x * .163, 0, 1.30)], .005, GOLD, 3, 1)
         with m.use(mat="glow"):
-            with m.use(at=move(0, 0, 1.235)): m.gem(.088, .20, CYAN, 7, .85)
+            with m.use(at=move(0, 0, 1.235)): m.gem(.095, .20, rgb("c8242c"), 7, .85)
             for x in (-1, 1):
-                with m.use(at=move(x * .163, 0, 1.275)): m.gem(.017, .032, ARCANE, 5, 1)
+                with m.use(at=move(x * .163, 0, 1.275)): m.gem(.017, .032, rgb("c8242c"), 5, 1)
         with m.use(at=move(0, 0, 1.185)):
             for y in (-.028, .028): stars(m, [((V((math.sin(a) * .222, y, -math.cos(a) * .222)), V((0, math.copysign(1, y), 0))), .020) for a in (-.6, 0, .6)], SILVER, "metal")
     # Spellbook held by the spine
@@ -549,4 +549,4 @@ def three(b):
         with o.use(at=move(0, .16, .015) @ turn(x=70, y=12), mat="metal"): ring(o, .085, .006, GOLD, 14)
     return [hat, c, l, f, h, k, m, o]
 
-run("mage", {1: one, 2: two, 3: three}, {1: ("staff_common", "main")})
+run("mage", {1: one, 2: two, 3: three}, {1: ("staff_common", "main"), 2: ("staff_rare", "main")})

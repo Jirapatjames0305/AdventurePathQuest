@@ -194,9 +194,47 @@ func _ready() -> void:
 	GameManager.act("equip", "beginner_knife")
 	GameManager.act("equip", "rusty_sword")
 	stock = ShopManager.get_stock("smith").map(func(item: ItemData) -> String: return item.id)
-	if p.character_id != "mage" or p.weapon_id() != "staff_common" or stock != ["staff_common"]:
-		printerr("[TEST] FAIL: should be a Mage with only the Oak Staff, once: %s, %s" % [p.character_id, p.equipped_weapon().id])
+	if p.character_id != "mage" or p.weapon_id() != "staff_common" or stock != ["staff_common", "staff_rare"]:
+		printerr("[TEST] FAIL: should be a Mage with only staves, once: %s, %s" % [p.character_id, p.equipped_weapon().id])
 		ok = false
+	# --- Class 2: a trial from Lv. 30 on, stronger skills, a rare weapon out of the first one ---
+	p.level = 29
+	GameManager.act("accept", "trial_2")
+	if QuestManager.state("trial_2") != QuestManager.State.AVAILABLE or ShopManager.can_buy(PlayerData.find_item("staff_rare")):
+		printerr("[TEST] FAIL: no trial and no rare weapon before level 30")
+		ok = false
+	p.level = 30
+	var meteor := Skills.damage("meteor", p)
+	GameManager.act("accept", "trial_2")
+	GameManager.act("claim", "trial_2")
+	if p.rank != 1:
+		printerr("[TEST] FAIL: the trial has to be passed first")
+		ok = false
+	QuestManager.record_kill("Crystal Golem")
+	GameManager.act("claim", "trial_2")
+	GameManager.act("claim", "trial_2")
+	if p.rank != 2 or Skills.damage("meteor", p) <= meteor or Skills.spec("meteor", p.rank).area <= Skills.spec("meteor", 1).area or QuestManager.is_open("trial_2"):
+		printerr("[TEST] FAIL: the trial should lead to class 2 and stronger skills: class %d, %d damage" % [p.rank, Skills.damage("meteor", p)])
+		ok = false
+	p.upgrades["staff_common"] = 3
+	p.gold = 800
+	p.add_item(PlayerData.find_item("golem_core"))
+	p.add_item(PlayerData.find_item("crystal_shard"), 9)
+	GameManager.act("buy", "staff_rare")
+	if p.has_item("staff_rare"):
+		printerr("[TEST] FAIL: 9 of 10 shards should not be enough")
+		ok = false
+	p.add_item(PlayerData.find_item("crystal_shard"), 2)
+	GameManager.act("buy", "axe_rare")
+	GameManager.act("buy", "staff_rare")
+	if p.weapon_id() != "staff_rare" or p.has_item("staff_common") or p.upgrades != {"staff_rare": 3} or p.attack_power() != p.power + 90 + 42 or p.gold != 0 or p.has_item("golem_core") or p.item_qty("crystal_shard") != 1:
+		printerr("[TEST] FAIL: the first staff should become the rare one with its upgrades: %s %s" % [p.weapon_id(), p.upgrades])
+		ok = false
+	p.from_dict(p.to_dict())
+	if p.rank != 2 or p.weapon_id() != "staff_rare":
+		printerr("[TEST] FAIL: class and weapon should survive saving")
+		ok = false
+
 	p.gain_exp(100000000)
 	if p.level != PlayerData.MAX_LEVEL or p.experience != 0 or p.gain_exp(500) != 0 or p.experience != 0:
 		printerr("[TEST] FAIL: levels should stop at 80: Lv.%d, %d EXP" % [p.level, p.experience])

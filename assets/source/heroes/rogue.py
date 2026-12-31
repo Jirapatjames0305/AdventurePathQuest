@@ -324,13 +324,16 @@ def two(b):
         def over(u, v): x, y, z = half(u, v * .34); return (x * 1.04, y + .022, 1.482 - (1.475 - z) * 1.0 - .05 * v * (round(u * 8) % 2))
         cloth(k, over, 8, (0, .5, .85, .86, 1), lambda u, v: shade(COAL, .85) if v > .855 else shade(DEEP, 1.22 - .2 * v), WINE, twin=True)
     with k.use(bone="cape"): sign(k, move(0, .305, 1.20) @ turn(x=20), .13, STEEL)
-    # curved daggers
+    # leaf-shaped daggers, green and gold as on their icon
+    GREEN = rgb("1f9c72")
     out = [h, c, n, l, f, k]
     for slot, side in (("main", "right"), ("off", "left")):
         k = Part(slot, b)
         with k.use(at=k.hand(side), bone="hand"):
-            knife(k, [(.07, .030, .022), (.10, .040, .024), (.23, .044, .022, -.005), (.42, .054, .020, -.029), (.59, .040, .016, -.081), (.74, .002, .003, -.169)], shade(STEEL, .86), rgb("f2f7fb"), WINE, shade(WINE, .7), shade(STEEL, .75), [(-.085, 0, .13), (-.045, 0, .075), (0, 0, .07), (.045, 0, .075), (.075, 0, .02)], fuller=COAL)
+            knife(k, [(.07, .026, .022), (.14, .034, .024), (.32, .066, .026), (.40, .064, .024), (.66, .002, .003)], shade(STEEL, .86), rgb("f2f7fb"), GREEN, shade(GREEN, .7), GOLD, [(-.100, 0, .135), (-.070, 0, .085), (0, 0, .07), (.070, 0, .085), (.100, 0, .135)], fuller=GREEN)
             with k.use(at=move(0, -.002, .075), mat="metal"): k.gem(.016, .02, RED, 6)
+            for y in (-1, 1):
+                with k.use(at=move(0, y * .014, .30), mat="glow"): k.ball((.017, .010, .030), GREEN, 6, 3)
         out.append(k)
     return out
 
@@ -461,4 +464,4 @@ def three(b):
         out.append(k)
     return out
 
-run("rogue", {1: one, 2: two, 3: three}, {1: ("dagger_common", "main", "off")})
+run("rogue", {1: one, 2: two, 3: three}, {1: ("dagger_common", "main", "off"), 2: ("dagger_rare", "main", "off")})
