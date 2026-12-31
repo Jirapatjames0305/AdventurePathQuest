@@ -21,6 +21,7 @@ func _ready() -> void:
 	# Play a little: kills, quest, shop, chest.
 	var data := GameManager.player_data
 	data.character_id = "mage"
+	data.look = Look.random()
 	QuestManager.accept("wolf_cull")
 	var wolf: EnemyData = load("res://data/enemies/forest_wolf.tres")
 	for i in 3:
@@ -70,8 +71,15 @@ func _ready() -> void:
 	var start: Node3D = load("res://scenes/ui/character_select.tscn").instantiate()
 	add_child(start)
 	_check(start._continue != null and "Mage Lv.2" in start._continue.text, "the start screen should offer Continue")
+	_check(start._models.size() == 1 and start._models[0].character_id == "mage", "the saved hero should stand there")
 	start._on_start_pressed()
 	_check(start._confirm.visible and int(SaveManager.read_save().gold) == 777, "New Game should ask first")
+	start._create_offline()
+	start._choose_job("archer")
+	start._step_look("hair", -1)
+	start._set_look("skin", 4)
+	_check(start._models.size() == 1 and start._models[0].character_id == "archer" and start._models[0].look.skin == 4, "the new hero should show what is chosen")
+	_check(int(SaveManager.read_save().gold) == 777, "choosing a look must not touch the save")
 	start.free()
 
 	# A damaged file counts as no save, but is kept.
@@ -91,7 +99,7 @@ func _snapshot() -> String:
 	var items := {}
 	for id in p.inventory:
 		items[id] = p.item_qty(id)
-	return str([p.character_id, p.level, p.experience, p.power, p.hp, p.max_hp, p.speed, p.gold, items, p.kills, p.opened_chests, p.quests, p.upgrades])
+	return str([p.character_id, p.look, p.level, p.experience, p.power, p.hp, p.max_hp, p.speed, p.gold, items, p.kills, p.opened_chests, p.quests, p.upgrades])
 
 
 func _clean() -> void:

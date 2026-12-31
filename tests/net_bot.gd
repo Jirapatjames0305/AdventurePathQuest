@@ -15,6 +15,8 @@ func _ready() -> void:
 	if "--channel" in OS.get_cmdline_user_args():
 		result_file = "user://test_channel_result.json"
 		Net.join_server("127.0.0.1:24598", "Carol", "battery staple", true)
+		await Net.logged_in
+		Net.create_hero("knight", {})
 		await Net.joined
 		await _wait(1.0)
 		_report({"channel": Net.channel, "players": Net.players.size(), "monsters": Net.monsters.size()})
@@ -22,7 +24,9 @@ func _ready() -> void:
 		Net.leave()
 		get_tree().quit()
 		return
-	Net.join_server("127.0.0.1:24599", "บอท_2", "battery staple", true, "mage")
+	Net.join_server("127.0.0.1:24599", "บอท_2", "battery staple", true)
+	await Net.logged_in
+	Net.create_hero("mage", {"face": 1, "eyes": 2, "hair": 3, "hair_color": 4, "skin": 5})
 	await Net.joined
 	add_child(load("res://scenes/main.tscn").instantiate())
 	var hero: Player = get_tree().get_first_node_in_group("player")

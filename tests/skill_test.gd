@@ -10,7 +10,9 @@ func _ready() -> void:
 		var model := CharacterModel.new()
 		model.character_id = id
 		add_child(model)
-		var anims := ["1H_Melee_Attack_Slice_Horizontal", "Dodge_Forward"]
+		var basic: String = Skills.ALL[Skills.basic(id)].anim
+		var anims := [basic, "Dodge_Forward"]
+		_check(model._anim.current_animation == CharacterModel.info(id).get("idle", "Idle") and basic in Net.ACTIONS and model._anim.has_animation(basic), "%s can't stand or attack" % id)
 		_check(Skills.OF[id].map(func(skill: String) -> String: return Skills.ALL[skill].key) == ["Q", "E", "R"], "%s should have a Q, an E and an R" % id)
 		for skill_id in Skills.OF[id]:
 			var skill: Dictionary = Skills.ALL[skill_id]
@@ -66,7 +68,7 @@ func _ready() -> void:
 	_check(far.hp == 585, "E should do 15, left %d" % far.hp)
 	data.hp = 100
 	hero.take_hit(20)
-	_check(data.hp == 90, "a Shield Charge that hits should halve damage, left %d HP" % data.hp)
+	_check(data.hp == 90, "a Shoulder Charge that hits should halve damage, left %d HP" % data.hp)
 	hero._guard_until = 0
 	hero.take_hit(20)
 	_check(data.hp == 70, "full damage once the guard is over, left %d HP" % data.hp)
@@ -90,6 +92,7 @@ func _ready() -> void:
 	await _test_mage(world, hero)
 	await _test_rogue(world, hero)
 	await _test_barbarian(world, hero)
+	await _test_archer(world, hero)
 
 	# Zone changes make a new hero; cooldowns stay.
 	Player.skill_ready["finisher"] = Time.get_ticks_msec() + 20000
@@ -178,6 +181,33 @@ func _test_barbarian(world: Node3D, hero: Player) -> void:
 	_check(near.hp == 526 and back.hp == 539, "Leap Slam should do 16 to all where it lands: %s" % [[near.hp, back.hp]])
 	near.free()
 	back.free()
+
+
+func _test_archer(world: Node3D, hero: Player) -> void:
+	_become(hero, "archer")
+	var near := _monster(world, Vector3(106, 0, 0))
+	var next := _monster(world, Vector3(108, 0, 0.5))
+	var wide := _monster(world, Vector3(106, 0, 2.5))
+	await _tap(KEY_J)
+	await _wait(0.7)
+	_check(near.hp == 591 and next.hp == 600 and wide.hp == 600, "a shot should do 9 to the first in line only: %s" % [[near.hp, next.hp, wide.hp]])
+	await _tap(KEY_J)
+	await _tap(KEY_SPACE)
+	await _wait(1.0)
+	_check(near.hp == 591, "a dodge should call off the arrow")
+	hero.global_position = Vector3(100, 0.8, 0)
+	await _tap(KEY_Q)
+	await _wait(0.7)
+	_check(near.hp == 577 and next.hp == 586 and wide.hp == 586, "Arrow Fan should do 14 to all ahead: %s" % [[near.hp, next.hp, wide.hp]])
+	await _tap(KEY_R)
+	await _wait(1.1)
+	_check(near.hp == 532 and next.hp == 541 and wide.hp == 541, "Rain of Arrows should do 45 round its target: %s" % [[near.hp, next.hp, wide.hp]])
+	near.global_position = Vector3(104, 0, 0)
+	await _tap(KEY_E)
+	await _wait(0.6)
+	_check(near.hp == 514 and hero.global_position.x < 96.0, "Evasive Shot should do 18 and jump back: %d HP, at %.1f" % [near.hp, hero.global_position.x])
+	for monster in [near, next, wide]:
+		monster.free()
 
 
 func _monster(world: Node3D, at: Vector3) -> Monster:

@@ -24,6 +24,9 @@ func _ready() -> void:
 	await _wait(1.0)
 	await _test_mage()
 	Net.leave()
+	await _wait(1.0)
+	await _test_archer()
+	Net.leave()
 	_finish()
 
 
@@ -80,11 +83,11 @@ func _test_skills() -> void:
 		await _wait(0.03)
 	await _tap(KEY_E)
 	await _wait(0.8)
-	_check(Net.monsters[treant].hp == 30, "Shield Charge should do 15 damage, left %d HP" % Net.monsters[treant].hp)
+	_check(Net.monsters[treant].hp == 30, "Shoulder Charge should do 15 damage, left %d HP" % Net.monsters[treant].hp)
 	var hp := GameManager.player_data.hp
 	Net.request("accept", "boar_trouble")  # struck for 20, see net_server.gd
 	await _wait(0.5)
-	_check(GameManager.player_data.hp == hp - 10, "the server should halve damage after a Shield Charge, took %d" % (hp - GameManager.player_data.hp))
+	_check(GameManager.player_data.hp == hp - 10, "the server should halve damage after a Shoulder Charge, took %d" % (hp - GameManager.player_data.hp))
 
 
 ## Finishes the treant and sells what it drops.
@@ -113,7 +116,34 @@ func _test_drops() -> void:
 
 ## A second account: hits from further away than any Knight.
 func _test_mage() -> void:
-	_check(await _join("Merlin", "correct horse", true, "mage") == "", "should create a mage: " + Net.last_error)
+	var target := await _stand_off("Merlin", "mage")
+	var hero: Player = get_tree().get_first_node_in_group("player")
+	var hp := target.hp
+	var gap := hero.global_position.distance_to(target.global_position)
+	await _tap(KEY_Q)
+	await _wait(0.9)
+	_check(gap > 7.0 and target.hp == hp - 15, "Fireball should do 15 from %.1f m, did %d" % [gap, hp - target.hp])
+
+
+## A normal shot hits from there too, but the server allows it only one target.
+func _test_archer() -> void:
+	var target := await _stand_off("Robin", "archer")
+	var hp := target.hp
+	await _tap(KEY_J)
+	await _wait(0.9)
+	_check(target.hp == hp - 9, "a shot should do 9 from afar, did %d" % (hp - target.hp))
+	var other := 0
+	for id in Net.monsters:
+		if id != target.net_id:
+			other = id
+	Net._swing.rpc_id(1, [target.net_id, other], "")
+	await _wait(0.4)
+	_check(target.hp == hp - 18 and Net.monsters[other].hp == load(Net.monsters[other].enemy).max_hp, "a shot should hit one monster, the first")
+
+
+## A new hero of this class, 7.5 m from a monster that stands still.
+func _stand_off(player_name: String, character: String) -> Monster:
+	_check(await _join(player_name, "correct horse", true, character) == "", "should create a %s: %s" % [character, Net.last_error])
 	await _wait(1.0)
 	Net.request("accept", "wolf_cull")
 	await _wait(0.4)
@@ -121,18 +151,14 @@ func _test_mage() -> void:
 	await _wait(0.4)
 	var hero: Player = get_tree().get_first_node_in_group("player")
 	var target := Player.nearest_monster(hero, 50.0)
-	_check(target != null, "the mage should see a monster")
+	_check(target != null, "the %s should see a monster" % character)
 	for i in 60:
 		var gap: Vector3 = hero.global_position - target.global_position
 		if gap.length() > 7.5:
 			break
 		hero.global_position.z += 0.2  # the fountain is to the west
 		await _wait(0.03)
-	var hp := target.hp
-	var gap := hero.global_position.distance_to(target.global_position)
-	await _tap(KEY_Q)
-	await _wait(0.9)
-	_check(gap > 7.0 and target.hp == hp - 15, "Fireball should do 15 from %.1f m, did %d" % [gap, hp - target.hp])
+	return target
 
 
 func _test_warp() -> void:

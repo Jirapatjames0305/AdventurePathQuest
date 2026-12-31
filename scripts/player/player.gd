@@ -8,13 +8,8 @@ const MOVE_SPEED := 6.0
 const SPRINT_MULTIPLIER := 1.8
 const CAMERA_YAW_DEGREES := 45.0
 
-## Swing: hits every monster within reach, inside an arc in front of the hero.
-const SWING_REACH := 2.4
-const SWING_HALF_ARC := deg_to_rad(75.0)
-## Fraction of the swing at which the blow lands.
-const SWING_IMPACT := 0.45
-## The hero turns to the nearest monster within this range when swinging.
-const TARGET_RANGE := 3.5
+## When swinging, the hero turns to the nearest monster up to this far out of reach.
+const TARGET_SLACK := 1.1
 const SWING_MOVE_FACTOR := 0.4
 
 const DODGE_SPEED := 12.0
@@ -42,7 +37,7 @@ var _dodge_buffered := false
 var _swing_left := 0.0
 var _impact_left := 0.0
 var _swing_yaw := 0.0
-## The skill being played ("" = a normal swing) and the one pressed.
+## The move being played ("" = none yet) and the skill pressed.
 var _skill := ""
 var _skill_buffered := ""
 var _dash_left := 0.0
@@ -69,6 +64,7 @@ func _ready() -> void:
 func _enter_tree() -> void:
 	# Set before Model's _ready so it loads the chosen hero only once.
 	$Model.character_id = GameManager.player_data.character_id
+	$Model.look = GameManager.player_data.look
 	position = GameManager.spawn
 
 
@@ -165,7 +161,7 @@ func _update_combat(delta: float, direction: Vector3) -> void:
 	if _dodge_buffered:
 		_dodge_buffered = false
 		_start_dodge(direction)
-	elif _skill_buffered != "" and _dodge_left <= 0.0 and (_skill == "" or _swing_left <= 0.0):
+	elif _skill_buffered != "" and _dodge_left <= 0.0 and (_is_basic() or _swing_left <= 0.0):
 		_start_skill(_skill_buffered, direction)
 		_skill_buffered = ""
 	elif (_attack_held or _attack_buffered) and _swing_left <= 0.0 and _dodge_left <= 0.0:
@@ -187,11 +183,23 @@ func _start_dodge(direction: Vector3) -> void:
 
 
 func _start_swing(direction: Vector3) -> void:
-	_skill = ""
+	_skill = Skills.basic(GameManager.player_data.character_id)
+	var spec: Dictionary = Skills.ALL[_skill]
 	_swing_left = GameManager.player_data.swing_time()
-	_impact_left = _swing_left * SWING_IMPACT
-	_aim(nearest_monster(self), direction)
-	model.play_timed("1H_Melee_Attack_Slice_Horizontal", _swing_left)
+	_impact_left = _swing_left * spec.impact
+	_aim(nearest_monster(self, spec.reach + TARGET_SLACK), direction)
+	_show_start()
+	model.play_timed(spec.anim, _swing_left)
+
+
+func _is_basic() -> bool:
+	return _skill == Skills.basic(GameManager.player_data.character_id)
+
+
+func _show_start() -> void:
+	_aimed.clear()  # calls off the arrow of a swing cut short
+	_aimed = Skills.aim(_skill, self, Vector3(sin(_swing_yaw), 0.0, cos(_swing_yaw)))
+	Skills.show_start(_skill, self, _aimed, _impact_left)
 
 
 ## Turns to the target, else the way the hero is moving (or facing).
@@ -228,22 +236,16 @@ func _start_skill(id: String, direction: Vector3) -> void:
 		if spec.has("retreat"):
 			_dash_left = spec.retreat / Skills.DASH_SPEED
 			_dash_sign = -1.0
-	_aimed = Skills.aim(id, self, Vector3(sin(_swing_yaw), 0.0, cos(_swing_yaw)))
-	Skills.show_start(id, self, _aimed, _impact_left)
+	_show_start()
 	model.play_timed(spec.anim, _swing_left)
 
 
 func _land_blow() -> void:
-	var reach := SWING_REACH
-	var half_arc := SWING_HALF_ARC
-	var centre := global_position
-	var spec: Dictionary = Skills.ALL.get(_skill, {})
-	if spec:
-		reach = spec.get("area", spec.reach)
-		half_arc = deg_to_rad(spec.get("half_arc", 180.0))
-		if spec.has("area"):
-			centre = Skills.spot(_aimed)
-		Skills.show_impact(_skill, self, _aimed)
+	var spec: Dictionary = Skills.ALL[_skill]
+	var reach: float = spec.get("area", spec.reach)
+	var half_arc := deg_to_rad(spec.get("half_arc", 180.0))
+	var centre := Skills.spot(_aimed) if spec.has("area") else global_position
+	Skills.show_impact(_skill, self, _aimed)
 	var facing := Vector3(sin(_swing_yaw), 0.0, cos(_swing_yaw))
 	var struck: Array[Monster] = []
 	for monster: Monster in get_tree().get_nodes_in_group("monster"):
@@ -259,11 +261,10 @@ func _land_blow() -> void:
 		_guard_until = Time.get_ticks_msec() + int(spec.guard * 1000)
 		Vfx.guard(self, spec.guard)
 	if Net.online:
-		Net.swing(struck, _skill)
+		Net.swing(struck, "" if _is_basic() else _skill)
 		return
-	var data := GameManager.player_data
 	for monster in struck:
-		monster.take_hit(data.hit_damage() if _skill == "" else Skills.damage(_skill, data), self)
+		monster.take_hit(Skills.damage(_skill, GameManager.player_data), self)
 
 
 ## A monster's strike connects.
@@ -345,7 +346,7 @@ func _wake() -> void:
 		GameManager.goto_ravenfall()
 
 
-static func nearest_monster(hero: Node3D, within := TARGET_RANGE) -> Monster:
+static func nearest_monster(hero: Node3D, within: float) -> Monster:
 	var best: Monster = null
 	var best_distance := within
 	for monster: Monster in hero.get_tree().get_nodes_in_group("monster"):

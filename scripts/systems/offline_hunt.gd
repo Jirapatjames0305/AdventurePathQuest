@@ -40,7 +40,7 @@ static func result(data: PlayerData, seconds: int) -> Dictionary:
 	if not enemy:
 		return {}
 	seconds = clampi(seconds, 0, MAX_SECONDS)
-	var swings := ceili(float(enemy.max_hp) / data.hit_damage())
+	var swings := ceili(float(enemy.max_hp) / Skills.damage(Skills.basic(data.character_id), data))
 	var kills := seconds * RATE / (SECONDS_BETWEEN + swings * data.swing_time())
 	var each := enemy.exp_reward * enemy.exp_factor(data.level)
 	var cap := float(data.exp_to_next()) * seconds / MAX_SECONDS

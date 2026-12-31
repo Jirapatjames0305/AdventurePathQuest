@@ -1,108 +1,201 @@
 extends Node3D
-## Character select — first screen. Shows every hero in a row; the chosen one
-## cheers on a glowing ring. Choice is stored in PlayerData.character_id.
-## With a saved game it also offers Continue; a new game then asks first.
-## Online heroes live on the server: log in, or create an account for the
-## chosen hero.
+## The first screen, in three steps:
+##   START   log in, create an account, or play offline (the saved hero, if any,
+##           stands on the stage; a new game asks first)
+##   CREATE  job, face, hair and colours of a new hero
+##   HERO    the account's own hero, before entering the world
+## Online heroes live on the server, which says after the login whether there is one.
 
-const SPACING := 2.0
+enum Step { START, CREATE, HERO }
 
+const SPACING := 1.7
+const TURN_PER_PIXEL := 0.01
+const TURN_SPEED := 2.5
+## Camera: position and what it looks at, for everyone, one hero and a face.
+const VIEWS := {
+	"all": [Vector3(0, 2.3, 8.2), Vector3(0, 0.75, 0)],
+	"hero": [Vector3(0, 1.7, 5.4), Vector3(0, 1.05, 0)],
+	"face": [Vector3(0, 2.0, 2.7), Vector3(0, 1.85, 0)],
+}
+## Look key -> title, and the names or colours to choose from.
+const CHOICES := {
+	"face": ["Face", Look.FACES],
+	"eyes": ["Eyes", Look.EYES],
+	"hair": ["Hairstyle", Look.HAIRS],
+	"hair_color": ["Hair colour", Look.HAIR_COLORS],
+	"skin": ["Skin", Look.SKINS],
+}
+
+var _step := Step.START
+## Creating or showing a hero of the server's, not of this computer
+var _online := false
+## Waiting for the server
+var _busy := false
 var _models: Array[CharacterModel] = []
-var _index := 0
+var _job := "knight"
+var _look := {}
+var _turning := false
+var _camera_move: Tween
+var _view := ""
+
 var _continue: Button
 var _confirm: ConfirmationDialog
 var _name_field: LineEdit
 var _address_field: LineEdit
 var _password_field: LineEdit
-var _online_buttons: Array[Button] = []
 var _online_status: Label
+var _hero_label: Label
+var _job_label: Label
+var _job_buttons := {}
+var _look_rows := {}  # Look key -> its Label (names) or Array of buttons (colours)
+var _screens := {}  # Step -> what is on screen then
 
-@onready var lineup: Node3D = $Lineup
+@onready var stage: Node3D = $Lineup
 @onready var ring: MeshInstance3D = $Ring
-@onready var name_label: Label = %NameLabel
-@onready var blurb_label: Label = %BlurbLabel
-@onready var choice_bar: HBoxContainer = %ChoiceBar
-@onready var start_button: Button = %StartButton
+@onready var camera: Camera3D = $Camera3D
+@onready var title: Label = %Title
+@onready var ui: CanvasLayer = $UI
 
 
 func _ready() -> void:
+	_build_meadow()
+	var save := SaveManager.read_save()
+	_build_start(save)
+	_build_create()
+	_build_hero()
+	_build_sound_button()
+	Net.logged_in.connect(_on_logged_in)
+	Net.joined.connect(_on_joined)
+	Net.failed.connect(_on_failed)
+	_online_status.text = Net.last_error
+	_go(Step.START)
+
+
+func _process(delta: float) -> void:
+	if _step != Step.START:
+		stage.rotation.y += Input.get_axis("move_left", "move_right") * TURN_SPEED * delta
+
+
+## Dragging turns the hero, the wheel looks closer.
+func _unhandled_input(event: InputEvent) -> void:
+	if _step == Step.START:
+		return
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			_turning = event.pressed
+		elif event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_look_at("face")
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_look_at("hero")
+	elif event is InputEventMouseMotion and _turning:
+		stage.rotation.y += event.relative.x * TURN_PER_PIXEL
+
+
+## The stage lies in a clearing made of the world's own grass and trees.
+func _build_meadow() -> void:
+	$Stage.material_override = GroundMaterial.create_disc("cobble", Color(0.62, 0.56, 0.48), 5.2)
+	var lawn := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(120, 120)
+	lawn.mesh = plane
+	lawn.position.y = -0.05
+	lawn.material_override = GroundMaterial.create("grass", GroundCover.LAWN[0], GroundCover.LAWN[1])
+	add_child(lawn)
+	var cover := GroundCover.new()
+	cover.lawn = true
+	add_child(cover)
+	cover.grow(Rect2(-22, -20, 44, 26), func(at: Vector2, radius: float) -> bool: return at.length() < 5.3 + radius)
+	var factory := TreeFactory.new()
+	factory.shader = TreeFactory.TOWN_SHADER
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var body := StaticBody3D.new()
+	add_child(body)
+	for i in 34:
+		var away := Vector3.FORWARD.rotated(Vector3.UP, (i / 33.0 - 0.5) * 3.0) * (11.0 if i % 2 else 17.0)
+		factory.random_tree(self, body, away + Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)), rng, 1.0, 1.5)
+
+
+# --- Steps ---
+
+func _go(step: Step) -> void:
+	_step = step
+	for other in _screens:
+		_screens[other].visible = other == step
+	match step:
+		Step.START:
+			title.text = "⚔️ The Frontier"
+			var save := SaveManager.read_save()
+			_look_at("all")
+			if save.is_empty():
+				_line_up()
+			else:
+				_show_hero(save.character, Look.clean(save.get("look")))
+		Step.CREATE:
+			title.text = "✨ Create Your Hero"
+			_look = Look.random()
+			_look_at("hero")
+			_choose_job(_job)
+		Step.HERO:
+			title.text = "👋 Welcome Back"
+			_look_at("hero")
+
+
+## Everyone who can be played, side by side.
+func _line_up() -> void:
+	_clear_stage()
 	var ids := CharacterModel.ids()
 	for i in ids.size():
-		var model := CharacterModel.new()
-		model.character_id = ids[i]
-		model.position.x = (i - (ids.size() - 1) / 2.0) * SPACING
-		lineup.add_child(model)
-		_models.append(model)
-
-		var info := CharacterModel.info(ids[i])
-		var button := Button.new()
-		button.text = "%s %s" % [info.emoji, info.name]
-		button.custom_minimum_size = Vector2(200, 56)
-		button.add_theme_font_size_override("font_size", 22)
-		button.toggle_mode = true
-		button.pressed.connect(_select.bind(i))
-		choice_bar.add_child(button)
-
-	start_button.pressed.connect(_on_start_pressed)
-	var save := SaveManager.read_save()
-	if not save.is_empty():
-		_build_continue(save)
-	_build_online()
-	_build_sound_button()
-	Net.joined.connect(_on_joined)
-	Net.failed.connect(_on_join_failed)
-	_online_status.text = Net.last_error
-	_select(ids.find(save.get("character", GameManager.player_data.character_id)))
+		_add_model(ids[i], Look.random(), (i - (ids.size() - 1) / 2.0) * SPACING)
+	ring.hide()
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("move_left"):
-		_select(wrapi(_index - 1, 0, _models.size()))
-	elif event.is_action_pressed("move_right"):
-		_select(wrapi(_index + 1, 0, _models.size()))
-	elif event.is_action_pressed("ui_accept"):
-		if _continue:
-			_on_continue_pressed()
-		else:
-			_on_start_pressed()
+func _show_hero(job: String, look: Dictionary) -> void:
+	_clear_stage()
+	_add_model(job, look, 0.0)
+	ring.show()
 
 
-func _select(index: int) -> void:
-	_index = maxi(index, 0)
-	var model := _models[_index]
-	model.play("Cheer")
-	ring.position.x = model.position.x
-	for i in choice_bar.get_child_count():
-		(choice_bar.get_child(i) as Button).set_pressed_no_signal(i == _index)
-	var info := CharacterModel.info(model.character_id)
-	name_label.text = "%s %s" % [info.emoji, info.name]
-	var skills: Array = Skills.OF[model.character_id].map(func(id: String) -> String:
-		return "[%s] %s %s" % [Skills.ALL[id].key, Skills.ALL[id].icon, Skills.ALL[id].name])
-	blurb_label.text = info.blurb + "\n" + "   ".join(skills)
+func _add_model(job: String, look: Dictionary, x: float) -> void:
+	var model := CharacterModel.new()
+	model.character_id = job
+	model.look = look
+	model.headgear = _view != "face"
+	model.position.x = x
+	stage.add_child(model)
+	_models.append(model)
 
 
-func _build_continue(save: Dictionary) -> void:
-	_continue = Button.new()
-	_continue.text = "▶️ Continue — %s Lv.%d" % [CharacterModel.info(save.character).name, int(save.level)]
-	_continue.custom_minimum_size = start_button.custom_minimum_size
-	_continue.add_theme_font_size_override("font_size", 26)
-	_continue.pressed.connect(_on_continue_pressed)
-	start_button.add_sibling(_continue)
-	start_button.get_parent().move_child(_continue, 0)
-	start_button.text = "🌟 New Game"
-	_confirm = ConfirmationDialog.new()
-	_confirm.title = "New Game"
-	_confirm.dialog_text = "This replaces your saved Lv.%d game for good." % int(save.level)
-	_confirm.ok_button_text = "Start over"
-	_confirm.confirmed.connect(_start_new_game)
-	add_child(_confirm)
+func _clear_stage() -> void:
+	for model in _models:
+		model.queue_free()
+	_models.clear()
 
 
-func _build_online() -> void:
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 12)
-	start_button.get_parent().add_sibling(row)
+## Close up, whatever covers the hair comes off.
+func _look_at(view: String) -> void:
+	if view == _view:
+		return
+	_view = view
+	for model in _models:
+		if model.headgear == (view == "face"):
+			model.headgear = view != "face"
+			model.set_character(model.character_id)
+	if view == "all":
+		stage.rotation.y = 0.0
+	var at := Transform3D(Basis(), VIEWS[view][0]).looking_at(VIEWS[view][1])
+	if _camera_move:
+		_camera_move.kill()
+	_camera_move = create_tween()
+	_camera_move.tween_property(camera, "transform", at, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+# --- Start ---
+
+func _build_start(save: Dictionary) -> void:
+	var box := _panel(Step.START, Control.PRESET_CENTER_BOTTOM)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	var row := _row(box)
 	_name_field = _field("Your name", "", Net.NAME_LENGTH)
 	row.add_child(_name_field)
 	_password_field = _field("Password", "", Net.PASSWORD_MAX)
@@ -111,16 +204,254 @@ func _build_online() -> void:
 	row.add_child(_password_field)
 	_address_field = _field("Server address", "127.0.0.1", 64)
 	row.add_child(_address_field)
-	for create in [false, true]:
-		var button := Button.new()
-		button.text = "✨ Create account" if create else "🌐 Log in"
-		button.custom_minimum_size = Vector2(180, 48)
-		button.pressed.connect(_on_online_pressed.bind(create))
-		row.add_child(button)
-		_online_buttons.append(button)
-	_online_status = Label.new()
-	_online_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	row.add_sibling(_online_status)
+	row = _row(box)
+	row.add_child(_button("🌐 Log in", _on_online_pressed.bind(false), 300))
+	row.add_child(_button("✨ Create account", _on_online_pressed.bind(true), 300))
+	_online_status = _text(box, 20)
+	box.add_child(HSeparator.new())
+	row = _row(box)
+	var caption := _text(row, 20)
+	caption.text = "Play offline:"
+	if not save.is_empty():
+		_continue = _button("▶️ Continue — %s Lv.%d" % [CharacterModel.info(save.character).name, int(save.level)], _on_continue_pressed, 340)
+		row.add_child(_continue)
+		_confirm = ConfirmationDialog.new()
+		_confirm.title = "New Game"
+		_confirm.dialog_text = "This replaces your saved Lv.%d game for good." % int(save.level)
+		_confirm.ok_button_text = "Start over"
+		_confirm.confirmed.connect(_create_offline)
+		add_child(_confirm)
+	row.add_child(_button("🌟 New Game", _on_start_pressed, 220))
+
+
+func _on_online_pressed(create: bool) -> void:
+	if _busy:
+		return
+	_busy = true
+	_online_status.text = "Connecting…"
+	Net.join_server(_address_field.text, _name_field.text, _password_field.text, create)
+
+
+func _on_logged_in(hero: Dictionary) -> void:
+	_busy = false
+	_online_status.text = ""
+	_online = true
+	if hero.is_empty():
+		_go(Step.CREATE)
+		return
+	var info := CharacterModel.info(hero.character)
+	_hero_label.text = "%s\n%s %s  ·  Lv.%d" % [_name_field.text, info.emoji, info.name, int(hero.level)]
+	_go(Step.HERO)
+	_show_hero(hero.character, Look.clean(hero.get("look")))
+	_models[0].play("Cheer")
+
+
+func _on_joined() -> void:
+	GameManager.goto_ravenfall()
+
+
+func _on_failed(reason: String) -> void:
+	_busy = false
+	_online_status.text = reason
+	if _step != Step.START:
+		_go(Step.START)
+
+
+func _on_continue_pressed() -> void:
+	if not _busy and SaveManager.load_game():
+		GameManager.goto_ravenfall()
+
+
+func _on_start_pressed() -> void:
+	if _busy:
+		return
+	if _confirm:
+		_confirm.popup_centered()
+	else:
+		_create_offline()
+
+
+func _create_offline() -> void:
+	_online = false
+	_go(Step.CREATE)
+
+
+## Back to the start, logging out.
+func _on_back_pressed() -> void:
+	Net.leave()
+	_busy = false
+	_go(Step.START)
+
+
+# --- The account's hero ---
+
+func _build_hero() -> void:
+	var box := _panel(Step.HERO, Control.PRESET_CENTER_BOTTOM)
+	_hero_label = _text(box, 32)
+	var row := _row(box)
+	row.add_child(_button("↩️ Log out", _on_back_pressed, 200))
+	row.add_child(_button("🌟 Enter the World", _on_enter_pressed, 360))
+
+
+func _on_enter_pressed() -> void:
+	if not _busy:
+		_busy = true
+		Net.play()
+
+
+# --- Creating a hero ---
+
+func _build_create() -> void:
+	var jobs := _panel(Step.CREATE, Control.PRESET_CENTER_LEFT)
+	for id in CharacterModel.ids():
+		var info := CharacterModel.info(id)
+		var button := _button("%s %s" % [info.emoji, info.name], _choose_job.bind(id), 250)
+		button.toggle_mode = true
+		jobs.add_child(button)
+		_job_buttons[id] = button
+
+	var looks := _panel(Step.CREATE, Control.PRESET_CENTER_RIGHT)
+	for key in CHOICES:
+		_text(looks, 20).text = CHOICES[key][0]
+		var row := _row(looks)
+		if key in ["face", "hair"]:
+			row.add_child(_button("◀", _step_look.bind(key, -1), 52))
+			var label := _text(row, 22)
+			label.custom_minimum_size.x = 210
+			label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(_button("▶", _step_look.bind(key, 1), 52))
+			_look_rows[key] = label
+		else:
+			row.add_theme_constant_override("separation", 6)
+			_look_rows[key] = []
+			for i in CHOICES[key][1].size():
+				var swatch := _swatch(Color(CHOICES[key][1][i]))
+				swatch.pressed.connect(_set_look.bind(key, i))
+				row.add_child(swatch)
+				_look_rows[key].append(swatch)
+	looks.add_child(HSeparator.new())
+	looks.add_child(_button("🎲 Surprise me", _on_random_pressed, 0))
+
+	var bottom := _panel(Step.CREATE, Control.PRESET_CENTER_BOTTOM)
+	_job_label = _text(bottom, 20)
+	var buttons := _row(bottom)
+	buttons.add_child(_button("↩️ Back", _on_back_pressed, 180))
+	buttons.add_child(_button("🌟 Start Adventure", _on_create_pressed, 340))
+
+
+func _choose_job(id: String) -> void:
+	_job = id
+	for other in _job_buttons:
+		_job_buttons[other].set_pressed_no_signal(other == id)
+	var skills: Array = Skills.OF[id].map(func(skill: String) -> String:
+		return "[%s] %s %s" % [Skills.ALL[skill].key, Skills.ALL[skill].icon, Skills.ALL[skill].name])
+	_job_label.text = CharacterModel.info(id).blurb + "\n" + "   ".join(skills)
+	_look_at("hero")
+	_update_look()
+	_models[0].play("Cheer")
+
+
+func _step_look(key: String, by: int) -> void:
+	_set_look(key, wrapi(_look[key] + by, 0, Look.COUNTS[key]))
+
+
+func _set_look(key: String, value: int) -> void:
+	_look[key] = value
+	if key != "skin":
+		_look_at("face")
+	_update_look()
+
+
+func _on_random_pressed() -> void:
+	_look = Look.random()
+	_update_look()
+
+
+func _update_look() -> void:
+	for key in _look_rows:
+		if key in ["face", "hair"]:
+			_look_rows[key].text = CHOICES[key][1][_look[key]]
+		else:
+			for i in _look_rows[key].size():
+				_look_rows[key][i].set_pressed_no_signal(i == _look[key])
+	_show_hero(_job, _look)
+
+
+func _on_create_pressed() -> void:
+	if _busy:
+		return
+	if _online:
+		_busy = true
+		Net.create_hero(_job, _look)
+		return
+	# Coming back here after an online game leaves the old hero in memory.
+	GameManager.player_data = PlayerData.new()
+	GameManager.player_data.character_id = _job
+	GameManager.player_data.look = _look
+	SaveManager.start_new_game()
+	GameManager.goto_ravenfall()
+
+
+# --- Widgets ---
+
+## A panel at one side of the screen, seen during that step.
+func _panel(step: Step, side: Control.LayoutPreset) -> VBoxContainer:
+	if not _screens.has(step):
+		var screen := Control.new()
+		screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ui.add_child(screen)
+		screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_screens[step] = screen
+	var panel := PanelContainer.new()
+	_screens[step].add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	panel.add_child(box)
+	panel.set_anchors_and_offsets_preset(side, Control.PRESET_MODE_MINSIZE, 36)
+	panel.grow_horizontal = {Control.PRESET_CENTER_LEFT: Control.GROW_DIRECTION_END, Control.PRESET_CENTER_RIGHT: Control.GROW_DIRECTION_BEGIN}.get(side, Control.GROW_DIRECTION_BOTH)
+	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN if side == Control.PRESET_CENTER_BOTTOM else Control.GROW_DIRECTION_BOTH
+	return box
+
+
+func _row(box: Container) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 12)
+	box.add_child(row)
+	return row
+
+
+func _text(box: Container, size: int) -> Label:
+	var label := Label.new()
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", size)
+	box.add_child(label)
+	return label
+
+
+func _button(text: String, pressed: Callable, width: int) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(width, 52)
+	button.add_theme_font_size_override("font_size", 22)
+	button.focus_mode = Control.FOCUS_NONE  # A and D turn the hero
+	button.pressed.connect(pressed)
+	return button
+
+
+func _swatch(color: Color) -> Button:
+	var button := Button.new()
+	button.toggle_mode = true
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size = Vector2(34, 34)
+	for state in ["normal", "hover", "pressed", "hover_pressed"]:
+		var box := StyleBoxFlat.new()
+		box.bg_color = color
+		box.set_corner_radius_all(8)
+		box.set_border_width_all(4 if "pressed" in state else 2)
+		box.border_color = Color.WHITE if state != "normal" else Color(0, 0, 0, 0.5)
+		button.add_theme_stylebox_override(state, box)
+	return button
 
 
 func _build_sound_button() -> void:
@@ -140,45 +471,3 @@ func _field(hint: String, text: String, length: int) -> LineEdit:
 	field.max_length = length
 	field.custom_minimum_size = Vector2(220, 48)
 	return field
-
-
-func _on_online_pressed(create: bool) -> void:
-	if _online_buttons[0].disabled:
-		return
-	_set_online_disabled(true)
-	_online_status.text = "Connecting…"
-	Net.join_server(_address_field.text, _name_field.text, _password_field.text, create, _models[_index].character_id)
-
-
-func _on_joined() -> void:
-	GameManager.goto_ravenfall()
-
-
-func _on_join_failed(reason: String) -> void:
-	_set_online_disabled(false)
-	_online_status.text = reason
-
-
-func _set_online_disabled(disabled: bool) -> void:
-	for button in _online_buttons:
-		button.disabled = disabled
-
-
-func _on_continue_pressed() -> void:
-	if SaveManager.load_game():
-		GameManager.goto_ravenfall()
-
-
-func _on_start_pressed() -> void:
-	if _confirm:
-		_confirm.popup_centered()
-	else:
-		_start_new_game()
-
-
-func _start_new_game() -> void:
-	# Coming back here after an online game leaves the old hero in memory.
-	GameManager.player_data = PlayerData.new()
-	GameManager.player_data.character_id = _models[_index].character_id
-	SaveManager.start_new_game()
-	GameManager.goto_ravenfall()

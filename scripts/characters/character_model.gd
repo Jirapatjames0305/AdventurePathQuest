@@ -1,61 +1,83 @@
 class_name CharacterModel
 extends Node3D
-## Visual model for a playable character (KayKit Adventurers, CC0).
-## Loads the .glb, hides unused gear, and plays looping/one-shot animations.
+## Visual model for a playable character: one skeleton with three meshes, which
+## are the outfit joined with the bare skin, the face and the hair (see Look). Plays looping/one-shot animations.
 
-const BASE_PATH := "res://assets/characters/kaykit_adventurers/"
+const BASE_PATH := "res://assets/characters/hero/"
+const MATERIAL := preload("res://materials/hero.tres")
 
-## id -> display data + which gear meshes to hide (each .glb ships every weapon).
+## id -> display data, the way of standing (else "Idle") + the outfit worn (class 1 of the job, until heroes have
+## more equipment than a weapon).
 const CHARACTERS := {
 	"knight": {
 		"name": "Knight",
-		"emoji": "🛡️",
-		"blurb": "A steady guardian with sword and shield.",
-		"model": "Knight.glb",
-		"hide": ["1H_Sword_Offhand", "Rectangle_Shield", "Round_Shield", "Spike_Shield", "2H_Sword"],
+		"emoji": "⚔️",
+		"blurb": "A steady swordsman who holds the line.",
+		"outfit": "knight_1",
 	},
 	"mage": {
 		"name": "Mage",
 		"emoji": "🔮",
 		"blurb": "A curious scholar of arcane staves.",
-		"model": "Mage.glb",
-		"hide": ["Spellbook", "Spellbook_open", "1H_Wand"],
+		"outfit": "mage_1",
+		"idle": "Idle_Staff",
 	},
 	"rogue": {
 		"name": "Rogue",
 		"emoji": "🗡️",
 		"blurb": "A quick shadow with twin knives.",
-		"model": "Rogue.glb",
-		"hide": ["1H_Crossbow", "2H_Crossbow", "Throwable"],
+		"outfit": "rogue_1",
 	},
 	"barbarian": {
 		"name": "Barbarian",
 		"emoji": "🪓",
 		"blurb": "A cheerful brute with axe and shield.",
-		"model": "Barbarian.glb",
-		"hide": ["1H_Axe_Offhand", "2H_Axe", "Mug"],
+		"outfit": "barbarian_1",
+	},
+	"archer": {
+		"name": "Archer",
+		"emoji": "🏹",
+		"blurb": "A keen eye who strikes from afar and never stands still.",
+		"outfit": "archer_1",
+		"idle": "Idle_Bow",
 	},
 }
 
-const LOOPING := ["Idle", "Running_A", "Running_B", "Walking_A", "2H_Melee_Idle"]
+const LOOPING := ["Idle", "Idle_Staff", "Idle_Bow", "Running_A", "Running_B", "Walking_A", "2H_Melee_Idle"]
 const BLEND_TIME := 0.2
+## How fast the running clips play, so that the feet keep up with the ground.
+const RUN_RATE := {"Running_A": 1.35, "Running_B": 2.2}
 ## Heard as these start. The heavy blows are heard when they land (Skills).
 const ACTION_SOUNDS := {"1H_Melee_Attack_Slice_Horizontal": "swing", "Dodge_Forward": "dodge",
 	"2H_Melee_Attack_Spin": "skill_sweep", "2H_Melee_Attack_Spinning": "skill_sweep",
 	"1H_Melee_Attack_Stab": "skill_dash", "Jump_Full_Short": "dodge", "Block_Attack": "skill_shield",
-	"Spellcast_Shoot": "skill_fire", "Spellcast_Long": "skill_fire", "Dodge_Backward": "skill_magic",
-	"Throw": "skill_arrow", "Dualwield_Melee_Attack_Chop": "swing"}
+	"Spellcast_Shoot": "skill_fire", "Spellcast_Long": "skill_fire", "Dodge_Backward": "dodge",
+	"Throw": "skill_arrow", "Dualwield_Melee_Attack_Chop": "swing",
+	"Bow_Shoot": "skill_arrow", "Bow_Fan": "skill_arrow", "Bow_Up": "skill_arrow"}
 ## The part of the running animations at which the first foot lands; the other
 ## one lands half a round later.
 const FOOTFALL := 0.12
 
 @export var character_id := "knight"
+## Face, hair and colours: see Look.
+var look := Look.DEFAULT
+## The outfit worn; empty for the one of the job.
+var outfit := ""
+## False takes off whatever covers the hair.
+var headgear := true
 
 ## What is playing, for showing this hero on other players' screens. action_id
 ## goes up with every timed action, so a repeated swing can be told apart.
 var current := "Idle"
 var action_id := 0
 var action_time := 0.5
+
+## Joined meshes, shared by everyone with the same outfit, face or hairstyle.
+static var _meshes := {}
+## Outfit -> what it hides of the body
+static var _hidden := {}
+static var _body: Array[MeshInstance3D] = []
+static var _skin: Skin
 
 var _anim: AnimationPlayer
 var _dust: GPUParticles3D
@@ -89,12 +111,16 @@ func set_character(id: String) -> void:
 	for child in get_children():
 		child.queue_free()
 	var data := info(character_id)
-	var model: Node3D = load(BASE_PATH + data.model).instantiate()
+	var model: Node3D = load(BASE_PATH + "clips.glb").instantiate()
 	add_child(model)
-	for gear_name in data.hide:
-		var gear := model.find_child(gear_name, true, false)
-		if gear:
-			gear.visible = false
+	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
+	var file: String = outfit if outfit else data.outfit
+	var worn := file if headgear else file + " bare"
+	if not _meshes.has(worn):
+		_dress(worn, file, skeleton)
+	_add_mesh(skeleton, _meshes[worn])
+	_add_mesh(skeleton, _head_mesh("face", look.face, _hidden[worn], skeleton), false)
+	_add_mesh(skeleton, _head_mesh("hair", look.hair, _hidden[worn], skeleton))
 	_anim = model.find_child("AnimationPlayer", true, false)
 	for anim_name in LOOPING:
 		if _anim.has_animation(anim_name):
@@ -109,11 +135,18 @@ func play(anim_name: String) -> void:
 		return
 	current = anim_name
 	_dust.emitting = anim_name.begins_with("Running")
+	if anim_name == "Idle":
+		anim_name = _idle()
 	if _anim.current_animation == anim_name and anim_name in LOOPING:
 		return
-	_anim.play(anim_name, BLEND_TIME)
+	_anim.play(anim_name, BLEND_TIME, RUN_RATE.get(anim_name, 1.0))
 	if anim_name not in LOOPING and not anim_name.begins_with("Death"):
-		_anim.queue("Idle")
+		_anim.queue(_idle())
+
+
+## Everyone calls it "Idle", but each job stands in its own way.
+func _idle() -> String:
+	return info(character_id).get("idle", "Idle")
 
 
 ## Plays a one-shot from the start, sped up or slowed down to last `duration`.
@@ -125,6 +158,105 @@ func play_timed(anim_name: String, duration: float) -> void:
 	Sound.play_at(ACTION_SOUNDS.get(anim_name, ""), global_position)
 	_anim.play(anim_name, 0.08, _anim.get_animation(anim_name).length / duration)
 	_anim.seek(0.0)
+
+
+## The face lies on the head, whose shadow is enough.
+func _add_mesh(skeleton: Skeleton3D, mesh: ArrayMesh, shadow := true) -> void:
+	if mesh.get_surface_count() == 0:
+		return
+	var part := MeshInstance3D.new()
+	part.mesh = mesh
+	part.skin = _skin
+	part.material_override = MATERIAL
+	if not shadow:
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for tint in ["skin", "hair", "eyes"]:
+		part.set_instance_shader_parameter(tint + "_tint", Look.tint(tint, look))
+	skeleton.add_child(part)
+	part.skeleton = NodePath("..")
+
+
+## Joins the outfit with the skin and underwear it leaves bare. Everything is
+## one surface: drawing 20 or so parts one by one is slow in a crowd.
+static func _dress(worn: String, file: String, skeleton: Skeleton3D) -> void:
+	if not _skin:
+		_skin = Skin.new()
+		for bone in skeleton.get_bone_count():
+			_skin.add_bind(bone, skeleton.get_bone_global_rest(bone).affine_inverse())
+	var hidden := PackedStringArray()
+	var parts: Array[MeshInstance3D] = []
+	var model: Node = load(BASE_PATH + file + ".glb").instantiate()
+	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		var hides: PackedStringArray = part.get_meta("extras", {}).get("hides", "").split(",", false)
+		if worn != file and "hair_top" in hides:
+			continue
+		hidden.append_array(hides)
+		parts.append(part)
+	for part in _body_parts():
+		if (part.name.begins_with("skin_") or part.name.begins_with("under_")) and not String(part.name) in hidden:
+			parts.append(part)
+	_hidden[worn] = hidden
+	_meshes[worn] = _join(parts, skeleton)
+	model.free()
+
+
+## One hairstyle without the pieces that a hat or hood covers, or one face.
+static func _head_mesh(kind: String, index: int, hidden: PackedStringArray, skeleton: Skeleton3D) -> ArrayMesh:
+	var pieces := ["top", "low", "fringe"].filter(func(piece: String) -> bool: return not "hair_" + piece in hidden) if kind == "hair" else [""]
+	var key := "%s_%d %s" % [kind, index, pieces]
+	if not _meshes.has(key):
+		var parts: Array[MeshInstance3D] = []
+		for part in _body_parts():
+			for piece: String in pieces:
+				if String(part.name) == ("%s_%d_%s" % [kind, index, piece]).trim_suffix("_"):
+					parts.append(part)
+		_meshes[key] = _join(parts, skeleton)
+	return _meshes[key]
+
+
+static func _body_parts() -> Array[MeshInstance3D]:
+	if _body.is_empty():
+		var model: Node = load(BASE_PATH + "body.glb").instantiate()
+		for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			part.owner = null
+			part.get_parent().remove_child(part)
+			_body.append(part)
+		model.free()
+	return _body
+
+
+## Every part numbers the bones in its own way. Where a point is before any
+## movement goes into its texture coordinates, for the weave and grain.
+static func _join(parts: Array[MeshInstance3D], skeleton: Skeleton3D) -> ArrayMesh:
+	var to := []
+	to.resize(Mesh.ARRAY_MAX)
+	var count := 0
+	for part in parts:
+		for surface in part.mesh.get_surface_count():
+			var from := part.mesh.surface_get_arrays(surface)
+			var bones: PackedInt32Array = from[Mesh.ARRAY_BONES]
+			for i in bones.size():
+				bones[i] = skeleton.find_bone(part.skin.get_bind_name(bones[i]))
+			from[Mesh.ARRAY_BONES] = bones
+			var points: PackedVector3Array = from[Mesh.ARRAY_VERTEX]
+			var uv := PackedVector2Array()
+			var uv2 := PackedVector2Array()
+			for point in points:
+				uv.append(Vector2(point.x, point.y))
+				uv2.append(Vector2(point.z, 0.0))
+			from[Mesh.ARRAY_TEX_UV] = uv
+			from[Mesh.ARRAY_TEX_UV2] = uv2
+			var indices: PackedInt32Array = from[Mesh.ARRAY_INDEX]
+			for i in indices.size():
+				indices[i] += count
+			from[Mesh.ARRAY_INDEX] = indices
+			count += points.size()
+			for kind in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS, Mesh.ARRAY_INDEX]:
+				to[kind] = to[kind] + from[kind] if to[kind] else from[kind]
+	var mesh := ArrayMesh.new()
+	if count > 0:
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, to)
+	return mesh
 
 
 ## Puffs behind the feet while running.

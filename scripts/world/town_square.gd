@@ -89,7 +89,7 @@ func _build_plaza() -> void:
 	plaza.name = "BrickPlaza"
 	plaza.mesh = disc
 	plaza.material_override = material
-	plaza.position.y = 0.03
+	plaza.position.y = 0.0  # its top 3 cm up: higher hides the toes
 	add_child(plaza)
 
 

@@ -54,7 +54,7 @@ func _ready() -> void:
 	await _until(func() -> bool: return data.gold > 10, 10.0)
 	_key(KEY_J, false)
 	_check(wolf.state == Monster.State.DEAD, "holding attack should kill the wolf")
-	_check(Player.nearest_monster(hero) == null, "a dead monster should not be a target")
+	_check(Player.nearest_monster(hero, 3.5) == null, "a dead monster should not be a target")
 	_check(data.gold == 18 and data.experience == 40 and data.power == 115, "a wolf should give 8 gold, 40 EXP and 15 Power once")
 	_check(QuestManager.progress("wolf_cull") == 1, "the kill should count for the guild quest")
 

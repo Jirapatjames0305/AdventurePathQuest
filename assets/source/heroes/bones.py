@@ -9,22 +9,29 @@ from tailor import *
 import tailor
 # name -> how fast the hero moves in it (m/s, the wind in his cape), and the seconds the game gives it (its cloth swings at that pace; 0: as long as the clip is).
 # * after the name: it goes round and round
-CLIPS = {"Idle*": (0, 0), "2H_Melee_Idle*": (0, 0), "Walking_A*": (2, 0), "Running_A*": (6, 0), "Running_B*": (6, 0), "1H_Melee_Attack_Slice_Horizontal": (0, .6), "1H_Melee_Attack_Stab": (4, .5),
+CLIPS = {"2H_Ranged_Aiming*": (0, 0), "Idle*": (0, 0), "2H_Melee_Idle*": (0, 0), "Walking_A*": (2, 0), "Running_A*": (6, 0), "Running_B*": (6, 0), "1H_Melee_Attack_Slice_Horizontal": (0, .6), "1H_Melee_Attack_Stab": (4, .5),
          "2H_Melee_Attack_Chop": (0, .9), "2H_Melee_Attack_Spin": (0, .6), "2H_Melee_Attack_Spinning": (0, .6), "Dualwield_Melee_Attack_Chop": (0, .6), "Block_Attack": (0, .5), "Spellcast_Shoot": (0, .6),
          "Spellcast_Long": (0, 1.1), "Throw": (0, .6), "Dodge_Forward": (7, .35), "Dodge_Backward": (-7, .4), "Jump_Full_Short": (0, .5), "Cheer": (0, 0), "Death_A": (0, 0)}
+# Shots with the bow, made here: how high he aims, how far the bow is tipped over (degrees)
+SHOTS = {"Bow_Shoot": (0, 8), "Bow_Fan": (0, 62), "Bow_Up": (52, 5)}
+STANDS = {"Idle_Staff": (".r", -1, (.22, .05, -.97), (.30, -.86, -.42), (0, .06, 1)), "Idle_Bow": (".l", 1, (.26, .16, -.95), (.24, -.46, -.86), (.10, -.80, .55))}      # see stand()
+CLIPS.update({n + "*": (0, 0) for n in STANDS})
+CLIPS.update({n: (0, s) for n, s in zip(SHOTS, (.7, .6, 1.0))}); RELEASE = .45      # the part of a shot at which the string is let go
+# KayKit's heroes are stout and hold their arms away from the belly; ours hang: what is left of the arms' reach to the side (upper, lower) and of the upper arm's to the back
+RELAX = {"Idle": (.20, .24, .5), "2H_Melee_Idle": (.5, .5, 1), "Walking_A": (.45, .40, 1), "Running_A": (.62, .55, 1), "Running_B": (.62, .55, 1)}
 FPS = 30
 KAYKIT = os.path.join(HERE, "..", "..", "characters", "kaykit_adventurers", "Knight.glb")
 LEGS = .82 / .52        # our hip joint above the ground, and KayKit's
 JUMP = .7 / .75         # the scales in the game, KayKit's and ours: a jump stays as high as it was
 BONES = [n + s for n in JOINTS for s in ((".l", ".r") if sided(n) else ("",))]
-REST = {b: grown(joint(b), "head" if b in ("plume", "halo") else None) for b in BONES}
+REST = {b: rest(b) for b in BONES}
 def parent(b): n, _, s = b.partition("."); up = JOINTS[n][1]; return up and (up + "." + s if sided(up) else up)
 
 # ---------- KayKit's clips: turns away from the T-pose ----------
 def read():
     bpy.context.scene.render.fps = FPS; bpy.ops.import_scene.gltf(filepath=KAYKIT); arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
     skin = [o for o in bpy.data.objects if o.type == "MESH" and o.find_armature() == arm and not o.parent_type == "BONE"]; rest = {b.name: b.matrix_local.copy() for b in arm.data.bones}; out = {}
-    for name in CLIPS:
+    for name in [n for n in CLIPS if n not in SHOTS and n.rstrip("*") not in STANDS]:
         act = bpy.data.actions[name.rstrip("*")]; arm.animation_data.action = act; arm.animation_data.action_slot = act.slots[0]; frames = []
         for t in arm.animation_data.nla_tracks: t.mute = True
         for f in range(round(act.frame_range[0]), round(act.frame_range[1]) + 1):
@@ -32,8 +39,62 @@ def read():
             for o in skin: e = o.evaluated_get(dg); P = np.empty(len(e.data.vertices) * 3, np.float32); e.data.vertices.foreach_get("co", P); m = np.array(e.matrix_world); low = min(low, (P.reshape(-1, 3) @ m[2, :3] + m[2, 3]).min())
             R = {b: (arm.pose.bones[b].matrix @ rest[b].inverted()).to_3x3() for b in BONES if b in rest}
             frames.append((R, arm.pose.bones["hips"].matrix.translation - rest["hips"].translation, float(low)))
+        if name.rstrip("*") in RELAX: relax(frames, *RELAX[name.rstrip("*")], name.startswith("Idle"))
         out[name] = frames
+    for name, how in STANDS.items(): out[name + "*"] = stand(out["Idle*"], *how)
+    aim = out.pop("2H_Ranged_Aiming*")[24][0]
+    for name, (high, tip) in SHOTS.items(): out[name] = shot(out["Idle_Bow*"][0][0], aim, high, tip)
     return out
+def relax(frames, upper, lower, back, idle):
+    for R, *_ in frames:
+        C = R["chest"].copy()
+        for s, x in ((".l", 1), (".r", -1)):
+            for b, k in (("upperarm", upper), ("lowerarm", lower)):
+                d = C.transposed() @ (R[b + s] @ V((x, 0, 0))); e = V((d.x * k, d.y * (back if b == "upperarm" else 1), d.z)); R[b + s] = C @ d.rotation_difference(e).to_matrix() @ C.transposed() @ R[b + s]
+            if idle:       # weapons point down a little
+                for b in ("hand", "handslot"): R[b + s] = C @ turn(x=34).to_3x3() @ C.transposed() @ R[b + s]
+def stand(frames, s, x, upper, lower, grip):
+    """Standing with one arm held another way. upper, lower: where the arm's two halves point; grip: where the front of the fist points. All seen from the chest, for the left side."""
+    out = []
+    for R, *more in frames:
+        R = {k: m.copy() for k, m in R.items()}; C = R["chest"]; a, b, g = (C @ V((q[0] * x, q[1], q[2])).normalized() for q in (upper, lower, grip))
+        for n, d in (("upperarm", a), ("lowerarm", b)): R[n + s] = (R[n + s] @ V((x, 0, 0))).rotation_difference(d).to_matrix() @ R[n + s]
+        R["hand" + s] = frame(b * x, -g); w = (b * x - g * g.dot(b * x)).normalized(); R["handslot" + s] = Matrix((w, -g, w.cross(-g))).transposed(); out.append((R, *more))
+    return out
+
+# ---------- shooting ----------
+def frame(x, y):
+    """The turn that brings +X to x and +Y as near to y as it can."""
+    x = x.normalized(); y = (y - x * x.dot(y)).normalized(); return Matrix((x, y, x.cross(y))).transposed()
+def reach(root, goal, a, b, pole, x):
+    """Two bones a and b long, from root to goal, the elbow towards pole -> their turns. x: 1 for the left arm."""
+    d = goal - root; L = min(d.length, (a + b) * .998); d.normalize(); q = (a * a - b * b + L * L) / (2 * L); w = (pole - d * d.dot(pole)).normalized(); elbow = root + d * q + w * math.sqrt(max(a * a - q * q, 0)); end = root + d * L
+    def along(v): v = v.normalized(); n = v.cross(w); return frame(v * x, n.cross(v) if n.length > .1 else V((0, 1, 0)))
+    return along(elbow - root), along(end - elbow)
+def shot(idle, legs, high, tip, n=27):
+    """Reach over the shoulder, nock, draw, let go, and back to standing. Returns frames like read()'s; the fourth value is where string and arrow are."""
+    frames = []; way = V((0, -math.cos(math.radians(high)), math.sin(math.radians(high)))); over = Matrix.Rotation(math.radians(tip), 3, way); up = over @ V((0, 0, 1)); up = (up - way * up.dot(way)).normalized(); long = [(joint(b) - joint(a)).length for a, b in (("upperarm.l", "lowerarm.l"), ("lowerarm.l", "hand.l"), ("hand.l", "handslot.l"))]
+    for i in range(n):
+        t = i / (n - 1); on = ease(0, .16, t) * (1 - ease(.72, 1, t)); R = {}
+        for b in legs: R[b] = idle[b].to_quaternion().slerp(legs[b].to_quaternion(), on).to_matrix() if b in idle else legs[b]
+        lean = turn(x=0).to_3x3() if not high else Matrix.Rotation(math.radians(-high * .35), 3, V((1, 0, 0)))
+        for b, yaw in (("spine", -58), ("chest", -72)): R[b] = idle[b].to_quaternion().slerp((lean @ turn(z=yaw).to_3x3()).to_quaternion(), on).to_matrix()
+        R["head"] = idle["head"].to_quaternion().slerp((Matrix.Rotation(math.radians(-high * .7), 3, V((1, 0, 0))) @ turn(z=-10).to_3x3()).to_quaternion(), on).to_matrix()
+        M = place(R, REST["hips"]); L, S = M["chest"] @ joint("upperarm.l"), M["chest"] @ joint("upperarm.r")
+        hand = frame(way, -up); gripped = V((GRIP.x - .80, 0, GRIP.z - 1.42)); wrist = L + way * (sum(long[:2]) * .985) - V((0, 0, .02)); bow = wrist + hand @ gripped
+        a, b = reach(L, wrist, long[0], long[1], V((0, .2, -1)), 1); left = {"upperarm.l": a, "lowerarm.l": b, "hand.l": hand, "handslot.l": hand}
+        # the right hand: quiver -> string -> cheek. The arrow lies on the fist, not in the arm
+        quiver = M["chest"] @ V(ARROW); nocked = bow - way * STRING + up * .075; pulled = bow - way * .62 + up * .13;
+        draw = ease(.32, RELEASE - .03, t); fetch = ease(.17, .30, t)
+        pinch = quiver.lerp(nocked, fetch) + V((0, 0, .10 * math.sin(math.pi * fetch))) if t < .31 else nocked.lerp(pulled, draw); after = ease(RELEASE, RELEASE + .10, t); pinch = pinch if t <= RELEASE else pulled - way * .10 * after + up * .02 * after
+        point = (M["chest"].to_3x3() @ ARROW_WAY).lerp((bow + up * .075 - pinch).normalized() if fetch == 1 and t <= RELEASE else way, fetch).normalized(); fingers = frame(-point, -up) if fetch > .5 else frame(-(M["chest"].to_3x3() @ V((0, .55, .25))).lerp(way, fetch * 2), -up)
+        wrist = pinch - fingers @ V((-(GRIP.x - .80), 0, GRIP.z - 1.42)); a, b = reach(S, wrist, long[0], long[1], M["chest"].to_3x3() @ V((-1, .25, .35)), -1); right = {"upperarm.r": a, "lowerarm.r": b, "hand.r": fingers, "handslot.r": fingers}
+        for b, q in {**left, **right}.items(): R[b] = idle[b].to_quaternion().slerp(q.to_quaternion(), on).to_matrix()
+        held = {}
+        if .17 <= t <= RELEASE: held["arrow"] = (pinch, ARROW_WAY.rotation_difference(point).to_matrix())
+        if .31 <= t <= RELEASE: held["string.l"] = (pinch, None)
+        frames.append((R, V(), 0.0, held))
+    return frames
 
 # ---------- our body in such a pose ----------
 def place(R, at):
@@ -190,7 +251,7 @@ def build():
     for b in bones: b.rotation_mode = "QUATERNION"
     for name, frames in moves.items():
         loop = name.endswith("*"); name_ = name.rstrip("*"); speed, seconds = CLIPS[name]; poses = []; far = frames[-1][1] if name.startswith("Dodge") else V()
-        for i, (R, move_, low) in enumerate(frames):
+        for i, (R, move_, low, *held) in enumerate(frames):
             move_ = move_ - far * i / (len(frames) - 1)       # in a dodge the game moves the hero, not the clip
             at = REST["hips"] + V((move_.x * LEGS, move_.y * LEGS, 0)); R, at = skin.lie(R, at); M = place(R, at); at.z += max(low, 0) * JUMP - skin.low(M)
             for s in (".l", ".r"): R["knee" + s] = R["upperleg" + s].to_quaternion().slerp(R["lowerleg" + s].to_quaternion(), .5).to_matrix()
@@ -204,7 +265,10 @@ def build():
                 if b in last and q.dot(last[b]) < 0: q.negate()
                 last[b] = q; bones[b].rotation_quaternion = q; bones[b].keyframe_insert("rotation_quaternion", frame=i)
             bones["hips"].location = M["hips"] @ REST["hips"] - REST["hips"]; bones["hips"].keyframe_insert("location", frame=i)
-            for b in BEHIND: bones[b].location = more["shift"].get(b, (0, 0, 0)); bones[b].keyframe_insert("location", frame=i)
+            for b, (at, way) in (frames[i][3].items() if len(frames[i]) > 3 else ()):      # string and arrow, wherever the hand has them
+                if way: M[b] = way.to_4x4(); bones[b].rotation_quaternion = (M[parent(b)].to_3x3().transposed() @ way).to_quaternion(); bones[b].keyframe_insert("rotation_quaternion", frame=i)
+                up = M[parent(b)]; more["shift"][b] = up.inverted() @ (at + M["hips"] @ REST["hips"] - REST["hips"]) - REST[b]
+            for b in (*BEHIND, "string.l", "arrow"): bones[b].location = more["shift"].get(b, (0, 0, 0)); bones[b].keyframe_insert("location", frame=i)
         t = arm.animation_data.nla_tracks.new(); t.name = name_; arm.animation_data.action = None; t.strips.new(name_, 0, act)
         print("CHECK", name_, len(poses), "frames, hips", round(min(p[1]["hips"].to_translation().z for p in poses), 2))
     for b in bones: b.rotation_quaternion = (1, 0, 0, 0); b.location = (0, 0, 0)

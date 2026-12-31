@@ -3,7 +3,7 @@ extends RefCounted
 ## One-shot visual effects (roadmap V10). Each spawns under `parent` at a
 ## local position and frees itself when done.
 ## hit_spark · damage_number · heal_glow · level_up · chest_sparkle · missile ·
-## explosion · knives · guard · crystal_spikes · loot
+## explosion · knives · arrow · guard · crystal_spikes · loot
 
 const SPARK := Color(1.0, 0.85, 0.45)
 const HEAL := Color(0.45, 1.0, 0.55)
@@ -125,6 +125,47 @@ static func knives(parent: Node, at: Vector3, ahead: Vector3, reach: float, half
 		var tween := blade.create_tween()
 		tween.tween_property(blade, "position", at + way * reach, 0.22)
 		tween.tween_callback(blade.queue_free)
+
+
+## An arrow that reaches the place `goal` returns `arrives` seconds from now, in
+## view for the last `flight` of them. It comes from the hero's bow, or from
+## `above` its goal. Emptying `aimed` calls it off.
+static func arrow(hero: Node3D, goal: Callable, aimed: Dictionary, arrives: float, flight: float, above := Vector3.ZERO) -> void:
+	var shaft := Node3D.new()
+	var model: Node3D = preload("res://assets/props/weapons/arrow.gltf").instantiate()
+	model.scale = Vector3.ONE * 1.6  # or it is lost at the game's distance
+	model.rotation.x = PI / 2.0  # its point is down
+	shaft.add_child(model)
+	var streak := MeshInstance3D.new()
+	var shape := PrismMesh.new()
+	shape.size = Vector3(0.09, 1.3, 0.09)
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	material.albedo_color = Color(0.75, 1.0, 0.7, 0.6)
+	shape.material = material
+	streak.mesh = shape
+	streak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	streak.rotation.x = PI / 2.0  # its point trails behind
+	streak.position.z = 0.9
+	shaft.add_child(streak)
+	shaft.hide()
+	hero.get_parent().add_child(shaft)
+	var tween := shaft.create_tween()
+	tween.tween_interval(maxf(arrives - flight, 0.01))
+	tween.tween_callback(func() -> void:
+		if aimed.is_empty() or not is_instance_valid(hero):
+			shaft.queue_free()
+			return
+		var to: Vector3 = goal.call()
+		var from: Vector3 = to + above if above else hero.global_position + hero.global_basis.z * 0.8 + Vector3.UP * 0.2
+		if from.distance_to(to) > 0.1:
+			shaft.look_at_from_position(from, to, Vector3.RIGHT if above else Vector3.UP)
+		shaft.show()
+		shaft.create_tween().tween_property(shaft, "global_position", to, flight))
+	tween.tween_interval(flight)
+	tween.tween_callback(shaft.queue_free)
 
 
 ## A shell of light round the hero while it takes less damage.

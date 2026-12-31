@@ -8,6 +8,9 @@ extends Node
 ## Clients report where their hero is; the server checks each report and sends
 ## everyone a snapshot SEND_RATE times a second. Never trust client data here.
 
+## The account is open. `hero` is what it plays (PlayerData), {} if nothing yet:
+## then create_hero() goes on, else play().
+signal logged_in(hero: Dictionary)
 signal joined
 signal failed(reason: String)
 signal chatted(channel: String, player_name: String, text: String)
@@ -15,7 +18,7 @@ signal party_changed
 signal party_invited(player_name: String)
 signal monster_event(id: int, event: String, value: Variant)
 
-const PROTOCOL := 12
+const PROTOCOL := 13
 const DEFAULT_PORT := 24565
 const MAX_PLAYERS := 120
 const SEND_RATE := 15.0
@@ -38,6 +41,8 @@ const MAX_TRIES := 10
 const TRY_WINDOW := 60000
 ## A connection that hasn't logged in by then is dropped.
 const LOGIN_SECONDS := 20.0
+## So is one that has logged in but still isn't playing by then.
+const CHOOSE_SECONDS := 900.0
 ## A player who vanishes without a goodbye is out after this long. Loading a
 ## zone also keeps a client silent, so not too short.
 const SILENCE_MS := 10000
@@ -55,10 +60,11 @@ const ACTIONS := ["1H_Melee_Attack_Slice_Horizontal", "Dodge_Forward",
 	"2H_Melee_Attack_Spin", "Block_Attack", "2H_Melee_Attack_Chop",
 	"Spellcast_Shoot", "Dodge_Backward", "Spellcast_Long",
 	"Throw", "1H_Melee_Attack_Stab", "Dualwield_Melee_Attack_Chop",
-	"2H_Melee_Attack_Spinning", "Jump_Full_Short"]
+	"2H_Melee_Attack_Spinning", "Jump_Full_Short",
+	"Bow_Shoot", "Bow_Fan", "Bow_Up"]
 
 ## Everyone else in the same channel (client) or everyone (server): peer id -> {name, character,
-## position, yaw, anim, action_id, action_time}
+## look, position, yaw, anim, action_id, action_time}
 var players := {}
 ## Client: living monsters, id -> {enemy, position, yaw, hp, boss}
 var monsters := {}
@@ -86,9 +92,14 @@ var _world: Node
 var _store_db := AccountStore.new()
 var _logins := {}  # peer id -> WorkerThreadPool task hashing its password
 var _tries := {}  # address -> [count, start of the window]
+## Logged in but not playing yet: peer id -> {account, name, data}; `data` is
+## null while the account has no hero.
+var _waiting := {}
 
-## What to send once connected: [create, name, password, character]
+## What to send once connected: [create, name, password]
 var _credentials := []
+## Client: logged in, playing or not
+var _known := false
 var _moves := 0  # the server's count of our moves between rooms
 var _send_wait := 0.0
 var _party_wait := 0.0
@@ -129,15 +140,15 @@ func _process(delta: float) -> void:
 
 # --- Client ---
 
-## `character` is only used when creating the account.
-func join_server(address: String, player_name: String, password: String, create := false, character := "knight") -> void:
+## Opens an account, or creates it. logged_in or failed follows.
+func join_server(address: String, player_name: String, password: String, create := false) -> void:
 	leave()
 	last_error = ""
 	var problem := _login_problem(player_name, password)
 	if problem != "":
 		_end(problem)
 		return
-	_credentials = [create, player_name, password, character]
+	_credentials = [create, player_name, password]
 	var parts := address.strip_edges().split(":")
 	var port := int(parts[1]) if parts.size() > 1 else DEFAULT_PORT
 	var peer := ENetMultiplayerPeer.new()
@@ -161,9 +172,10 @@ func join_server(address: String, player_name: String, password: String, create 
 
 
 func leave() -> void:
-	if online and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
+	if _known and multiplayer.multiplayer_peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
 		_say_goodbye()
 	online = false
+	_known = false
 	players.clear()
 	monsters.clear()
 	party = []
@@ -184,8 +196,24 @@ func _say_goodbye() -> void:
 
 
 func _on_connected() -> void:
-	_login.rpc_id(1, PROTOCOL, _credentials[0], _credentials[1], _credentials[2], _credentials[3])
+	_login.rpc_id(1, PROTOCOL, _credentials[0], _credentials[1], _credentials[2])
 	_credentials = []
+
+
+## Makes the account's hero and enters the world with it: joined follows.
+func create_hero(character: String, look: Dictionary) -> void:
+	_create_hero.rpc_id(1, character, look)
+
+
+## Enters the world with the account's hero: joined follows.
+func play() -> void:
+	_play.rpc_id(1)
+
+
+@rpc("authority", "reliable")
+func _account(hero: Dictionary) -> void:
+	_known = true
+	logged_in.emit(hero)
 
 
 func _end(reason: String) -> void:
@@ -403,14 +431,16 @@ func _server_tls(folder: String) -> TLSOptions:
 func _on_peer_connected(id: int) -> void:
 	(multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(id).set_timeout(0, SILENCE_MS / 2, SILENCE_MS)
 	await get_tree().create_timer(LOGIN_SECONDS).timeout
+	if _waiting.has(id):
+		await get_tree().create_timer(CHOOSE_SECONDS).timeout
 	if not players.has(id) and id in multiplayer.get_peers():
 		multiplayer.multiplayer_peer.disconnect_peer(id)
 
 
 @rpc("any_peer", "reliable")
-func _login(protocol: int, create: bool, player_name: String, password: String, character: String) -> void:
+func _login(protocol: int, create: bool, player_name: String, password: String) -> void:
 	var id := multiplayer.get_remote_sender_id()
-	if not is_server or players.has(id) or _logins.has(id):
+	if not is_server or players.has(id) or _waiting.has(id) or _logins.has(id):
 		return
 	if protocol != PROTOCOL:
 		_refuse.rpc_id(id, "This game version doesn't match the server")
@@ -429,20 +459,18 @@ func _login(protocol: int, create: bool, player_name: String, password: String, 
 	var iterations: int = AccountStore.ITERATIONS if account.is_empty() else account.iterations
 	_logins[id] = WorkerThreadPool.add_task(func() -> void:
 		var password_hash := AccountStore.hash_password(password, salt, iterations)
-		_finish_login.call_deferred(id, create, player_name, character, account, salt, password_hash))
+		_finish_login.call_deferred(id, create, player_name, account, salt, password_hash))
 
 
-func _finish_login(id: int, create: bool, player_name: String, character: String, account: Dictionary, salt: PackedByteArray, password_hash: PackedByteArray) -> void:
+func _finish_login(id: int, create: bool, player_name: String, account: Dictionary, salt: PackedByteArray, password_hash: PackedByteArray) -> void:
 	WorkerThreadPool.wait_for_task_completion(_logins[id])
 	_logins.erase(id)
 	if not id in multiplayer.get_peers():
 		return
-	var data := PlayerData.new()
-	var hunt := {}
+	var data: PlayerData = null
 	var account_id := 0
 	if create:
-		data.character_id = character if character in CharacterModel.ids() else "knight"
-		account_id = _store_db.create(player_name, salt, password_hash, data.to_dict())
+		account_id = _store_db.create(player_name, salt, password_hash)
 		if account_id == 0:
 			_refuse.rpc_id(id, "That name is taken")
 			return
@@ -452,28 +480,57 @@ func _finish_login(id: int, create: bool, player_name: String, character: String
 			return
 		account_id = account.id
 		player_name = account.name
-		for hero: NetHero in _heroes.values():
-			if hero.account == account_id:
-				_refuse.rpc_id(id, "This account is already playing. After a lost connection, wait ten seconds.")
-				return
-		var saved := _store_db.load_hero(account_id)
-		if saved.is_empty():
-			printerr("[Net] Account %d has no readable hero" % account_id)
-			_refuse.rpc_id(id, "The server could not load your hero")
+		if _heroes.values().any(func(hero: NetHero) -> bool: return hero.account == account_id) or _waiting.values().any(func(other: Dictionary) -> bool: return other.account == account_id):
+			_refuse.rpc_id(id, "This account is already playing. After a lost connection, wait ten seconds.")
 			return
-		data.from_dict(saved)
-		hunt = OfflineHunt.pay(data, _store_db.seconds_away(account_id))
-		# Saved at once, so the same hours are never paid twice.
-		_store_db.save_hero(account_id, data.to_dict())
-	_enter(id, account_id, player_name, data, hunt)
+		if _store_db.has_hero(account_id):
+			var saved := _store_db.load_hero(account_id)
+			if saved.is_empty():
+				printerr("[Net] Account %d has no readable hero" % account_id)
+				_refuse.rpc_id(id, "The server could not load your hero")
+				return
+			data = PlayerData.new()
+			data.from_dict(saved)
+	_waiting[id] = {"account": account_id, "name": player_name, "data": data}
+	_account.rpc_id(id, data.to_dict() if data else {})
 
 
-func _enter(id: int, account_id: int, player_name: String, data: PlayerData, hunt: Dictionary) -> void:
+## Only for an account without a hero; `look` is made valid by Look.clean().
+@rpc("any_peer", "reliable")
+func _create_hero(character: String, look: Dictionary) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not _waiting.has(id) or _waiting[id].data or character not in CharacterModel.ids():
+		return
+	var data := PlayerData.new()
+	data.character_id = character
+	data.look = Look.clean(look)
+	_waiting[id].data = data
+	_store_db.save_hero(_waiting[id].account, data.to_dict())
+	_enter(id, {})
+
+
+@rpc("any_peer", "reliable")
+func _play() -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if not _waiting.has(id) or not _waiting[id].data:
+		return
+	var account: int = _waiting[id].account
+	var data: PlayerData = _waiting[id].data
+	var hunt := OfflineHunt.pay(data, _store_db.seconds_away(account))
+	# Saved at once, so the same hours are never paid twice.
+	_store_db.save_hero(account, data.to_dict())
+	_enter(id, hunt)
+
+
+func _enter(id: int, hunt: Dictionary) -> void:
+	var account_id: int = _waiting[id].account
+	var data: PlayerData = _waiting[id].data
 	var info := {
-		"name": player_name, "character": data.character_id,
+		"name": _waiting[id].name, "character": data.character_id, "look": data.look,
 		"position": Player.WAKE_SPAWN, "yaw": 0.0, "anim": "Idle", "action_id": 0, "action_time": 0.5,
 	}
 	_welcome.rpc_id(id, data.to_dict(), hunt)
+	_waiting.erase(id)
 	info["seen"] = 0
 	players[id] = info
 	var hero := NetHero.new()
@@ -625,9 +682,11 @@ func _swing(ids: Array, skill: String) -> void:
 	var hero: NetHero = _heroes.get(multiplayer.get_remote_sender_id())
 	if not hero or ids.size() > MAX_TARGETS or not (hero.may_swing() if skill == "" else hero.may_use(skill)):
 		return
-	var reach: float = Player.SWING_REACH if skill == "" else Skills.full_reach(skill)
-	var damage := hero.data.hit_damage() if skill == "" else Skills.damage(skill, hero.data)
-	var spec: Dictionary = Skills.ALL.get(skill, {})
+	if skill == "":
+		skill = Skills.basic(hero.data.character_id)
+	var reach := Skills.full_reach(skill)
+	var damage := Skills.damage(skill, hero.data)
+	var spec: Dictionary = Skills.ALL[skill]
 	var first: Monster = null
 	var struck := {}
 	for id in ids.slice(0, spec.get("targets", MAX_TARGETS)):
@@ -842,6 +901,7 @@ func _goodbye() -> void:
 
 
 func _on_peer_disconnected(id: int) -> void:
+	_waiting.erase(id)
 	if not is_server or not players.has(id):
 		return
 	print("[Net] %s left (%d online)" % [players[id].name, players.size() - 1])

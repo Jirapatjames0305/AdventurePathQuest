@@ -1,5 +1,6 @@
 class_name Skills
-## The heroes' skills: each class has its own Q, E and R. Cooldowns only, no MP.
+## The heroes' moves: each class has its own Q, E and R besides its normal
+## attack. Cooldowns only, no MP.
 ## Player plays them; online the server checks class, level, cooldown, reach
 ## and damage (Net._swing).
 
@@ -16,6 +17,7 @@ const OF := {
 	"mage": ["fireball", "burst", "meteor"],
 	"rogue": ["knives", "shadow", "assassinate"],
 	"barbarian": ["whirlwind", "leap", "quake"],
+	"archer": ["volley", "evade", "rain"],
 }
 ## `damage` multiplies a normal hit; `half_arc` in degrees (180 = all round);
 ## `time` is the whole move, `impact` the part of it before the blow lands.
@@ -28,9 +30,13 @@ const OF := {
 ##   guard    if it hits, the hero takes half damage for this many seconds
 ## `anim` must differ within a class: other players' screens go by it.
 const ALL := {
+	# Normal attacks: see basic(). They have no key, and last PlayerData.swing_time().
+	"strike": {"damage": 1.0, "reach": 2.4, "half_arc": 75.0, "anim": "1H_Melee_Attack_Slice_Horizontal", "impact": 0.45},
+	"shot": {"damage": 0.85, "reach": 9.0, "half_arc": 20.0, "anim": "Bow_Shoot", "impact": 0.6, "targets": 1},
+
 	"sweep": {"key": "Q", "name": "Sweep", "icon": "🌀",
 		"damage": 1.5, "reach": 3.5, "half_arc": 180.0, "anim": "2H_Melee_Attack_Spin", "time": 0.6, "impact": 0.45},
-	"charge": {"key": "E", "name": "Shield Charge", "icon": "🛡️",
+	"charge": {"key": "E", "name": "Shoulder Charge", "icon": "💪",
 		"damage": 1.5, "reach": 2.5, "half_arc": 180.0, "anim": "Block_Attack", "dash": 6.0, "guard": 3.0},
 	"finisher": {"key": "R", "name": "Finisher", "icon": "💥",
 		"damage": 6.0, "reach": 4.0, "half_arc": 100.0, "anim": "2H_Melee_Attack_Chop", "time": 0.9, "impact": 0.55},
@@ -55,11 +61,24 @@ const ALL := {
 		"damage": 1.6, "reach": 3.5, "half_arc": 180.0, "anim": "Jump_Full_Short", "dash": 6.0},
 	"quake": {"key": "R", "name": "Earthquake", "icon": "🌋",
 		"damage": 4.5, "reach": 6.0, "half_arc": 180.0, "anim": "2H_Melee_Attack_Chop", "time": 0.9, "impact": 0.55},
+
+	"volley": {"key": "Q", "name": "Arrow Fan", "icon": "🏹",
+		"damage": 1.4, "reach": 9.0, "half_arc": 28.0, "anim": "Bow_Fan", "time": 0.6, "impact": 0.6},
+	"evade": {"key": "E", "name": "Evasive Shot", "icon": "🍃",
+		"damage": 1.8, "reach": 8.0, "half_arc": 35.0, "anim": "Dodge_Backward", "time": 0.4, "impact": 0.25, "retreat": 5.0},
+	"rain": {"key": "R", "name": "Rain of Arrows", "icon": "🌧️",
+		"damage": 4.5, "reach": 11.0, "area": 4.0, "anim": "Bow_Up", "time": 1.0, "impact": 0.85},
 }
 
 const FIRE := Color(1.0, 0.5, 0.15)
 const ARCANE := Color(0.75, 0.5, 1.0)
 const STEEL := Color(0.6, 0.9, 1.0)
+const WIND := Color(0.6, 1.0, 0.7)
+
+
+## The normal attack of a class.
+static func basic(character: String) -> String:
+	return "shot" if character == "archer" else "strike"
 
 
 static func damage(id: String, data: PlayerData) -> int:
@@ -88,6 +107,16 @@ static func show_start(id: String, hero: Node3D, aimed: Dictionary, impact: floa
 	match id:
 		"fireball": Vfx.missile(hero.get_parent(), hero.global_position + hero.global_basis.z * 0.6, spot.bind(aimed), aimed, impact, 0.45, 0.35)
 		"meteor": Vfx.missile(hero.get_parent(), spot(aimed) + Vector3(-4, 11, -4), spot.bind(aimed), aimed, impact, 0.6, 0.9)
+		"shot": Vfx.arrow(hero, func() -> Vector3: return spot(aimed) + Vector3.UP * 0.8, aimed, impact, 0.12)
+		"volley", "evade":
+			for i in 5:
+				var way := hero.global_basis.z.rotated(Vector3.UP, deg_to_rad(ALL[id].half_arc) * (i - 2) / 2.0)
+				var to: Vector3 = hero.global_position + way * ALL[id].reach
+				Vfx.arrow(hero, func() -> Vector3: return to, aimed, impact + 0.05, 0.14)
+		"rain":
+			for i in 16:
+				var off: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, i * 2.4) * ALL[id].area * sqrt(i / 16.0)
+				Vfx.arrow(hero, func() -> Vector3: return spot(aimed) + off, aimed, impact + (i % 4) * 0.05, 0.25, Vector3(-3, 9, -3))
 
 
 ## The look of a blow landing, for this hero and for other players' heroes.
@@ -104,11 +133,14 @@ static func show_impact(id: String, hero: Node3D, aimed: Dictionary) -> void:
 			Vfx.shockwave(world, feet + ahead * 1.5, 3.0, Vfx.GOLD)
 			Vfx.hit_spark(world, at + ahead * 1.5)
 		"fireball": Vfx.explosion(world, spot(aimed), ALL[id].area, FIRE)
-		"burst": Vfx.explosion(world, feet, ALL[id].reach, ARCANE)
+		"burst":
+			Sound.play_at("skill_magic", at)
+			Vfx.explosion(world, feet, ALL[id].reach, ARCANE)
 		"meteor":
 			Sound.play_at("skill_finisher", spot(aimed))
 			Vfx.explosion(world, spot(aimed), ALL[id].area, FIRE)
 		"knives": Vfx.knives(world, at, ahead, ALL[id].reach, ALL[id].half_arc)
+		"rain": Vfx.explosion(world, spot(aimed), ALL[id].area, WIND)
 		"assassinate":
 			Sound.play_at("skill_finisher", at)
 			Vfx.hit_spark(world, at + ahead * 1.2, Color(1.0, 0.3, 0.45))

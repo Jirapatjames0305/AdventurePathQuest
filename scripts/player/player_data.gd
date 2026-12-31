@@ -12,6 +12,8 @@ const ITEM_FOLDERS := ["res://data/items/", "res://data/equipment/"]
 
 ## CharacterModel id chosen on the character select screen.
 @export var character_id: String = "knight"
+## Face, hair and colours, see Look.
+@export var look := Look.DEFAULT.duplicate()
 @export var level: int = 1
 @export var power: int = 100
 @export var hp: int = 100
@@ -41,7 +43,7 @@ var hunting := ""
 func to_dict() -> Dictionary:
 	var weapon := equipped_weapon()
 	var dict := {
-		"character": character_id, "items": {}, "weapon": weapon.id if weapon else "",
+		"character": character_id, "look": look.duplicate(), "items": {}, "weapon": weapon.id if weapon else "",
 		"kills": kills.duplicate(), "chests": opened_chests.keys(), "quests": quests.duplicate(true),
 		"hunting": hunting, "upgrades": upgrades.duplicate(),
 	}
@@ -55,6 +57,7 @@ func to_dict() -> Dictionary:
 ## Numbers may arrive as floats (from JSON).
 func from_dict(dict: Dictionary) -> void:
 	character_id = dict.character
+	look = Look.clean(dict.get("look"))  # missing in older saves
 	hunting = dict.get("hunting", "")  # missing in older saves
 	for key in NUMBERS:
 		set(key, int(dict[key]))

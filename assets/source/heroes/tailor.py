@@ -1,7 +1,8 @@
 """Tools for the heroes: one bare body, and clothes, armour and weapons cut to its measure, one part per equipment slot.
 
 Metres before the game's 0.7 scale, Z up. The hero faces -Y (Godot's +Z); its left is +X. T-pose: arms along X, palms down.
-Colours are sRGB vertex colours; the materials only say how a surface shines: matte, metal, glow.
+Colours are sRGB vertex colours. What a surface is made of (`mat`, see MATERIALS) goes into the alpha of its colour: the game has one shader for all
+(shaders/hero.gdshader), which adds weave, grain and strands, and tints skin, hair and eyes to the player's choice.
 Solids are closed, but for `fit`, which is an outer face with a rim. Joint names are those of the KayKit skeleton, so that its
 clips move this body (bones.py). Ours are "knee", which turns half as far as the shin, for plates over the knee, and the bones of what hangs or flies: see CLOTH.
 """
@@ -16,21 +17,27 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "..", "characters", "hero")
 SLOTS = ("head", "chest", "hands", "legs", "feet", "back", "main", "off")
 SKIN = ("skin_head", "skin_neck", "skin_torso", "skin_arms", "skin_hands", "skin_legs", "skin_feet")
-MATERIALS = {"matte": (0.75, 0.0, 0.0), "metal": (0.32, 0.85, 0.0), "glow": (0.4, 0.0, 1.0)}  # rough, metallic, light
+MATERIALS = {"matte": (0.75, 0.0, 0.0), "metal": (0.32, 0.85, 0.0), "glow": (0.4, 0.0, 1.0),      # rough, metallic, light
+             "cloth": (0.85, 0.0, 0.0), "skin": (0.6, 0.0, 0.0), "hair": (0.5, 0.0, 0.0), "eye": (0.25, 0.0, 0.0), "leather": (0.5, 0.0, 0.0), "fur": (0.9, 0.0, 0.0), "wood": (0.65, 0.0, 0.0)}
+CODES = {"cloth": 1, "skin": 2, "hair": 3, "eye": 4, "leather": 5, "fur": 6, "wood": 7, "metal": 8, "glow": 9, "matte": 16}      # sixteenths of the alpha
+EDGES = {"metal": .30, "wood": .16, "leather": .16, "matte": .10, "cloth": .06}      # how much lighter worn edges are
 GRIP = V((.915, 0, 1.392))  # the middle of what the left fist holds; it runs along Y
 # The head is drawn small and made this much larger at the very end (`grown`), with all that is worn on or round it: draw on the small one.
 HEAD = 1.16
+STRING = .20             # a bow's string is this far from the middle of the grip, towards the elbow
+ARROW, ARROW_WAY = (-.17, .25, 1.64), V((.36, .03, -.93)).normalized()      # the nock of the arrow that waits in the quiver, and where it points
 # Left side; the right one is mirrored. name -> (head, parent)
 JOINTS = {"hips": ((0, 0, .80), None), "spine": ((0, 0, .98), "hips"), "chest": ((0, 0, 1.20), "spine"), "head": ((0, .01, 1.58), "chest"),
           "upperarm": ((.225, 0, 1.42), "chest"), "lowerarm": ((.52, 0, 1.42), "upperarm"), "hand": ((.80, 0, 1.42), "lowerarm"), "handslot": (tuple(GRIP), "hand"),
           "upperleg": ((.11, 0, .82), "hips"), "lowerleg": ((.12, -.005, .48), "upperleg"), "knee": ((.12, -.005, .48), "upperleg"), "foot": ((.12, .01, .13), "lowerleg"),
           "cape1": ((0, .17, 1.46), "chest"), "cape2": ((0, .22, 1.08), "cape1"), "cape3": ((0, .28, .70), "cape2"), "apron1": ((0, -.19, .92), "hips"), "apron2": ((0, -.23, .62), "apron1"),
           "train1": ((0, .20, .92), "hips"), "train2": ((0, .24, .62), "train1"), "scarf1": ((0, .19, 1.48), "chest"), "scarf2": ((-.40, .35, 1.38), "scarf1"),
-          "wing": ((.05, .17, 1.36), "chest"), "wingtip": ((.46, .33, 1.75), "wing"), "plume": ((0, 0, 2.18), "head"), "float": ((0, .38, 1.5), "chest"), "halo": ((0, .43, 1.86), "head"), "shield": (tuple(GRIP), "handslot")}
+          "wing": ((.05, .17, 1.36), "chest"), "wingtip": ((.46, .33, 1.75), "wing"), "plume": ((0, 0, 2.18), "head"), "float": ((0, .38, 1.5), "chest"), "halo": ((0, .43, 1.86), "head"), "shield": (tuple(GRIP), "handslot"),
+          "string": ((GRIP.x - STRING, 0, GRIP.z), "handslot"), "arrow": (ARROW, "chest")}
 def sided(n): return JOINTS[n][0][0] > 0      # has a left and a right one
 # What may be given as `bone` besides a joint; each spreads over its bones by place. cape: down the back; apron, train: a cloth hanging in front, behind;
 # robe: a long skirt all round; scarf: loose ends flying to the hero's right; wing: both sides; plume: soft tip on a hat or helm. "float" is a joint that bobs, "halo" one behind the head;
-# "shield" is held in the hand but stays upright.
+# "shield" is held in the hand but stays upright. "string" is the middle of a bow's string, which the clips draw; "arrow" the one arrow they take from the quiver to the string.
 CLOTH = ("cape", "apron", "train", "robe", "scarf", "wing", "plume")
 
 # ---------- small maths ----------
@@ -63,12 +70,14 @@ class Body:
             if o.name.startswith("skin_"):
                 n = len(P); P += [v.co.copy() for v in o.data.vertices]; F += [[n + i for i in f.vertices] for f in o.data.polygons]
         s.P, s.F, s.tree, s.near = P, F, BVHTree.FromPolygons(P, F), None
-    def wear(s):
-        """The bare hero as objects in the scene, the head at its real size."""
-        out = []
-        for o in s.parts.values():
-            c = o.copy(); c.data = o.data.copy(); o.name += "_small"; c.name = o.name[:-6]; bpy.context.collection.objects.link(c); out.append(c)
-            for v in c.data.vertices: v.co = grown(v.co, "head" if c.name in ("face", "hair", "skin_head") else None)
+    def wear(s, every=False):
+        """The bare hero as objects in the scene, the head at its real size, with one face and one hairstyle: FACE=2 HAIR=5 Blender ... every: with all of them, under their own names."""
+        out = []; face, hair = os.environ.get("FACE", "0"), os.environ.get("HAIR", "0")
+        for n, o in list(s.parts.items()):
+            o.name = n + "_small"
+            if not every and n.startswith(("face_", "hair_")) and n.split("_")[1] != (face if n.startswith("face") else hair): continue
+            c = o.copy(); c.data = o.data.copy(); c.name = n if every else "face" if n.startswith("face") else "hair_" + n.split("_")[2] if n.startswith("hair") else n; bpy.context.collection.objects.link(c); out.append(c)
+            for v in c.data.vertices: v.co = grown(v.co, "head" if c.name.startswith(("face", "skin_head", "hair")) else None)
         return out
     def axis(s, limb, t):
         if limb == "torso": return V((0, 0, t))
@@ -285,7 +294,7 @@ RAYS = [V((math.cos(i * 2.4) * math.sqrt(1 - z * z), math.sin(i * 2.4) * math.sq
 def grown(p, bone=None): bone = "head" if bone == "halo" else bone; k = lerp(1, HEAD, 1.0 if bone == "head" else ease(1.50, 1.62, p.z)); return V((p.x * k, p.y * k, 1.60 + (p.z - 1.60) * k if k > 1 and (bone == "head" or p.z > 1.60) else p.z))
 def make(part, body=None, dark=.50):
     """Part -> Blender object, with the head at its real size. Folds and undersides are darkened by looking how much sky each point sees."""
-    if part.slot in ("main", "off"): part.B = [b if b == "shield" else "handslot" for b in part.B]     # the clips turn weapons apart from the hand
+    if part.slot in ("main", "off"): part.B = [b if b in ("shield", "string", "arrow", "chest") else "handslot" for b in part.B]     # the clips turn weapons apart from the hand
     if part.slot in ("chest", "legs"): part.hides.append("under_belt")     # linen that would cut through at the waist
     me = bpy.data.meshes.new(part.slot); me.from_pydata(part.P, [], part.F); names = sorted(set(part.M)); [me.materials.append(material(n)) for n in names]
     me.polygons.foreach_set("material_index", [names.index(m) for m in part.M]); me.polygons.foreach_set("use_smooth", [bool(s) for s in part.S]); me.update()
@@ -304,6 +313,16 @@ def make(part, body=None, dark=.50):
             if key not in cache:
                 q = n.to_track_quat("Z", "Y"); o = me.vertices[vi].co + n * .004; seen = sum(1.0 if (h := tree.ray_cast(o, q @ r, .30))[0] is None else min(1, h[3] / .30) ** 1.5 for r in RAYS) / len(RAYS); cache[key] = 1.0 if vi in glow else lerp(dark, 1.0, seen) * lerp(.90, 1.04, n.z * .5 + .5)
             C[li, :3] = np.clip(np.array(part.C[vi]) * cache[key], 0, 1)
+    # worn edges catch the light
+    lit = {}
+    for e in me.edges:
+        fs = ef.get(e.key, [])
+        if sharp[e.index] and (fs[1].center - fs[0].center).dot(fs[0].normal) < 0:
+            for f in fs:
+                for i in e.vertices: lit[(f.index, i)] = 1 + EDGES.get(names[f.material_index], 0)
+    for f in me.polygons:
+        code = CODES[names[f.material_index]] / 16
+        for li in f.loop_indices: C[li, :3] = np.clip(C[li, :3] * lit.get((f.index, me.loops[li].vertex_index), 1), 0, 1); C[li, 3] = code
     col.data.foreach_set("color", C.ravel()); o = bpy.data.objects.new(part.slot, me); bpy.context.collection.objects.link(o)
     W = [weigh(v.co, b) for v, b in zip(me.vertices, part.B)]; [o.vertex_groups.new(name=n) for n in sorted({n for w in W for n in w})]
     for i, w in enumerate(W):
@@ -314,12 +333,15 @@ def make(part, body=None, dark=.50):
         for v, b in zip(me.vertices, part.B): v.co = grown(v.co, b)
     return o
 def triangles(o): return sum(len(f.vertices) - 2 for f in o.data.polygons)
+def rest(b):
+    """Where a bone begins once the head has its real size."""
+    return joint(b) if b == "arrow" else grown(joint(b), "head" if b in ("plume", "halo") else None)
 def skeleton():
     """The bones all parts and clips share. None is turned at rest: a bone's turn is how far it has left the T-pose."""
     arm = bpy.data.objects.new("Skeleton", bpy.data.armatures.new("Skeleton")); bpy.context.collection.objects.link(arm); bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode="EDIT")
     for n, (_, up) in JOINTS.items():
         for s in (".l", ".r") if sided(n) else ("",):
-            b = arm.data.edit_bones.new(n + s); b.head = grown(joint(n + s), "head" if n in ("plume", "halo") else None); b.tail = b.head + V((0, .1, 0)); b.roll = 0
+            b = arm.data.edit_bones.new(n + s); b.head = rest(n + s); b.tail = b.head + V((0, .1, 0)); b.roll = 0
             if up: b.parent = arm.data.edit_bones[up + (s if sided(up) else "")]
     bpy.ops.object.mode_set(mode="OBJECT"); return arm
 def export(name, objects):

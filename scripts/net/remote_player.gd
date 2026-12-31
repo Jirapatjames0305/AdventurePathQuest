@@ -18,8 +18,9 @@ var _action_id := 0
 func _ready() -> void:
 	_model = CharacterModel.new()
 	_model.character_id = info.character
+	_model.look = info.look
 	# Same size and foot height as the local hero in main.tscn.
-	_model.scale = Vector3.ONE * 0.7
+	_model.scale = Vector3.ONE * 0.75
 	_model.position.y = -0.8
 	add_child(_model)
 	var label := Label3D.new()
@@ -50,7 +51,7 @@ func _process(delta: float) -> void:
 		_action_id = info.action_id
 		if info.anim in Net.ACTIONS:
 			_model.play_timed(info.anim, info.action_time)
-			for id in Skills.OF[info.character]:
+			for id in Skills.OF[info.character] + [Skills.basic(info.character)]:
 				var spec: Dictionary = Skills.ALL[id]
 				if spec.anim == info.anim:
 					# Their dash lands as it arrives, 0.2 s before the end.

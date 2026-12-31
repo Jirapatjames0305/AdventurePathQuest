@@ -5,6 +5,9 @@ extends Node
 ## to cheat, and player A's hero survives a server crash.
 ## Run: Godot --headless res://tests/net_test.tscn
 
+## One value too high, one missing: both become the first choice.
+const LOOK := {"face": 3, "eyes": 99, "hair": 5, "skin": 2}
+
 var result_file := "user://test_bot_result.json"
 var folder := "user://test_server"
 var address := "127.0.0.1:24599"
@@ -30,6 +33,7 @@ func _ready() -> void:
 	var world: Node3D = load("res://scenes/main.tscn").instantiate()
 	add_child(world)
 	var data := GameManager.player_data
+	_check(data.look == {"face": 3, "eyes": 0, "hair": 5, "hair_color": 0, "skin": 2}, "the server should keep a valid look: %s" % data.look)
 	var chat := []
 	Net.chatted.connect(func(channel: String, player_name: String, text: String) -> void:
 		if channel != "system":
@@ -66,6 +70,7 @@ func _ready() -> void:
 		_finish()
 		return
 	var info: Dictionary = Net.players.values()[0]
+	_check(info.look == {"face": 1, "eyes": 2, "hair": 3, "hair_color": 4, "skin": 5}, "B's look should arrive: %s" % [info.look])
 	_check(info.name == "บอท_2" and info.character == "mage", "name and hero should arrive: '%s' %s" % [info.name, info.character])
 	await _wait(0.2)
 	var view := world.get_node("RemotePlayers")
@@ -132,6 +137,7 @@ func _ready() -> void:
 	_check(Net.hunted.is_empty(), "nothing hunted without a target")
 	Net.leave()
 	await _wait(1.0)
+	await _test_screens()
 
 	# An hour away, set to hunt wolves: an eighth of a level.
 	var store := AccountStore.new()
@@ -157,10 +163,51 @@ func _ready() -> void:
 	_finish()
 
 
+## The start screen: a new account goes on to create a hero, a known one sees its own.
+func _test_screens() -> void:
+	var start: Node3D = load("res://scenes/ui/character_select.tscn").instantiate()
+	add_child(start)
+	Net.joined.disconnect(start._on_joined)
+	start._address_field.text = address
+	for player_name in ["Dora", "Alice"]:
+		start._name_field.text = player_name
+		start._password_field.text = "correct horse"
+		start._on_online_pressed(player_name == "Dora")
+		await _until(func() -> bool: return not start._busy, 10.0)
+		_check(start._step == (start.Step.CREATE if player_name == "Dora" else start.Step.HERO), "%s should come to the right screen: %s" % [player_name, start._online_status.text])
+		_check(not Net.online, "nobody should be in the world before pressing the button")
+		if player_name == "Alice":
+			_check(start._models.size() == 1 and start._models[0].look == GameManager.player_data.look, "Alice should see her own hero")
+			break
+		start._on_back_pressed()
+		await _wait(0.5)
+	start._on_enter_pressed()
+	await _until(func() -> bool: return Net.online, 5.0)
+	_check(Net.online and GameManager.player_data.character_id == "knight", "Alice should enter with her hero")
+	Net.leave()
+	start.free()
+	await _wait(1.0)
+
+
 ## Returns the reason it failed, or "".
 func _join(player_name: String, password: String, create := false, character := "knight") -> String:
-	Net.join_server(address, player_name, password, create, character)
-	await _until(func() -> bool: return Net.online or Net.last_error != "", 15.0)
+	var got := []
+	var heard := func(hero: Dictionary) -> void: got.append(hero)
+	Net.logged_in.connect(heard)
+	Net.join_server(address, player_name, password, create)
+	await _until(func() -> bool: return got.size() > 0 or Net.last_error != "", 15.0)
+	Net.logged_in.disconnect(heard)
+	if got:
+		_check(got[0].is_empty() == create, "only a new account should have no hero: %s" % [got[0]])
+		if create:
+			Net.play()  # nothing to play yet
+			Net.create_hero("dragon", {})  # no such job
+			Net.create_hero(character, LOOK)
+		else:
+			Net.create_hero("rogue", {})  # there is one already
+			Net.play()
+		await _until(func() -> bool: return Net.online or Net.last_error != "", 5.0)
+		_check(not Net.online or GameManager.player_data.character_id == character, "the hero should be a %s" % character)
 	return "" if Net.online else Net.last_error + ("" if Net.last_error != "" else "no answer")
 
 

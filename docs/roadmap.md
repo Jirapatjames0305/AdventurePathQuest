@@ -99,7 +99,7 @@ all tests. Not planned: outdoor light shafts, motion blur, realism.
 - [x] 4. Monsters modelled and animated in Blender: all 16 kinds — 2026-12-29
 - [x] 5. Caves: 4 kinds of pillars, rubble, rock walls, crystals that light the ground, 8 light shafts, standing stones round the lair — 2026-12-29
 - [x] 6. Town: streets, walls and roofs with real relief and moss, wood and cloth surfaces, timbered gables, new fountain and market stalls, street lamps, benches, flowers and lawns — 2026-12-31
-- [ ] 7. New heroes, dressed by what they wear. Done 2026-12-31: bare hero and 12 outfits (4 jobs, class 1 to 3) in slots, reviewed twice; one skeleton with 20 clips, capes and robes that move. Open: wearing them in the game, joining the worn parts into one mesh (a class 3 hero is 21 to 25 surfaces), the townspeople
+- [ ] 7. New heroes, dressed by what they wear. Done 2026-12-31: bare hero with 8 faces, 8 hairstyles and a choice of colours; 15 outfits (5 jobs with the new Archer, class 1 to 3) in slots; one skeleton with 25 clips, capes and robes that move; relaxed standing poses, one of its own for Mage and Archer; one shader for cloth, leather, metal and so on; creation screen, and a screen with the account's hero before entering. The game shows class 1 outfits, joined into one mesh each; townspeople have looks of their own. 40 heroes on the square, zoomed out to 20: 16.3 ms a frame, 2.7 of it for them, so close to the limit. Open: classes 2 and 3 and single pieces of equipment in the game, which need simpler models for heroes further away first (class 3 has twice the triangles)
 
 ### Planned, not started
 

@@ -40,18 +40,18 @@ func find(name: String) -> Dictionary:
 	return _db.query_result[0] if not _db.query_result.is_empty() else {}
 
 
-## Returns the new account's id, or 0 if the name is taken.
-func create(name: String, salt: PackedByteArray, password_hash: PackedByteArray, hero: Dictionary) -> int:
+## Returns the new account's id, or 0 if the name is taken. It has no hero yet.
+func create(name: String, salt: PackedByteArray, password_hash: PackedByteArray) -> int:
 	if not find(name).is_empty():
 		return 0
-	var now := int(Time.get_unix_time_from_system())
-	_db.query("BEGIN;")
 	var ok: bool = _db.query_with_bindings("INSERT INTO accounts (name_key, name, salt, hash, iterations, created) VALUES (?, ?, ?, ?, ?, ?);",
-		[name.to_lower(), name, salt, password_hash, ITERATIONS, now])
-	var id: int = _db.last_insert_rowid
-	ok = ok and save_hero(id, hero)
-	_db.query("COMMIT;" if ok else "ROLLBACK;")
-	return id if ok else 0
+		[name.to_lower(), name, salt, password_hash, ITERATIONS, int(Time.get_unix_time_from_system())])
+	return _db.last_insert_rowid if ok else 0
+
+
+func has_hero(account: int) -> bool:
+	_db.query_with_bindings("SELECT 1 FROM heroes WHERE account_id = ?;", [account])
+	return not _db.query_result.is_empty()
 
 
 func load_hero(account: int) -> Dictionary:
