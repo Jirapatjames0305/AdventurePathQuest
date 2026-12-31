@@ -18,7 +18,7 @@ signal party_changed
 signal party_invited(player_name: String)
 signal monster_event(id: int, event: String, value: Variant)
 
-const PROTOCOL := 19
+const PROTOCOL := 20
 const DEFAULT_PORT := 24565
 const MAX_PLAYERS := 4095  # the most ENet can take: no limit of our own yet
 const SEND_RATE := 15.0
@@ -630,7 +630,7 @@ func _may_try(address: String) -> bool:
 @rpc("any_peer", "reliable")
 func _act(action: String, id: String) -> void:
 	var hero: NetHero = _heroes.get(multiplayer.get_remote_sender_id())
-	if not hero or hero.fainted or action in TOWN_ACTIONS and not hero.in_town():
+	if not hero or hero.fainted or action in TOWN_ACTIONS and not TownNpcs.serves(action, id, hero):
 		return
 	if action == "chest":
 		var spec := ForestRegion.chest_spec(id)

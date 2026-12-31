@@ -138,6 +138,8 @@ func _situation() -> String:
 	for monster: Monster in get_tree().get_nodes_in_group("monster"):
 		if monster.boss and monster.hp < monster.data.max_hp and monster.global_position.distance_to(hero.global_position) < BOSS_RANGE:
 			return "boss"
+	if Zones.is_inside(GameManager.zone):
+		return "town"
 	if GameManager.zone != "ravenfall":
 		return GameManager.zone
 	return "town" if hero.in_town() else "forest"

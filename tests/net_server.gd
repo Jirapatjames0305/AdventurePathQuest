@@ -5,6 +5,7 @@ extends Node
 ## first party gets a second treant, killed by its second member alone.
 ## Accepting "alpha_hunt" puts a hero near the warp; the Crystal
 ## Golem then waits for them in the caves, and three seconds there strike them down. The trial of class 2 is passed as soon as it is accepted.
+## All townspeople but Elowen stand by the fountain, where the heroes begin.
 ## With "--small", "wolf_cull" gives level 30, what a first
 ## weapon upgrade costs and a still treant
 ## that always drops its bark, and Alice and Carol first appear inside the town gate.
@@ -18,6 +19,10 @@ var _in_caves := 0.0
 func _ready() -> void:
 	get_tree().set_deferred("current_scene", null)  # so the server keeps this scene
 	Net._start_server(24598 if _small else 24599, "127.0.0.1", "user://test_server_small" if _small else "user://test_server")
+	for entry in TownNpcs.NPCS:
+		if entry.service != "magic":
+			entry.zone = "ravenfall"
+			entry.at = Vector2(3, 4)
 	if _small:
 		return
 	var treant := Monster.create(load("res://data/enemies/treant_sapling.tres"))

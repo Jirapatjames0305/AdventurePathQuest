@@ -22,6 +22,8 @@ var _ground: RID
 
 static func plan_all(parent: Node) -> void:
 	for in_zone in Zones.ALL:
+		if Zones.is_inside(in_zone):
+			continue
 		var region := Zones.create_region(in_zone)
 		parent.add_child(region)
 		var shapes := []

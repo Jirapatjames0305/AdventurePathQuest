@@ -1,6 +1,6 @@
 extends Node
 ## Headless test for monster AI (OW3) and rewards (OW4): notice, chase, strike,
-## dodge, leash, death, rewards, respawn, faint, and resting only in town.
+## dodge, leash, death, rewards, respawn, and faint.
 ## Run: Godot --headless res://tests/monster_test.tscn
 
 var _ok := true
@@ -105,17 +105,7 @@ func _ready() -> void:
 	later.level = 20
 	_check(later.exp_to_next() == 4000, "Lv. 20 should need twice as much as its level")
 
-	# A bed is at the inn only: F does nothing in the wild, and opens it beside Tilda.
-	data.hp = 50
-	var talk = world.get_node("NpcInteraction")
-	_check(talk._find_nearest() == null, "nobody should offer rest in the wild")
-	hero.global_position = world.get_node("TownNPCs/Tilda").global_position + Vector3(2, 0.8, 0)
-	_check(talk._find_nearest().service == "rest", "Tilda should be there to talk to")
-	talk._open(talk._find_nearest())
-	var bed: Button = talk._dialog_list.find_children("*", "Button", true, false)[0]
-	bed.pressed.emit()
-	talk._close()
-	_check(data.hp == data.max_hp, "a bed at the inn should bring back all HP")
+	_check(world.get_node("NpcInteraction")._find_nearest() == null, "nobody should offer anything in the wild")
 	hero.global_position = Player.WAKE_SPAWN
 
 	# At 0 HP the hero faints and wakes in town with 1 HP.
@@ -125,7 +115,7 @@ func _ready() -> void:
 	_check(not hero.fainted and data.hp == 1 and hero.global_position.distance_to(Player.WAKE_SPAWN) < 1.0, "the hero should wake by the fountain with 1 HP")
 
 	if _ok:
-		print("[TEST] PASS — monster AI, rewards, respawn, fainting and rest work")
+		print("[TEST] PASS — monster AI, rewards, respawn and fainting work")
 	get_tree().quit(0 if _ok else 1)
 
 

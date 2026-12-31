@@ -20,7 +20,9 @@ func _ready() -> void:
 	await _test_skills()
 	await _test_drops()
 	await _test_warp()
+	await _test_magic_shop()
 	Net.leave()
+	GameManager.goto_ravenfall()
 	await _wait(1.0)
 	await _test_mage()
 	Net.leave()
@@ -157,6 +159,40 @@ func _test_drops() -> void:
 	Net.request("sell", "treant_bark")
 	await _wait(0.5)
 	_check(data.gold == gold + 24 and not data.has_item("treant_bark"), "the bark should sell once for 24 gold, got %d" % (data.gold - gold))
+
+
+## The server serves a hero only beside the one they ask, and Elowen is in her shop.
+func _test_magic_shop() -> void:
+	var data := GameManager.player_data
+	var gold := data.gold
+	Net.request("buy", "greater_potion")
+	await _wait(0.4)
+	_check(gold >= 30 and data.gold == gold and not data.has_item("greater_potion"), "nobody should sell potions across the town")
+	await _stride(Vector3(39.55, 0, 2))
+	await _stride(Zones.ALL.ravenfall.warps.filter(func(warp: Dictionary) -> bool: return warp.to == "magic")[0].at)
+	await _wait(1.0)
+	_check(Net.zone == "magic" and Net.monsters.is_empty(), "the door should lead into the shop: %s" % Net.zone)
+	await _stride(Vector3(4400, 0, -1.2))
+	Net.request("accept", "wolf_cull")
+	Net.request("buy", "greater_potion")
+	await _wait(0.4)
+	_check(data.item_qty("greater_potion") == 1 and data.gold < gold, "Elowen should sell a potion at her counter")
+	await _stride(Vector3(4400, 0, 5.3))
+	await _wait(1.0)
+	_check(Net.zone == "ravenfall", "the way out should lead back into town: %s" % Net.zone)
+
+
+func _stride(to: Vector3) -> void:
+	var hero: Player = get_tree().get_first_node_in_group("player")
+	var start := Net.zone
+	for i in 300:
+		if Net.zone != start:
+			return
+		var step := Vector3(to.x - hero.global_position.x, 0, to.z - hero.global_position.z)
+		if step.length() < 0.1:
+			return
+		hero.global_position += step.limit_length(0.2)
+		await _wait(0.03)
 
 
 ## A second account: hits from further away than any Knight.

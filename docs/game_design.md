@@ -156,7 +156,7 @@ Damage is in normal hits; all are starting values.
 - The EXP cap is needed because the first levels are cheap (level × 100): at 3 wolves a minute, 8 hours at 25% is about 14,400 EXP, enough to go from Lv.5 to about Lv.17.
 - Elapsed time must come from the server: this is an online game, so the local clock can't be trusted.
 - **Built 2026-12-28:** `scripts/systems/offline_hunt.gd`, tests `tests/hunt_test.tscn` and `tests/net_test.tscn`. Online only.
-  - The target is chosen once at Captain Aldric and stays until changed; there is nothing to do before quitting. The reward is paid and shown at the next login.
+  - The target is chosen once at Captain Astrid and stays until changed; there is nothing to do before quitting. The reward is paid and shown at the next login.
   - Time away runs from the hero's last save on the server, which is when the player left.
   - One kill takes 16 s plus the fight (the monster's HP against the hero's damage and swing speed), at a quarter of that pace. The level-gap rule applies to the EXP.
   - Changed 2026-12-29: the EXP cap grows evenly with the time away (4 hours = half a level). With one full level per claim it was reached in 4–15 minutes, so logging in often paid far more than a night away.
@@ -188,7 +188,7 @@ Damage is in normal hits; all are starting values.
 - **Kill:** gold, EXP, Power (50% of the monster's, first kill of each kind only; from a monster more than 5 levels above the hero it waits and comes with the level that closes the gap) and guild quest progress, through `GameManager.apply_victory_rewards`. Floating text over the hero, plus the level-up burst.
 - **Respawn:** a common monster returns to its spot 20–30 s after dying. The boss never comes back.
 - **HUD:** an EXP bar under the HP bar.
-- **Rest, shops and upgrades** are had only from the townspeople (since 2026-12-31; before that also from the menu): Tilda at the inn, Mira, Elowen and Borin. The server allows them only inside the town wall.
+- **Rest, shops and upgrades** are had only from the townspeople (since 2026-12-31; before that also from the menu): Tilda, Mira, Elowen and Borin. The server allows each request only beside the one it is made to (`TownNpcs.serves`), since 2027-01-01.
 - **Why Power is once per kind:** with respawns it would grow without limit and make levels and weapons pointless.
 
 ### Boss and treasure (OW5, built 2026-12-28)
@@ -457,9 +457,59 @@ All streets and buildings are data in `scripts/world/town_layout.gd`; the townsp
 - **Axis:** gate, High Street, fountain, guild hall at the head.
 - **Shops** on High Street, first thing a newcomer passes: General Store, then Magic Shop.
 - **Smith Lane** (left of the plaza): smithy and inn. **Church court** and the park on the right. Homes in the south and the Old Quarter.
-- **The plaza is for players:** it stays as it was, and the townspeople moved to their own doors so that players can sell things there once that is built.
+- **The plaza is for players:** it stays as it was, and the townspeople work in their buildings, so that players can sell things there once that is built ([draft](#players-stalls-draft-2027-01-01-not-built)).
 - Fronts face +x or +z, the sides the camera sees. The test checks that no building stands on a street or in another and that everybody can be walked to.
 - **Buildings** are modelled in Blender from shared pieces (`assets/source/town_kit.py`) and get their surfaces in the game (`scripts/world/building_model.gd`).
+
+## Rooms and conversations (2027-01-01)
+
+- **Rooms:** the guild hall, inn, magic shop and general store can be entered. Each room is a zone of its own in `scripts/world/zones.gd` ("inside") and shared like a town: everybody meets in it. The warm light before a door leads in, the one on the doormat out. The small map is hidden inside, and the big one begins with the continent.
+- **Who is where:** Astrid in the guild hall, Tilda in the inn, Elowen in the magic shop, Mira in the general store. Borin works at his open smithy.
+- **How a room is made:** `scripts/world/interior.gd` closes it in; `inside_<zone>.gd` adds the model from `assets/source/make_inside_<zone>.py`, its lamps and what stands in the way. Only the two far walls are built, so the camera sees in.
+- **Conversation:** F shows the townsperson large before the blurred, dark world, with their words in a box and up to three answers: their service, a question, goodbye. F shows the whole line, then takes the lit answer, so F three times opens the shop. W and S or the mouse choose, Esc leaves. `scripts/ui/talk_view.gd`; the words are in `scripts/world/town_npcs.gd`.
+- **Pictures:** `assets/ui/portraits/<name>.png`, painted by the user ([prompts](npc_portraits.md)). Whoever has none yet is shown as their 3D model.
+- Tests: `tests/rooms_test.tscn` (doors, a conversation), `tests/net_zone_test.tscn` (the server sells only at the right counter).
+
+## Players' stalls (draft 2027-01-01, not built)
+
+A player opens a stall on the fountain plaza and sells to other players. Nothing here is built; the questions at the end are for the user.
+
+**Selling**
+
+1. On the plaza, the bag gets "Open a stall". The seller picks up to 8 kinds of things, how many of each, and the price of one.
+2. The hero sits down behind a small stall with a sign that the seller writes. They can't walk or fight until they close it. The six market stalls that stand there now stay as decoration.
+3. Sold things leave the bag at once and the gold arrives at once; a short list shows who bought what.
+
+**Buying**
+
+1. Within 3 m of a stall, F opens it: things, prices, and the usual price at the store for comparison.
+2. A search on the plaza lists every open stall that has the item, cheapest first, and shows the way to it.
+
+**What may be sold:** monster materials and potions. Not the starting weapons, nor the weapon in the hand, nor things from chests (they are given once per hero). Rare weapons can only be forged so far, by those who gathered the materials; whether they may be traded is question 3.
+
+**Safety, all on the server**
+
+- A sale is one step in the database: thing and gold change hands together, or nothing does. A crash can neither lose nor double anything.
+- What is offered is locked: it can't be sold to the store, drunk or used by the smith meanwhile.
+- The buyer sends the price they saw; if it has changed, the sale is refused.
+- Every sale is written down (who, what, how many, price), so that cheating and sales for real money can be found.
+- A price lies between 1 gold and 100 times the store's price. The sign goes through the same cleaning as chat, and later the word filter.
+
+**A tax takes gold out of the game:** 5% of each sale. Without it gold only grows, since monsters keep making it, and prices would rise for ever.
+
+**Room:** the plaza is 32 × 32 m and holds about 24 stalls in rings round the fountain with ways between them. When town channels come, each has its own plaza and the search covers them all.
+
+**The size of the work:** (1) selling and buying with the database step and tests, (2) the stall, the sign and the window, (3) the search. Each can be tried on its own.
+
+**To decide first**
+
+| # | Question | Suggestion |
+|---|---|---|
+| 1 | Does a stall stay open while its owner is logged out? | Yes, up to 8 hours, with the hero left sitting there: it keeps the plaza lively, like Yulgang and Ragnarok. The plaza fills sooner, though |
+| 2 | Who gets a place when the plaza is full? | First come, first served; one stall per account |
+| 3 | May weapons be traded? | Not yet. Selling a finished weapon lets a new player skip the monsters whose materials it needs |
+| 4 | From which level? | Lv. 10, once a job is chosen: it keeps throwaway accounts from flooding the plaza |
+| 5 | Is 5% tax right? | Yes to begin with; it is one number |
 
 ## Ravenfall city spec
 
@@ -555,7 +605,7 @@ New sound: put `<name>.ogg` in `audio/sfx/` and call `Sound.play("<name>")` or `
 
 Asked for by the user: everyone starts without a job; class 1 at Lv. 10, class 2 at 30, class 3 at 50, class 4 at 70; levels end at 80 in Phase 1; the beginner wears a wooden club, a rusty sword or a rusty knife. Everything else here is a proposal.
 
-**The beginner** is called **Beginner** (chosen by the user; not "Novice", which is Ragnarok's word). No job on the creation screen, only the look. Class changes happen at Captain Aldric in the Guild Hall: at Lv. 10 the player picks one of the five jobs, for good; at 30, 50 and 70 a trial for that job's next class.
+**The beginner** is called **Beginner** (chosen by the user; not "Novice", which is Ragnarok's word). No job on the creation screen, only the look. Class changes happen at Captain Astrid in the Guild Hall: at Lv. 10 the player picks one of the five jobs, for good; at 30, 50 and 70 a trial for that job's next class.
 
 | | Beginner (1) | Class 1 (10) | Class 2 (30) | Class 3 (50) | Class 4 (70) |
 |---|---|---|---|---|---|
@@ -590,7 +640,7 @@ The weapon in the hero's hand follows the one worn. The beginner, common and rar
    - The creation screen asks for the look and the first weapon. The hero holds the beginner weapon that is equipped, for other players too.
    - `ItemData.pace`: a normal swing takes this many times as long and does this many times the damage (knife 0.8, sword 1, club 1.3), so the three do about the same per second. Skills don't change with it.
    - Beginner weapons cost 5 gold, can't be upgraded and only a Beginner can wear them; a Beginner can wear nothing else.
-   - The job is chosen at Captain Aldric before the guild hall, after a warning that it is for good.
+   - The job is chosen at Captain Astrid in the Guild Hall, after a warning that it is for good.
    - At Lv. 80 EXP stops at 0. Online the server decides on the weapon, the job and the level; clients need the same protocol.
 2. ✅ CL2 (2026-12-31): the five common weapons, weapon kinds per job, the weapon in the hand.
    - Iron Sword (Knight), Oak Staff (Mage), Twin Knives (Rogue), Hunter's Axe (Barbarian), Ash Bow (Archer): ATK 30, a gift with the job, 10 gold at the smith, who shows each job only its own.
@@ -598,7 +648,7 @@ The weapon in the hero's hand follows the one worn. The beginner, common and rar
    - The Reinforced Sword is now rare: Knight, Lv. 30, ATK 90. Since CL3 every job has a rare weapon.
    - Saves from before: a sword the hero can't wear becomes the job's first weapon and keeps the most upgrades; a hero with a job but no weapon gets one.
 3. ✅ CL3 (2026-12-31): class 2 at Lv. 30 with rare weapons, simpler models for everyone but the player's own hero.
-   - The trial is a quest at Captain Aldric from Lv. 30 on: defeat the Crystal Golem once, alone or with others. Claiming it brings the title, the outfit and stronger skills (`second` in `skills.gd`: about a third more damage, and most reach further, wider or last longer).
+   - The trial is a quest at Captain Astrid from Lv. 30 on: defeat the Crystal Golem once, alone or with others. Claiming it brings the title, the outfit and stronger skills (`second` in `skills.gd`: about a third more damage, and most reach further, wider or last longer).
    - Rare weapons: Reinforced Sword, Ember Crescent (staff), Emerald Fangs, Warden's Axe, Greenheart Bow. ATK 90, +14 for each upgrade, Lv. 30. The smith forges one out of the job's first weapon, which hands its upgrades on, for 800 gold, 1 Golem Core and 10 Crystal Shards. The class doesn't matter for wearing it.
    - What a crowd costs is moving each point of a model by the bones, not the triangles drawn. Other players and NPCs therefore wear a mesh with half the points (`CharacterModel.simple`), made once per outfit in a thread. 40 heroes at the widest zoom, in ms per frame: class 1 16.5 → 15.5, class 2 17.3 → 16.0.
 4. CL4: zones, monsters and bosses for Lv. 16 to 50, then class 3 and epic weapons. Lv. 16 to 30 is built: [Greenwater Coast](#greenwater-coast-built-2026-12-31).

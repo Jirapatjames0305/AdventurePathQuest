@@ -48,9 +48,9 @@ func _process(_delta: float) -> void:
 	for id in _slots:
 		_update_slot(id, player.level)
 	if player.may_choose_job() and _level_seen < PlayerData.JOB_LEVEL:
-		get_tree().call_group("toaster", "show_toast", "Captain Aldric in town can teach you a job now")
+		get_tree().call_group("toaster", "show_toast", "Captain Astrid in the Guild Hall can teach you a job now")
 	if QuestManager.is_open("trial_2") and _level_seen < PlayerData.CLASS_LEVELS[2]:
-		get_tree().call_group("toaster", "show_toast", "Captain Aldric in town has a trial for you now")
+		get_tree().call_group("toaster", "show_toast", "Captain Astrid in the Guild Hall has a trial for you now")
 	_level_seen = player.level
 
 

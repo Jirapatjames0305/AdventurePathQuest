@@ -15,11 +15,12 @@ func _ready() -> void:
 	data.level = 30
 	data.gold = 100
 	data.hp = 40
+	GameManager.zone = "store"  # where Mira buys things
 	var world: Node3D = load("res://scenes/main.tscn").instantiate()
 	add_child(world)
 	_page = world.get_node("Inventory")
 	var hero: Player = world.get_node("Player")
-	hero.global_position = world.get_node("TownNPCs/Mira").global_position + Vector3(0, 0.8, 2)  # who buys things
+	hero.global_position = world.get_node("TownNPCs/Mira").global_position + Vector3(0, 0.8, 2)
 	await _wait(0.3)
 
 	await _tap(KEY_F2)

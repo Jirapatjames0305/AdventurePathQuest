@@ -70,7 +70,7 @@ Design: [game_design.md → Online](game_design.md#online-mmo-with-zones-2026-12
 Other work ([design](game_design.md#farming-skills-save-and-offline-hunting-2026-12-28)):
 
 - [x] Save / load (part of the MVP) — 2026-12-28
-- [x] Offline hunting: chosen at Captain Aldric, paid at login by server time — 2026-12-28
+- [x] Offline hunting: chosen at Captain Astrid, paid at login by server time — 2026-12-28
 - [x] Skills Q / E / R, checked by the server — 2026-12-28
 - [x] Each class has its own Q / E / R — 2026-12-29
 - [x] Crystal Golem, the boss of the Crystal Caves — 2026-12-29
@@ -86,7 +86,7 @@ Fixes after the first full playthrough with a slow connection — 2026-12-29:
 
 - [x] A hero no longer stays behind and gets hit when the "leaving" message is lost
 - [x] A camp's sign no longer covers the reward text
-- [x] Captain Aldric's window no longer overlaps the skill bar
+- [x] Captain Astrid's window no longer overlaps the skill bar
 
 ### Visual detail (plan agreed 2026-12-29)
 
@@ -117,6 +117,15 @@ all tests. Not planned: outdoor light shafts, motion blur, realism.
 - [x] Big map (M): place, continent, world ([design](game_design.md#menu-and-big-map-2026-12-31))
 - [x] New plan of the capital, plaza unchanged, reviewed by an agent ([design](game_design.md#ravenfalls-plan-2026-12-31))
 - [x] Buildings modelled anew in Blender
+
+### Rooms, conversations and the townspeople — 2027-01-01
+
+- [x] The server serves a hero only beside the townsperson they ask
+- [x] Rooms inside the guild hall, inn, magic shop and general store, with the townspeople in them ([design](game_design.md#rooms-and-conversations-2027-01-01))
+- [x] Conversations with a large picture before the blurred world
+- [ ] The user's anime pictures of the five townspeople ([prompts](npc_portraits.md))
+- [ ] New 3D models of the townspeople after those pictures
+- [ ] Players' stalls on the plaza: [draft](game_design.md#players-stalls-draft-2027-01-01-not-built), five questions for the user first
 
 ### Planned, not started
 

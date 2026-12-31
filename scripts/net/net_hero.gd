@@ -50,7 +50,7 @@ func follow(at: Vector3, rolled: bool) -> void:
 
 
 func in_town() -> bool:
-	return TownWall.BOUNDS.has_point(Vector2(global_position.x, global_position.z))
+	return Zones.is_town(room.zone, global_position)
 
 
 ## True at most once per swing time (with a little slack for uneven lag).

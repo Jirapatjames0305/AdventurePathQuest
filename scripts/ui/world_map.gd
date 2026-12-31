@@ -69,7 +69,13 @@ func toggle() -> void:
 	Sound.play("ui_open" if _window.visible else "ui_close")
 	if _window.visible:
 		_tabs[0].text = Zones.ALL[GameManager.zone].name
-		_show(Sheet.PLACE)
+		_tabs[0].visible = not Zones.is_inside(GameManager.zone)
+		_show(_least())
+
+
+## Rooms have no map of their own: there it begins with the continent.
+func _least() -> Sheet:
+	return Sheet.CONTINENT if Zones.is_inside(GameManager.zone) else Sheet.PLACE
 
 
 func _show(sheet: Sheet) -> void:
@@ -105,7 +111,7 @@ func _zoom_by(steps: int, at: Vector2) -> void:
 			_show(_sheet + 1)
 		return
 	if steps > 0 and _zoom >= most * 0.99:
-		if _sheet > Sheet.PLACE:
+		if _sheet > _least():
 			_show(_sheet - 1)
 		return
 	var from_middle := at - _view.size / 2.0
@@ -176,7 +182,7 @@ func _here() -> Array:
 	if _sheet == Sheet.CONTINENT and GameManager.zone == "ravenfall" and not _player.in_town():
 		return NAMES[_sheet][1]
 	for place in NAMES[_sheet]:
-		if place[3] == GameManager.zone or _sheet == Sheet.WORLD:
+		if place[3] == Zones.ALL[GameManager.zone].get("inside", GameManager.zone) or _sheet == Sheet.WORLD:
 			return place
 	return []
 

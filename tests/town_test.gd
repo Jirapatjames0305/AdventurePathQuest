@@ -1,6 +1,6 @@
 extends Node
 ## Headless test for Ravenfall: no building stands on a street or in another,
-## every townsperson can be walked to, the menu holds no service, and the big
+## every townsperson and every building's door can be walked to, the menu holds no service, and the big
 ## map opens and zooms from the town out to the world.
 ## Run: Godot --headless res://tests/town_test.tscn
 
@@ -42,6 +42,10 @@ func _ready() -> void:
 			for z in range(-2, 3):
 				near = near or reached.has(Vector2i(int(npc.global_position.x) + x, int(npc.global_position.z) + z))
 		_check(near, "nobody can walk to %s" % npc.display_name)
+	for warp in Zones.ALL.ravenfall.warps:
+		if warp.has("door"):
+			for spot: Vector3 in [warp.at, Zones.ALL[warp.to].warps[0].arrive]:
+				_check(reached.has(Vector2i(roundi(spot.x), roundi(spot.z))), "the door to the %s is blocked at %s" % [warp.to, spot])
 	for street in TownLayout.STREETS:
 		for corner: Vector2 in street[2]:
 			if TownWall.BOUNDS.grow(-1.0).has_point(corner):

@@ -3,7 +3,7 @@ extends Node3D
 ## the UI; in other zones the town makes way for that zone's region.
 
 ## What every zone needs. The rest of the scene is Ravenfall.
-const SHARED := ["WorldEnvironment", "Sun", "Player", "CameraRig", "Inventory", "WorldMap", "MapGrid", "OcclusionFader",
+const SHARED := ["WorldEnvironment", "Sun", "Player", "TownNPCs", "CameraRig", "Inventory", "WorldMap", "MapGrid", "OcclusionFader",
 	"MinimapLayer", "NpcInteraction", "NavBar", "HeroHud", "RemotePlayers", "RemoteMonsters", "SocialHud"]
 
 const TOWN_GRASS := [Color(0.38, 0.56, 0.28), Color(0.47, 0.64, 0.34)]
@@ -17,6 +17,13 @@ func _enter_tree() -> void:
 	for child in get_children():
 		if not String(child.name) in SHARED:
 			child.free()
+	if Zones.is_inside(GameManager.zone):
+		var room := Interior.create(GameManager.zone)
+		add_child(room)
+		move_child(room, 0)
+		$MinimapLayer.hide()
+		_light_lamps()
+		return
 	var region := Zones.create_region(GameManager.zone)
 	add_child(region)
 	move_child(region, 0)
@@ -44,6 +51,21 @@ func _darken() -> void:
 	$WorldEnvironment.environment = environment
 	$Sun.light_color = Color(0.95, 0.92, 1.0)
 	$Sun.light_energy = 0.75
+
+
+## In a building: no sky, a warm even light, and the lamps of the room.
+func _light_lamps() -> void:
+	var environment: Environment = $WorldEnvironment.environment.duplicate()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Interior.DARK
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color(1.0, 0.88, 0.74)
+	environment.ambient_light_energy = 0.7
+	environment.fog_enabled = false
+	$WorldEnvironment.environment = environment
+	$Sun.rotation_degrees = Vector3(-62, 25, 0)
+	$Sun.light_color = Color(1.0, 0.88, 0.7)
+	$Sun.light_energy = 0.7
 
 
 ## The coast lies under a high sun, not in the evening light of the town.

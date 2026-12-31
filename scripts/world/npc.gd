@@ -15,6 +15,10 @@ var look := Look.DEFAULT
 @export var role := ""
 ## What pressing F opens: "quests", "store", "magic", "smith" or "rest" (see NpcInteraction).
 @export var service := "store"
+## Who they are in a conversation, see TownNpcs.
+var portrait := ""
+var greeting := ""
+var topic := []
 @export var marker_color := Color(0.95, 0.78, 0.3)
 ## Direction the NPC faces when the hero isn't near (radians around Y).
 @export var rest_yaw := 0.0

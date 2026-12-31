@@ -331,7 +331,7 @@ func _show_level_up() -> void:
 
 
 func in_town() -> bool:
-	return TownWall.BOUNDS.has_point(Vector2(global_position.x, global_position.z))
+	return Zones.is_town(GameManager.zone, global_position)
 
 
 ## Falls over, then wakes by the fountain with 1 HP.

@@ -1,14 +1,15 @@
 extends CanvasLayer
 ## Talk to NPCs and open chests: when the hero is within INTERACT_RANGE of an NPC, a prompt
-## shows "[F] Name — Role". Pressing F opens that NPC's window — a shop
-## (general store / weapon upgrades / magic shop), the guild quest board or the inn.
-## While a window is open the hero can't move; F, Esc or Close shut it.
+## shows "[F] Name — Role". Pressing F starts a conversation (TalkView); its first
+## answer opens that NPC's window — a shop (general store / weapon upgrades /
+## magic shop), the guild quest board or the inn.
+## Meanwhile the hero can't move; Esc ends it, F or Close shut the window.
 
 const INTERACT_RANGE := 3.0
 const HUNTS_SHOWN := 4
 
-## NPC service -> shop key for ShopManager.get_stock().
-const SHOPS := {"store": "potion", "magic": "magic", "smith": "smith"}
+## What the hero says to see the NPC's window.
+const ASK := {"quests": "Show me the quest board", "store": "Let me see your goods", "magic": "Let me see your potions", "smith": "I need work done on a weapon", "rest": "I'd like a bed for the night"}
 
 @export var player_path: NodePath
 
@@ -21,6 +22,7 @@ var _choosing := false
 var _confirm: ConfirmationDialog
 var _prompt: PanelContainer
 var _prompt_text: Label
+var _talk: TalkView
 var _dialog: PanelContainer
 var _dialog_title: Label
 var _dialog_sub: HBoxContainer
@@ -31,6 +33,9 @@ func _ready() -> void:
 	layer = 20
 	_player = get_node(player_path)
 	_build_prompt()
+	_talk = TalkView.new()
+	_talk.chosen.connect(_answer)
+	add_child(_talk)
 	_build_dialog()
 	_build_confirm()
 	GameManager.player_changed.connect(_on_player_changed)
@@ -48,8 +53,10 @@ func _process(_delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("interact"):
-		if _open_npc:
+		if _dialog.visible:
 			_close()
+		elif _open_npc:
+			_talk.go_on()
 		elif Player.input_locked:  # another window is open
 			return
 		elif _nearest:
@@ -59,6 +66,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_cancel") and _open_npc:
 		_close()
+		get_viewport().set_input_as_handled()
+	elif _open_npc and (event.is_action_pressed("move_up") or event.is_action_pressed("move_down")):
+		_talk.move_light(-1 if event.is_action_pressed("move_up") else 1)
 		get_viewport().set_input_as_handled()
 
 
@@ -87,11 +97,29 @@ func _find_chest() -> WorldChest:
 
 func _open(npc: Npc) -> void:
 	_open_npc = npc
-	_choosing = false
 	Player.input_locked = true
-	_dialog_title.text = "%s's %s" % [npc.display_name, npc.role]
-	_dialog_title.add_theme_color_override("font_color", npc.marker_color.lightened(0.3))
+	_talk.open(npc)
+	_say(npc.greeting)
+	Sound.play("ui_open")
+
+
+func _say(line: String) -> void:
+	_talk.say(line, [ASK[_open_npc.service], _open_npc.topic[0], "Goodbye"])
+
+
+func _answer(index: int) -> void:
+	match index:
+		0: _open_service()
+		1: _say(_open_npc.topic[1])
+		2: _close()
+
+
+func _open_service() -> void:
+	_choosing = false
+	_dialog_title.text = "%s's %s" % [_open_npc.display_name, _open_npc.role]
+	_dialog_title.add_theme_color_override("font_color", _open_npc.marker_color.lightened(0.3))
 	_refresh()
+	_talk.close()
 	_dialog.show()
 	Sound.play("ui_open")
 
@@ -100,6 +128,7 @@ func _close() -> void:
 	_open_npc = null
 	_confirm.hide()
 	Player.input_locked = false
+	_talk.close()
 	_dialog.hide()
 	Sound.play("ui_close")
 
@@ -130,7 +159,7 @@ func _refresh() -> void:
 		_dialog_list.add_child(UiKit.row(UiKit.picture_card(UiKit.icon("rest"), UiKit.RARITY_COLOURS.rare, 60), "A bed for the night",
 			["Brings back all your HP   ·   free for adventurers" if tired else "You are well rested."], "Rest", tired, GameManager.act.bind("rest")))
 	else:
-		_fill_shop(SHOPS[_open_npc.service])
+		_fill_shop(TownNpcs.SHOPS[_open_npc.service])
 		if _open_npc.service == "store":
 			_fill_selling()
 		elif _open_npc.service == "smith":
@@ -191,7 +220,7 @@ func _on_item(item: ItemData) -> void:
 func _on_player_changed(result: Dictionary) -> void:
 	if result.get("found", "") != "":
 		get_tree().call_group("toaster", "show_toast", result.found)
-	if _open_npc:
+	if _dialog.visible:
 		_refresh()
 
 

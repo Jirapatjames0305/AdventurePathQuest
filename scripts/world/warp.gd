@@ -1,9 +1,11 @@
 class_name Warp
 extends Node3D
 ## A glowing portal to another zone. Only the look: Zones.warp_at() decides who
-## travels, on the server when online.
+## travels, on the server when online. The door of a building is only a warm
+## light on the ground and a name.
 
 const GLOW := Color(0.45, 0.75, 1.0)
+const DOOR_GLOW := Color(1.0, 0.78, 0.4)
 
 var _ring: MeshInstance3D
 
@@ -11,26 +13,21 @@ var _ring: MeshInstance3D
 static func create(spec: Dictionary) -> Warp:
 	var warp := Warp.new()
 	warp.position = spec.at
-	warp._build(spec.label)
+	if spec.has("door"):
+		warp._build_door(spec.label, 2.9 if Zones.is_inside(spec.to) else 1.5)
+	else:
+		warp._build(spec.label)
 	return warp
 
 
 func _process(delta: float) -> void:
-	_ring.rotate_y(delta * 1.5)
+	if _ring:
+		_ring.rotate_y(delta * 1.5)
 
 
 func _build(text: String) -> void:
-	var glow := StandardMaterial3D.new()
-	glow.albedo_color = Color(GLOW, 0.45)
-	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glow.emission_enabled = true
-	glow.emission = GLOW
-	glow.emission_energy_multiplier = 1.2
-	var disc := CylinderMesh.new()
-	disc.top_radius = Zones.WARP_RADIUS
-	disc.bottom_radius = Zones.WARP_RADIUS
-	disc.height = 0.08
-	_add(disc, glow, 0.06)
+	var glow := _glow(GLOW, 0.45)
+	_add(_disc(Zones.WARP_RADIUS), glow, 0.06)
 	var torus := TorusMesh.new()
 	torus.inner_radius = 1.25
 	torus.outer_radius = 1.5
@@ -42,14 +39,42 @@ func _build(text: String) -> void:
 	light.omni_range = 7.0
 	light.position.y = 1.8
 	add_child(light)
+	_write(text, 0.012, Color(0.8, 0.92, 1.0), 4.4)
+
+
+func _build_door(text: String, height: float) -> void:
+	_add(_disc(Zones.DOOR_RADIUS), _glow(DOOR_GLOW, 0.14), 0.06)
+	_add(_disc(Zones.DOOR_RADIUS * 0.6), _glow(DOOR_GLOW, 0.14), 0.08)
+	_write(text, 0.008, Color(1.0, 0.92, 0.72), height)
+
+
+func _glow(colour: Color, alpha: float) -> StandardMaterial3D:
+	var glow := StandardMaterial3D.new()
+	glow.albedo_color = Color(colour, alpha)
+	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glow.emission_enabled = true
+	glow.emission = colour
+	glow.emission_energy_multiplier = 1.2
+	return glow
+
+
+func _disc(radius: float) -> CylinderMesh:
+	var disc := CylinderMesh.new()
+	disc.top_radius = radius
+	disc.bottom_radius = radius
+	disc.height = 0.08
+	return disc
+
+
+func _write(text: String, pixel_size: float, colour: Color, height: float) -> void:
 	var label := Label3D.new()
 	label.text = text
 	label.font_size = 48
-	label.pixel_size = 0.012
+	label.pixel_size = pixel_size
 	label.outline_size = 16
-	label.modulate = Color(0.8, 0.92, 1.0)
+	label.modulate = colour
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.position.y = 4.4
+	label.position.y = height
 	add_child(label)
 
 

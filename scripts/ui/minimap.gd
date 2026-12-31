@@ -223,7 +223,8 @@ func _collect() -> void:
 			var enemy: EnemyData = camp.enemy
 			_camps.append({"at": uv(camp.center), "level": enemy.level, "boss": enemy.boss, "name": enemy.display_name})
 		for warp in Zones.ALL[forest.zone].warps:
-			_warps.append(uv(warp.at))
+			if not warp.has("door"):
+				_warps.append(uv(warp.at))
 	var trees := []  # [map position, TreeFactory.Kind]
 	for source in get_tree().get_nodes_in_group("tree_source"):
 		for tree in source.trees:
@@ -327,7 +328,8 @@ func paint(canvas: Control, center: Vector2, focus: Vector2, zoom: float, big :=
 			_label(canvas, "Lair", center + (camp.at - focus) * zoom + Vector2(0, -13), letters)
 	if big:
 		for warp in Zones.ALL[GameManager.zone].warps:
-			_label(canvas, warp.label.get_slice("\n", 0), center + (uv(warp.at) - focus) * zoom + Vector2(0, -8 - 6 * zoom), letters)
+			if not warp.has("door"):
+				_label(canvas, warp.label.get_slice("\n", 0), center + (uv(warp.at) - focus) * zoom + Vector2(0, -8 - 6 * zoom), letters)
 		for npc: Npc in get_tree().get_nodes_in_group("npc"):
 			var at := center + (uv(npc.global_position) - focus) * zoom
 			canvas.draw_circle(at, 6.0, RIM_DARK)
