@@ -44,15 +44,15 @@ func _exit_tree() -> void:
 func _process(_delta: float) -> void:
 	if not is_open():
 		return
-	var state := hash([GameManager.player_data.to_dict(), _in_town(), _tab, _chosen, _search.text, _sort.selected])
+	var state := hash([GameManager.player_data.to_dict(), _with("store"), _with("smith"), _tab, _chosen, _search.text, _sort.selected])
 	if state != _shown:
 		_shown = state
 		_refresh()
 
 
-## Every key stays here, or Q and E would cast skills. F12 is the sound window.
+## Every key stays here, or Q and E would cast skills.
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_open() or not event is InputEventKey or event.keycode == KEY_F12:
+	if not is_open() or not event is InputEventKey:
 		return
 	get_viewport().set_input_as_handled()
 	if event.is_action_pressed("skill_q"):
@@ -85,8 +85,8 @@ func toggle() -> void:
 	Sound.play("ui_open" if is_open() else "ui_close")
 
 
-func _in_town() -> bool:
-	return get_tree().get_first_node_in_group("player").in_town()
+func _with(service: String) -> bool:
+	return Npc.is_near(get_tree(), service)
 
 
 func _show_tab(index: int) -> void:
@@ -275,8 +275,8 @@ func _fill_weapon(item: ItemData, body: VBoxContainer, buttons: HBoxContainer) -
 	body.add_child(_need("Gold", data.gold, cost.gold))
 	for id: String in cost.items:
 		body.add_child(_need(PlayerData.find_item(id).display_name, data.item_qty(id), cost.items[id]))
-	var upgrade := _button("Upgrade" if _in_town() else "Upgrade in town", GameManager.act.bind("upgrade"))
-	upgrade.disabled = not (_in_town() and ShopManager.can_upgrade())
+	var upgrade := _button("Upgrade" if _with("smith") else "Upgrade at the smith", GameManager.act.bind("upgrade"))
+	upgrade.disabled = not (_with("smith") and ShopManager.can_upgrade())
 	upgrade.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	buttons.add_child(upgrade)
 
@@ -308,7 +308,7 @@ func _fill_material(item: ItemData, body: VBoxContainer) -> void:
 		body.add_child(_line(weapon.display_name, "×%d" % weapon.materials[item.id]))
 	for i in uses:
 		body.add_child(_line("Weapon to +%d" % (i + 1), "×%d" % ShopManager.UPGRADES[i].items[item.id]))
-	_main = ["Sell all for %s gold" % UiKit.number(gold) if _in_town() else "Sell in town", _in_town(), GameManager.act.bind("sell", item.id)]
+	_main = ["Sell all for %s gold" % UiKit.number(gold) if _with("store") else "Sell at the General Store", _with("store"), GameManager.act.bind("sell", item.id)]
 
 
 # --- Pieces ---

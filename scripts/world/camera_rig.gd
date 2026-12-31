@@ -51,6 +51,8 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if Player.input_locked:  # a window is open; the wheel is not for the camera
+		return
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			zoom_in()
@@ -82,17 +84,17 @@ func _build_zoom_buttons() -> void:
 	box.anchor_right = 1.0
 	box.anchor_top = 1.0
 	box.anchor_bottom = 1.0
-	box.offset_left = -110.0
-	box.offset_right = -30.0
+	box.offset_left = -84.0
+	box.offset_right = -24.0
 	box.offset_top = -210.0
-	box.offset_bottom = -60.0
-	box.add_theme_constant_override("separation", 10)
+	box.offset_bottom = -92.0
+	box.add_theme_constant_override("separation", 6)
 	layer.add_child(box)
 	for spec in [["+", zoom_in], ["-", zoom_out]]:
 		var button := Button.new()
 		button.text = spec[0]
-		button.custom_minimum_size = Vector2(80, 70)
-		button.add_theme_font_size_override("font_size", 40)
+		button.custom_minimum_size = Vector2(60, 56)
+		button.add_theme_font_size_override("font_size", 30)
 		button.focus_mode = Control.FOCUS_NONE
 		button.pressed.connect(spec[1])
 		box.add_child(button)

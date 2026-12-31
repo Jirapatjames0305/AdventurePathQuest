@@ -113,7 +113,7 @@ void fragment() {
 		col *= 1.0 - 0.25 * smoothstep(0.82, 0.95, noise(p * 4.0));
 		lean = vec2(0.0, (grain - 0.5) * 0.5);
 	}
-	ALBEDO = col;
+	ALBEDO = col * COLOR.rgb;  // soft shadow modelled into the building
 	ROUGHNESS = rough;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n + across * lean.x + up * lean.y, 0.0)).xyz);
 }

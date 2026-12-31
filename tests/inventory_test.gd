@@ -19,6 +19,7 @@ func _ready() -> void:
 	add_child(world)
 	_page = world.get_node("Inventory")
 	var hero: Player = world.get_node("Player")
+	hero.global_position = world.get_node("TownNPCs/Mira").global_position + Vector3(0, 0.8, 2)  # who buys things
 	await _wait(0.3)
 
 	await _tap(KEY_F2)
@@ -66,10 +67,10 @@ func _ready() -> void:
 	_page._select("slime_gel")
 	await _wait(0.1)
 
-	# Nothing is sold outside the town.
-	hero.global_position = Vector3(90, 0.8, 0)
+	# Nothing is sold away from the store.
+	hero.global_position = Player.WAKE_SPAWN
 	await _wait(0.1)
-	_check(_page._main[1] == false, "selling should wait for the town")
+	_check(_page._main[1] == false, "selling should wait for the General Store")
 
 	await _tap(KEY_ESCAPE)
 	_check(not _page.is_open() and not Player.input_locked and not get_viewport().disable_3d, "Esc should close the bag and free the hero")

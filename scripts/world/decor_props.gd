@@ -20,7 +20,7 @@ static func model(parent: Node3D, name: String, at: Vector3, yaw := 0.0, size :=
 	for part in _meshes[name]:
 		var instance := MeshInstance3D.new()
 		instance.mesh = _meshes[name][part]
-		instance.material_override = _glow() if part == "glow" else _painted(cloth if part == "cloth" else Color.WHITE)
+		instance.material_override = _glow() if part == "glow" else painted(cloth if part == "cloth" else Color.WHITE)
 		instance.position = at
 		instance.rotation.y = yaw
 		instance.scale = Vector3.ONE * size
@@ -48,7 +48,7 @@ static func lamplight(parent: Node3D, at: Vector3) -> void:
 
 
 ## For models whose vertex colours are their real colours.
-static func _painted(tint: Color) -> ShaderMaterial:
+static func painted(tint: Color) -> ShaderMaterial:
 	if not _materials.has(tint):
 		var material := ShaderMaterial.new()
 		material.shader = TreeFactory.TOWN_SHADER

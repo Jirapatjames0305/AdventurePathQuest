@@ -1,35 +1,31 @@
 extends CanvasLayer
-## Bottom navbar: F1–F10 and F12 (or click) open everything that was hidden from the
-## town screen — status, bag, rest, the shops — and
-## toggle the design/HUD layers (grid, coordinates, minimap, compass).
-## Toggle buttons show as pressed while their layer is on.
+## The menu, tucked into the bottom-right corner: one button that folds out the
+## bag, the map, the party and the settings, each with a key of its own. What
+## the townspeople do (rest, shops, smith) is not here: go and see them.
+## The settings window holds the volumes and what is shown on the screen.
 
-## [key, label, action (also its icon), is_toggle]
+## [key, what it opens (also its icon), tip]
 const ITEMS := [
-	[KEY_F1, "Status", "status", true],
-	[KEY_F2, "Bag", "bag", false],
-	[KEY_F3, "Rest", "rest", false],
-	[KEY_F4, "Potions", "potion", false],
-	[KEY_F5, "Smith", "smith", false],
-	[KEY_F6, "Party", "party", false],
-	[KEY_F7, "Grid", "grid", true],
-	[KEY_F8, "Coords", "coords", true],
-	[KEY_F9, "Minimap", "minimap", true],
-	[KEY_F10, "Compass", "compass", true],
-	[KEY_F12, "Sound", "sound", false],
+	[KEY_F2, "bag", "Hero and bag"],
+	[KEY_M, "minimap", "Map"],
+	[KEY_F6, "party", "Players and party"],
+	[KEY_F12, "settings", "Settings"],
 ]
+## [name, words, shown at first] of what the settings show or hide.
+const LAYERS := [["minimap", "Small map", true], ["compass", "Compass", true], ["coords", "Coordinates", false], ["grid", "Grid on the ground", false]]
+const SIDE := 60.0
 
-## Services that need the hero inside the town wall.
-const TOWN_ONLY := ["rest", "potion", "smith"]
-
-@onready var _town_ui = get_node("../RavenfallUI")
 @onready var _inventory = get_node("../Inventory")
 @onready var _social = get_node("../SocialHud")
+@onready var _map = get_node("../WorldMap")
 @onready var _grid = get_node("../MapGrid")
 @onready var _minimap: Control = get_node("../MinimapLayer/Minimap")
 @onready var _compass: Control = get_node("../MinimapLayer/Compass")
 
 var _buttons := {}
+var _row: HBoxContainer
+var _settings: PanelContainer
+var _switches := {}
 var _toast: Label
 var _toast_time := 0.0
 
@@ -37,8 +33,9 @@ var _toast_time := 0.0
 func _ready() -> void:
 	layer = 15
 	add_to_group("toaster")
-	_build()
-	_sync()
+	_build_menu()
+	_build_settings()
+	_build_toast()
 
 
 func _process(delta: float) -> void:
@@ -48,67 +45,40 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel") and _settings.visible:
+		_run("settings")
+		get_viewport().set_input_as_handled()
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	for item in ITEMS:
 		if event.keycode == item[0]:
-			_run(item[2])
+			_run(item[1])
 			get_viewport().set_input_as_handled()
-			return
 
 
 func _run(action: String) -> void:
-	if action in TOWN_ONLY:
-		var hero: Player = get_tree().get_first_node_in_group("player")
-		if hero.fainted or not hero.in_town():
-			show_toast("Only available in town")
-			Sound.play("ui_error")
-			_sync()
-			return
 	match action:
-		"status": _town_ui.toggle_status()
-		"bag":
-			_town_ui.close_panel()
-			_inventory.toggle()
-		"potion": _toggle_panel(_town_ui.open_shop.bind("potion"))
-		"smith": _toggle_panel(_town_ui.open_shop.bind("smith"))
-		"rest":
-			_town_ui.rest()
-			show_toast("Rested")
+		"bag": _inventory.toggle()
+		"minimap": _map.toggle()
 		"party":
-			if Net.online:
-				_social.toggle_window()
-			else:
+			if not Net.online:
 				show_toast("Only available online")
-		"grid": _grid.set_grid_visible(not _grid.visible)
-		"coords": _grid.set_coords_visible(not _grid.coords_visible())
-		"minimap": _minimap.visible = not _minimap.visible
-		"compass": _compass.visible = not _compass.visible
-		"sound": Sound.toggle_window()
-	_sync()
+			elif not Player.input_locked:
+				_social.toggle_window()
+		"settings":
+			_toggle_settings()
 
 
-## Opens a town panel, or closes it if it's already open.
-func _toggle_panel(open: Callable) -> void:
-	if _town_ui.panel_visible():
-		_town_ui.close_panel()
-		Sound.play("ui_close")
-	else:
-		open.call()
-		Sound.play("ui_open")
-
-
-## Pressed state of the toggle buttons follows what's actually on screen.
-func _sync() -> void:
-	var states := {
-		"status": _town_ui.status_visible(),
-		"grid": _grid.visible,
-		"coords": _grid.coords_visible(),
-		"minimap": _minimap.visible,
-		"compass": _compass.visible,
-	}
-	for action in states:
-		_buttons[action].set_pressed_no_signal(states[action])
+## Stays shut while another window or the chat holds the hero.
+func _toggle_settings() -> void:
+	if not _settings.visible and Player.input_locked:
+		return
+	_settings.visible = not _settings.visible
+	Player.input_locked = _settings.visible
+	_switches["grid"].set_pressed_no_signal(_grid.visible)  # G turns it on too
+	if _settings.visible:
+		_social.close_window()
+	Sound.play("ui_open" if _settings.visible else "ui_close")
 
 
 func show_toast(text: String) -> void:
@@ -116,36 +86,96 @@ func show_toast(text: String) -> void:
 	_toast_time = 2.0
 
 
-func _build() -> void:
-	var bar := PanelContainer.new()
-	bar.anchor_left = 0.5
-	bar.anchor_right = 0.5
-	bar.anchor_top = 1.0
-	bar.anchor_bottom = 1.0
-	bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	bar.offset_bottom = -14
-	add_child(bar)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	bar.add_child(row)
+func _show_layer(name: String, on: bool) -> void:
+	match name:
+		"minimap": _minimap.visible = on
+		"compass": _compass.visible = on
+		"coords": _grid.set_coords_visible(on)
+		"grid": _grid.set_grid_visible(on)
+
+
+# --- UI building ---
+
+func _build_menu() -> void:
+	var line := HBoxContainer.new()
+	line.anchor_left = 1.0
+	line.anchor_right = 1.0
+	line.anchor_top = 1.0
+	line.anchor_bottom = 1.0
+	line.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	line.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	line.offset_right = -24
+	line.offset_bottom = -20
+	line.add_theme_constant_override("separation", 8)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(line)
+	_row = HBoxContainer.new()
+	_row.add_theme_constant_override("separation", 8)
+	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_row.hide()
+	line.add_child(_row)
 	for item in ITEMS:
-		var button := Button.new()
-		button.text = item[1]
-		button.icon = UiKit.icon(item[2])
-		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		button.add_theme_constant_override("icon_max_width", 28)
-		button.toggle_mode = item[3]
-		button.focus_mode = Control.FOCUS_NONE
-		button.custom_minimum_size = Vector2(102, 70)
-		button.add_theme_font_size_override("font_size", 15)
+		var button := _button(item[1], item[2])
 		var key := UiKit.key_cap(OS.get_keycode_string(item[0]), 11)
-		key.position = Vector2(9, 7)
+		key.position = Vector2(-4, -5)
 		button.add_child(key)
-		button.pressed.connect(_run.bind(item[2]))
-		row.add_child(button)
-		_buttons[item[2]] = button
+		button.pressed.connect(_run.bind(item[1]))
+		_row.add_child(button)
+		_buttons[item[1]] = button
+	var menu := _button("menu", "Menu")
+	menu.toggle_mode = true
+	menu.toggled.connect(func(open: bool) -> void: _row.visible = open)
+	line.add_child(menu)
+	_buttons["menu"] = menu
+
+
+func _button(picture: String, tip: String) -> Button:
+	var button := Button.new()
+	button.icon = UiKit.icon(picture)
+	button.tooltip_text = tip
+	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button.add_theme_constant_override("icon_max_width", 30)
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size = Vector2(SIDE, SIDE)
+	return button
+
+
+func _build_settings() -> void:
+	_settings = PanelContainer.new()
+	_settings.set_anchors_preset(Control.PRESET_CENTER)
+	_settings.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_settings.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_settings.hide()
+	add_child(_settings)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	_settings.add_child(box)
+	box.add_child(UiKit.label("Settings", 30, UiKit.TEXT, HORIZONTAL_ALIGNMENT_CENTER))
+	box.add_child(UiKit.label("Sound", 20, UiKit.GOLD))
+	Sound.add_volumes(box)
+	box.add_child(UiKit.label("On the screen", 20, UiKit.GOLD))
+	var saved := ConfigFile.new()
+	saved.load(Sound.SETTINGS)  # not there until something is changed
+	for spec in LAYERS:
+		var name: String = spec[0]
+		var check := CheckButton.new()
+		check.text = spec[1]
+		check.focus_mode = Control.FOCUS_NONE
+		check.button_pressed = saved.get_value("screen", name, spec[2])
+		_show_layer(name, check.button_pressed)
+		check.toggled.connect(func(on: bool) -> void:
+			_show_layer(name, on)
+			Sound.save_setting("screen", name, on))
+		box.add_child(check)
+		_switches[name] = check
+	var close := Button.new()
+	close.text = "Close  [F12 / Esc]"
+	close.focus_mode = Control.FOCUS_NONE
+	close.pressed.connect(_run.bind("settings"))
+	box.add_child(close)
+
+
+func _build_toast() -> void:
 	_toast = Label.new()
 	_toast.add_theme_font_size_override("font_size", 26)
 	_toast.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -157,6 +187,6 @@ func _build() -> void:
 	_toast.anchor_bottom = 1.0
 	_toast.offset_left = -300
 	_toast.offset_right = 300
-	_toast.offset_top = -275  # above the skills
+	_toast.offset_top = -235  # above the skills and the prompt
 	_toast.modulate.a = 0.0
 	add_child(_toast)

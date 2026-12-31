@@ -6,13 +6,16 @@ extends Node3D
 ## and the gate. Runs deferred so everything it avoids is already built.
 ## Positions are world space (this node sits at the origin, unrotated).
 
-const COUNT := 70
+const COUNT := 48
+## Small trees between the shops of the avenue, as (x, z).
+const AVENUE := [Vector2(32.4, -5.8), Vector2(48.6, -6.5)]
 const SPACING := 5.5
 ## Keep this far inside the wall line.
 const WALL_INSET := 4.5
 ## Clear space around roads and around building footprints.
 const ROAD_CLEARANCE := 1.8
 const BUILDING_CLEARANCE := 2.0
+const GREEN_CLEARANCE := 2.0
 const SEED := 7070
 
 var _rng := RandomNumberGenerator.new()
@@ -35,13 +38,16 @@ func _scatter() -> void:
 	var factory := TreeFactory.new()
 	factory.shader = TreeFactory.TOWN_SHADER
 	var placed: Array[Vector3] = []
+	for spot in AVENUE:
+		placed.append(Vector3(spot.x, 0, spot.y))
+		trees.append([placed[-1], factory.random_tree(self, body, placed[-1], _rng, 0.6, 0.75)])
 	var tries := 0
 	while placed.size() < COUNT and tries < 6000:
 		tries += 1
 		var at := Vector3(_rng.randf_range(area.position.x, area.end.x), 0.0, _rng.randf_range(area.position.y, area.end.y))
 		if RoadKerbs.is_paved(get_tree(), at, null, ROAD_CLEARANCE):
 			continue
-		if _in_footprint(at, footprints):
+		if _in_footprint(at, footprints) or TownGreens.covers(at, GREEN_CLEARANCE):
 			continue
 		var in_park := false
 		for park in parks:

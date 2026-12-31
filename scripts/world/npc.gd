@@ -13,7 +13,7 @@ const TURN_SPEED := 6.0
 var look := Look.DEFAULT
 @export var display_name := "Villager"
 @export var role := ""
-## What pressing F opens: "quests", "store", "magic" or "smith" (see NpcInteraction).
+## What pressing F opens: "quests", "store", "magic", "smith" or "rest" (see NpcInteraction).
 @export var service := "store"
 @export var marker_color := Color(0.95, 0.78, 0.3)
 ## Direction the NPC faces when the hero isn't near (radians around Y).
@@ -45,6 +45,12 @@ func _ready() -> void:
 	body.add_child(shape)
 	add_child(body)
 	_player = get_tree().get_first_node_in_group("player")
+
+
+## Whether the hero stands with the one who offers `service_name`.
+static func is_near(tree: SceneTree, service_name: String) -> bool:
+	var hero: Node3D = tree.get_first_node_in_group("player")
+	return tree.get_nodes_in_group("npc").any(func(npc: Npc) -> bool: return npc.service == service_name and npc.global_position.distance_to(hero.global_position) < TALK_RANGE)
 
 
 func _process(delta: float) -> void:

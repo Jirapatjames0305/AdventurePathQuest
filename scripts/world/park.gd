@@ -14,14 +14,14 @@ const LOOP_RADII := Vector2(15.0, 11.0)
 const POND_RADII := Vector2(9.0, 6.0)
 const PATH_WIDTH := 2.8
 ## Footpaths besides the loop, in local coords (straight segments, square corners).
-## The first joins the plaza square's edge.
+## The first joins the plaza square, the second the High Street.
 const PATHS := [
 	[Vector3(-18, 0, 24), Vector3(-18, 0, 0), Vector3(-15, 0, 0)],
-	[Vector3(15, 0, 0), Vector3(28, 0, 0)],
+	[Vector3(15, 0, 0), Vector3(26, 0, 0), Vector3(26, 0, 40)],
 ]
-## World-space boxes (x, z min/max) kept clear of trees: plaza square, church,
+## World-space boxes (x, z min/max) kept clear of trees: plaza square, church, the avenue's shops,
 ## and everything beyond the town wall behind the church (z < -53).
-const KEEP_CLEAR := [Rect2(-17, -17, 34, 34), Rect2(-8, -48, 12, 28), Rect2(-200, -400, 400, 347)]
+const KEEP_CLEAR := [Rect2(-17, -17, 34, 34), Rect2(-7, -52, 14, 36), Rect2(16, -20, 36, 19), Rect2(-200, -400, 400, 347)]
 const SEED := 4242
 
 const STONE := Color(0.7, 0.68, 0.63)

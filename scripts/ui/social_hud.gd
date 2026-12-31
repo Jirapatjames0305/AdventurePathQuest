@@ -154,6 +154,10 @@ func toggle_window() -> void:
 	_listed = ""
 
 
+func close_window() -> void:
+	_window.hide()
+
+
 ## Rebuilt only when someone comes or goes, so a click is never lost.
 func _refresh_window() -> void:
 	var me := multiplayer.get_unique_id()

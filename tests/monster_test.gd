@@ -105,15 +105,18 @@ func _ready() -> void:
 	later.level = 20
 	_check(later.exp_to_next() == 4000, "Lv. 20 should need twice as much as its level")
 
-	# F3 rests and F4 / F5 open the shops in town only.
+	# A bed is at the inn only: F does nothing in the wild, and opens it beside Tilda.
 	data.hp = 50
-	world.get_node("NavBar")._run("rest")
-	world.get_node("NavBar")._run("potion")
-	_check(data.hp == 50 and not world.get_node("RavenfallUI").panel_visible(), "rest and shops should not work in the wild")
+	var talk = world.get_node("NpcInteraction")
+	_check(talk._find_nearest() == null, "nobody should offer rest in the wild")
+	hero.global_position = world.get_node("TownNPCs/Tilda").global_position + Vector3(2, 0.8, 0)
+	_check(talk._find_nearest().service == "rest", "Tilda should be there to talk to")
+	talk._open(talk._find_nearest())
+	var bed: Button = talk._dialog_list.find_children("*", "Button", true, false)[0]
+	bed.pressed.emit()
+	talk._close()
+	_check(data.hp == data.max_hp, "a bed at the inn should bring back all HP")
 	hero.global_position = Player.WAKE_SPAWN
-	world.get_node("NavBar")._run("rest")
-	world.get_node("NavBar")._run("potion")
-	_check(data.hp == data.max_hp and world.get_node("RavenfallUI").panel_visible(), "rest and shops should work in town")
 
 	# At 0 HP the hero faints and wakes in town with 1 HP.
 	hero.take_hit(999)

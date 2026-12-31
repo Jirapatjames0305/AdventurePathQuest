@@ -115,7 +115,7 @@ All numbers are starting values to tune by playtesting.
 | R | Bosses, elites, big groups | 30 s | Lv.22 |
 
 - Cooldowns only, no MP. Farming without skills must work, just slower.
-- **Built 2026-12-28** with one set for all heroes; **each class got its own set 2026-12-29**. `scripts/player/skills.gd` holds the numbers, `player.gd` plays them, `hero_hud.gd` shows them above the navbar. Tests: `tests/skill_test.tscn`, `tests/net_zone_test.tscn`.
+- **Built 2026-12-28** with one set for all heroes; **each class got its own set 2026-12-29**. `scripts/player/skills.gd` holds the numbers, `player.gd` plays them, `hero_hud.gd` shows them at the bottom of the screen. Tests: `tests/skill_test.tscn`, `tests/net_zone_test.tscn`.
 
 Damage is in normal hits; all are starting values.
 
@@ -188,7 +188,7 @@ Damage is in normal hits; all are starting values.
 - **Kill:** gold, EXP, Power (50% of the monster's, first kill of each kind only; from a monster more than 5 levels above the hero it waits and comes with the level that closes the gap) and guild quest progress, through `GameManager.apply_victory_rewards`. Floating text over the hero, plus the level-up burst.
 - **Respawn:** a common monster returns to its spot 20–30 s after dying. The boss never comes back.
 - **HUD:** an EXP bar under the HP bar.
-- **Rest (F3) and the shops (F4, F5)** work only inside the town wall.
+- **Rest, shops and upgrades** are had only from the townspeople (since 2026-12-31; before that also from the menu): Tilda at the inn, Mira, Elowen and Borin. The server allows them only inside the town wall.
 - **Why Power is once per kind:** with respawns it would grow without limit and make levels and weapons pointless.
 
 ### Boss and treasure (OW5, built 2026-12-28)
@@ -221,7 +221,7 @@ Every monster drops a material; its data file lists them as `drops = {id: chance
 
 - **Straight into the bag**, like gold and EXP; the piece hops up beside the hero to show it. Nothing lies on the ground, so there is nothing to grab from others.
 - **Everyone rolls for themselves**, and the chance follows the damage share: half the damage, half the chance. A party divides it like gold, so a group finds as much in total as one hero would.
-- **Selling:** all but the epic ones at once at the General Store, or one kind from the inventory (F2) in town, with a click only, never a key. No shop sells materials.
+- **Selling:** all but the epic ones at once at the General Store, or one kind from the inventory (F2) while standing with Mira, with a click only, never a key. The inventory upgrades a weapon only beside Borin. No shop sells materials.
 - **Inventory (F2), built 2026-12-31:** a page over the whole screen, `scripts/ui/inventory.gd`, test `tests/inventory_test.tscn`. Left the hero with weapon and stats, middle the items as tiles, right the chosen item next to the equipped one. Q and E turn the tabs, F equips or drinks, Esc closes. The colour of a tile is the item's rarity (`ItemData.rarity`: common, rare, epic, legendary), which has no effect on play so far. The hero can't move and the world isn't drawn meanwhile, but it goes on: monsters still hit.
 - **Offline hunting** brings the average number for the kills it pays, rounded down: 8 hours of wolves at Lv. 9 are 7 pelts.
 
@@ -241,7 +241,7 @@ Every monster drops a material; its data file lists them as `drops = {id: chance
 
 ### Weapon upgrades (built 2026-12-29)
 
-Borin the smith (or F5) upgrades the equipped weapon with materials and gold, up to +10. Rules and prices: `ShopManager.UPGRADES`; tests: `tests/loop_test.tscn`, `tests/save_test.tscn`, `tests/net_zone_test.tscn`. All numbers are starting values.
+Borin the smith upgrades the equipped weapon with materials and gold, up to +10. Rules and prices: `ShopManager.UPGRADES`; tests: `tests/loop_test.tscn`, `tests/save_test.tscn`, `tests/net_zone_test.tscn`. All numbers are starting values.
 
 - **Each upgrade gives +8 ATK and always succeeds.** No chance of failing or breaking: the cost is the hunt, not luck.
 - **Each step needs the next monster's material**, so upgrades lead through Blackwood and the caves to the Crystal Golem.
@@ -437,10 +437,29 @@ The text sits on a dark plate so it reads on grass, dirt and shade, and the symb
 
 ### Open questions
 
-- Is a **fast-travel / overview** map (e.g. on M) wanted later? The painted one was removed in OW6 because it only led to the old scenes; it is in git history (`scripts/world/world_map.gd`).
+- Should the big map (M, [below](#menu-and-big-map-2026-12-31)) also offer **fast travel** later?
 - Hero attack style per class (Knight melee arc, Mage projectile…) or one melee attack for all for now?
 
 ---
+
+## Menu and big map (2026-12-31)
+
+- **Menu:** one button in the bottom-right corner folds out Bag (F2), Map (M), Party (F6) and Settings (F12). `scripts/ui/nav_bar.gd`.
+- **Settings:** volumes, and what the screen shows: small map, compass, coordinates, grid. Remembered on this computer (`user://settings.cfg`).
+- **Big map:** M, the menu, or a click on the small map. Three sheets: the place the hero is in (drawn from the live scene, so it is always right), the continent and the world (painted, `assets/source/make_maps.py`). The wheel zooms through all three, dragging moves. Lands not yet in the game say so. `scripts/ui/world_map.gd`.
+- One window at a time: each holds the hero still and stays shut while another is open.
+- Test: `tests/town_test.tscn`.
+
+## Ravenfall's plan (2026-12-31)
+
+All streets and buildings are data in `scripts/world/town_layout.gd`; the townspeople in `town_npcs.gd`. Reviewed by an agent before the buildings were detailed.
+
+- **Axis:** gate, High Street, fountain, guild hall at the head.
+- **Shops** on High Street, first thing a newcomer passes: General Store, then Magic Shop.
+- **Smith Lane** (left of the plaza): smithy and inn. **Church court** and the park on the right. Homes in the south and the Old Quarter.
+- **The plaza is for players:** it stays as it was, and the townspeople moved to their own doors so that players can sell things there once that is built.
+- Fronts face +x or +z, the sides the camera sees. The test checks that no building stands on a street or in another and that everybody can be walked to.
+- **Buildings** are modelled in Blender from shared pieces (`assets/source/town_kit.py`) and get their surfaces in the game (`scripts/world/building_model.gd`).
 
 ## Ravenfall city spec
 
@@ -527,7 +546,7 @@ Code: `scripts/systems/sound.gd` (autoload `Sound`). Files: [assets.md](assets.m
 - **Music follows the hero:** start screen and town, forest, caves, a boss fight (a hurt boss within 25 m), and a fanfare when the boss falls. It fades over 1.5 s.
 - **World sounds** (blows, skills, steps, monsters, other players) come from where they happen, fade with distance and stop at 28 m. The hero is the listener, not the camera. The same sound within 50 ms plays once, so a skill that hits five monsters is one blow.
 - **Hero and menu sounds** (hurt, level-up, coins, potion, quests, buttons) are the same everywhere. For menu actions `GameManager.perform()` names the sound, so online it plays only when the server has agreed.
-- **Volume:** F12, or the button on the start screen: music and effects apart, remembered on this computer. Not F11, which macOS uses to show the desktop.
+- **Volume:** in the settings (F12), or the button on the start screen: music and effects apart, remembered on this computer. Not F11, which macOS uses to show the desktop.
 - The server plays nothing.
 
 New sound: put `<name>.ogg` in `audio/sfx/` and call `Sound.play("<name>")` or `Sound.play_at("<name>", position)`. `tests/sound_test.tscn` fails if a file is missing.
@@ -571,7 +590,7 @@ The weapon in the hero's hand follows the one worn. The beginner, common and rar
    - The creation screen asks for the look and the first weapon. The hero holds the beginner weapon that is equipped, for other players too.
    - `ItemData.pace`: a normal swing takes this many times as long and does this many times the damage (knife 0.8, sword 1, club 1.3), so the three do about the same per second. Skills don't change with it.
    - Beginner weapons cost 5 gold, can't be upgraded and only a Beginner can wear them; a Beginner can wear nothing else.
-   - The job is chosen at Captain Aldric by the fountain, after a warning that it is for good.
+   - The job is chosen at Captain Aldric before the guild hall, after a warning that it is for good.
    - At Lv. 80 EXP stops at 0. Online the server decides on the weapon, the job and the level; clients need the same protocol.
 2. ✅ CL2 (2026-12-31): the five common weapons, weapon kinds per job, the weapon in the hand.
    - Iron Sword (Knight), Oak Staff (Mage), Twin Knives (Rogue), Hunter's Axe (Barbarian), Ash Bow (Archer): ATK 30, a gift with the job, 10 gold at the smith, who shows each job only its own.

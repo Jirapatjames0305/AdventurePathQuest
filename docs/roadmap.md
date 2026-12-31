@@ -53,7 +53,7 @@ fights monsters in real time where they stand. Full spec and the OW1–OW6 plan:
 - [x] OW1 Seamless world (town → road → Blackwood in one scene, 10 monster types in camps)
 - [x] OW2 Hero combat (attack, dodge, HP HUD, potion hotkey) — 2026-12-28
 - [x] OW3 Monster AI (wander, aggro, chase, telegraphed attack, leash, HP bars, death; hero faints and wakes in town) — 2026-12-28
-- [x] OW4 Rewards and respawn; rest and shops (F3–F5) only in town — 2026-12-28
+- [x] OW4 Rewards and respawn; rest and shops only in town — 2026-12-28
 - [x] OW5 Boss lair and world treasure — 2026-12-28
 - [x] OW6 Remove the old turn-based / node-map code, update tests — 2026-12-28
 
@@ -110,6 +110,13 @@ all tests. Not planned: outdoor light shafts, motion blur, realism.
 - [x] Inventory page (F2): hero, weapon and stats; tiles with tabs, search and sort; the chosen item compared with the weapon in hand; equip, use, upgrade and sell
 - [x] Our own icons instead of emoji everywhere: menus, skills, shops, quests, start screens
 - [x] Item icons drawn anew; rarity (common, rare, epic, legendary) colours the card of an item and does nothing else yet
+
+### Menu, big map and a new Ravenfall — 2026-12-31
+
+- [x] Menu folded into the bottom-right corner; one settings window; rest, shops and upgrades only from the townspeople
+- [x] Big map (M): place, continent, world ([design](game_design.md#menu-and-big-map-2026-12-31))
+- [x] New plan of the capital, plaza unchanged, reviewed by an agent ([design](game_design.md#ravenfalls-plan-2026-12-31))
+- [x] Buildings modelled anew in Blender
 
 ### Planned, not started
 

@@ -52,8 +52,11 @@ func _collect() -> void:
 		_occluders.append({"meshes": meshes, "alpha": 0.0, "whole": _part(bounds), "parts": parts})
 
 
-## Every corner of a mesh once: its outline needs no more.
+## Every corner of a mesh once: its outline needs no more, and of a detailed
+## model only the hull, as all of them are projected each frame.
 static func _corners(mesh: Mesh) -> PackedVector3Array:
+	if mesh is ArrayMesh:
+		return mesh.create_convex_shape(true, false).points
 	var seen := {}
 	for surface in MeshMerger.surfaces(mesh):
 		for point in surface[Mesh.ARRAY_VERTEX]:

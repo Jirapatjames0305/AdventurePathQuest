@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## Sound — autoload singleton. Sound effects, music and ambience, and the
-## volume window (F12, saved in user://settings.cfg). The music follows what is
+## volume window of the start screen (saved in user://settings.cfg; in the game
+## the sliders are in the settings, see NavBar). The music follows what is
 ## going on: start screen and town, forest, caves, coast, boss fight, boss defeated.
 ## Files are in audio/, see docs/assets.md. Silent on the server.
 
@@ -52,11 +53,6 @@ func _ready() -> void:
 	timer.timeout.connect(_follow)
 	add_child(timer)
 	timer.start(0.5)
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if _window and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F12:
-		toggle_window()
 
 
 # --- Effects ---
@@ -187,6 +183,16 @@ func _build_window() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
 	_window.add_child(box)
+	add_volumes(box)
+	var close := Button.new()
+	close.text = "Close"
+	close.focus_mode = Control.FOCUS_NONE
+	close.pressed.connect(toggle_window)
+	box.add_child(close)
+
+
+## A slider each for the music and the effects.
+func add_volumes(box: VBoxContainer) -> void:
 	var settings := ConfigFile.new()
 	settings.load(SETTINGS)  # not there until a volume is changed
 	for spec in [["Music", 0.5], ["Effects", 0.7]]:
@@ -202,26 +208,24 @@ func _build_window() -> void:
 		slider.step = 0.05
 		slider.custom_minimum_size = Vector2(300, 36)
 		slider.focus_mode = Control.FOCUS_NONE
+		slider.scrollable = false
+		slider.visibility_changed.connect(func() -> void: slider.set_value_no_signal(AudioServer.get_bus_volume_linear(AudioServer.get_bus_index(bus))))
 		slider.value = settings.get_value("volume", bus, spec[1])
 		_set_volume(bus, slider.value)
 		slider.value_changed.connect(func(value: float) -> void: _set_volume(bus, value))
-		slider.drag_ended.connect(func(_changed: bool) -> void: _save(bus, slider.value))
+		slider.drag_ended.connect(func(_changed: bool) -> void:
+			save_setting("volume", bus, slider.value)
+			if bus == "Effects":
+				play("hit"))
 		row.add_child(slider)
-	var close := Button.new()
-	close.text = "Close  [F12]"
-	close.focus_mode = Control.FOCUS_NONE
-	close.pressed.connect(toggle_window)
-	box.add_child(close)
 
 
 func _set_volume(bus: String, value: float) -> void:
 	AudioServer.set_bus_volume_linear(AudioServer.get_bus_index(bus), value)
 
 
-func _save(bus: String, value: float) -> void:
+func save_setting(section: String, key: String, value: Variant) -> void:
 	var settings := ConfigFile.new()
 	settings.load(SETTINGS)
-	settings.set_value("volume", bus, value)
+	settings.set_value(section, key, value)
 	settings.save(SETTINGS)
-	if bus == "Effects":
-		play("hit")

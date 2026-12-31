@@ -39,7 +39,7 @@ func _ready() -> void:
 	_check(hero._swing_left > 0.0, "left click should start a swing")
 	_click(Vector2(960, 540), false)
 	await _wait(1.0)
-	var button: Button = world.get_node("NavBar")._buttons["compass"]
+	var button: Button = world.get_node("NavBar")._buttons["menu"]
 	_click(button.get_global_rect().get_center(), true)
 	await _wait(0.05)
 	_check(hero._swing_left <= 0.0, "clicking a button should not swing")

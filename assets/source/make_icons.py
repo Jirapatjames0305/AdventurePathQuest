@@ -41,6 +41,8 @@ UI = {
     "minimap": line("M9 16L24 10L40 16L55 10V48L40 54L24 48L9 54Z") + line("M24 10V48M40 16V54", 4),
     "compass": ring(32, 32, 23) + solid("M43 21L36 36L21 43L28 28Z"),
     "sound": solid("M10 25H20L33 13V51L20 39H10Z") + line("M41 24A11 11 0 0 1 41 40") + line("M47 15A23 23 0 0 1 47 49"),
+    "menu": line("M12 18H52M12 32H52M12 46H52", 7),
+    "settings": ring(32, 32, 13, 7) + "".join(turn(a, line("M32 6V13", 9)) for a in range(0, 360, 45)),
     "quest": line("M18 10H46A6 6 0 0 1 52 16V20H42") + line("M42 16V48A6 6 0 0 1 36 54H14A6 6 0 0 1 9 47H31") + line("M18 10A6 6 0 0 0 14 16V46") + line("M22 24H34M22 34H34", 4),
     "moon": solid("M40 8A25 25 0 1 0 56 42A21 21 0 0 1 40 8Z"),
     "crown": solid("M9 20L21 32L32 13L43 32L55 20L50 46H14Z") + line("M15 53H49"),

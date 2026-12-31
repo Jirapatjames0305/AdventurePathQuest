@@ -76,8 +76,10 @@ func _process(delta: float) -> void:
 		stage.rotation.y += Input.get_axis("move_left", "move_right") * TURN_SPEED * delta
 
 
-## Dragging turns the hero, the wheel looks closer.
+## F12 opens the volumes. Dragging turns the hero, the wheel looks closer.
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F12:
+		Sound.toggle_window()
 	if _step == Step.START:
 		return
 	if event is InputEventMouseButton:

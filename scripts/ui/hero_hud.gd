@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## Hero HUD. Bottom-left: level, HP bar, EXP bar and the potion hotkey (1).
-## Above the navbar: the skills (Q, E, R) with their cooldowns.
+## Bottom middle: the skills (Q, E, R) with their cooldowns.
 
 var _level: Label
 var _bar: ProgressBar
@@ -11,7 +11,6 @@ var _skill_row: HBoxContainer
 var _slots := {}  # skill id -> {icon, shade, text}
 var _level_seen: int = GameManager.player_data.level
 
-@onready var _town_ui = get_node("../RavenfallUI")
 @onready var _npc_window = get_node("../NpcInteraction")
 
 
@@ -22,8 +21,11 @@ func _ready() -> void:
 	GameManager.player_changed.connect(_on_player_changed)
 
 
-## A new job brings new skills.
-func _on_player_changed(_result: Dictionary) -> void:
+## A new job brings new skills; a rest or a potion glows.
+func _on_player_changed(result: Dictionary) -> void:
+	var hero: Node3D = get_tree().get_first_node_in_group("player")
+	if hero and result.get("healed", false):
+		Vfx.heal_glow(hero.get_parent(), hero.global_position - Vector3(0, 0.8, 0))
 	if _slots.keys() != Skills.OF[GameManager.player_data.character_id]:
 		_skill_row.queue_free()
 		_slots.clear()
@@ -68,7 +70,7 @@ func _update_slot(id: String, level: int) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("use_potion") and not Player.input_locked:
-		_town_ui.quick_potion()
+		GameManager.act("drink")
 
 
 func _build_skills() -> void:
@@ -80,7 +82,7 @@ func _build_skills() -> void:
 	row.anchor_bottom = 1.0
 	row.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	row.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	row.offset_bottom = -132
+	row.offset_bottom = -20
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(row)
 	_skill_row = row

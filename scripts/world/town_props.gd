@@ -12,20 +12,20 @@ const TREE_CLEARANCE := 1.3
 ## on the edge of the square and facing the fountain.
 const RESTS := [
 	[Vector3(14.4, 0, -8.0), -PI / 2.0], [Vector3(14.4, 0, 7.6), -PI / 2.0], [Vector3(-14.4, 0, -8.2), PI / 2.0], [Vector3(-14.4, 0, 8.6), PI / 2.0],
-	[Vector3(-7.4, 0, -14.4), 0.0], [Vector3(4.4, 0, -14.4), 0.0], [Vector3(-5.6, 0, 14.4), PI], [Vector3(10.4, 0, 14.4), PI],
+	[Vector3(-7.4, 0, -14.4), 0.0], [Vector3(6.1, 0, -14.4), 0.0], [Vector3(-5.6, 0, 14.4), PI], [Vector3(10.6, 0, 14.4), PI],
 ]
 ## [model, place, turn, half size of its collider]
 const THINGS := [
-	["signpost", Vector3(18.2, 0, 4.0), PI / 4.0, Vector3(0.3, 1.2, 0.3)],
-	["signpost", Vector3(-17.8, 0, 3.4), PI / 4.0, Vector3(0.3, 1.2, 0.3)],
-	["barrels", Vector3(55.5, 0, 5.2), 2.6, Vector3(0.85, 0.5, 0.85)],
-	["crates", Vector3(55.0, 0, -5.0), 0.5, Vector3(0.9, 0.6, 0.8)],
+	["signpost", Vector3(18.2, 0, 5.0), PI / 4.0, Vector3(0.3, 1.2, 0.3)],
+	["signpost", Vector3(-17.6, 0, 8.6), PI / 4.0, Vector3(0.3, 1.2, 0.3)],
+	["barrels", Vector3(51.0, 0, 5.4), 2.6, Vector3(0.85, 0.5, 0.85)],
+	["crates", Vector3(58.4, 0, -5.4), 0.5, Vector3(0.9, 0.6, 0.8)],
 	["cart", Vector3(46.5, 0, 4.9), 1.2, Vector3(0.8, 0.6, 1.3)],
-	["cart", Vector3(-31.0, 0, 25.2), 1.9, Vector3(0.8, 0.6, 1.3)],
-	["crates", Vector3(-25.2, 0, 24.6), PI, Vector3(0.9, 0.6, 0.8)],
-	["barrels", Vector3(-10.8, 0, 26.0), 0.4, Vector3(0.85, 0.5, 0.85)],
-	["crates", Vector3(6.6, 0, 31.5), -0.8, Vector3(0.9, 0.6, 0.8)],
-	["barrels", Vector3(-22.0, 0, -15.4), 0.7, Vector3(0.85, 0.5, 0.85)],
+	["cart", Vector3(-24.4, 0, 10.4), 1.9, Vector3(0.8, 0.6, 1.3)],
+	["crates", Vector3(-24.4, 0, 23.6), PI, Vector3(0.9, 0.6, 0.8)],
+	["barrels", Vector3(0.6, 0, 24.0), 0.4, Vector3(0.85, 0.5, 0.85)],
+	["crates", Vector3(-44.4, 0, 41.0), -0.8, Vector3(0.9, 0.6, 0.8)],
+	["barrels", Vector3(-24.4, 0, 38.0), 0.7, Vector3(0.85, 0.5, 0.85)],
 ]
 
 var _body := StaticBody3D.new()
@@ -39,6 +39,7 @@ func _ready() -> void:
 
 func _furnish() -> void:
 	_footprints = TownTrees.building_footprints(get_tree(), 0.5)
+	_footprints.append_array(TownGreens.footprints())
 	for rest in RESTS:
 		var turn := Basis(Vector3.UP, rest[1])
 		_put("bench", rest[0] + turn * Vector3(-1.2, 0, 0), rest[1], Vector3(1.0, 0.5, 0.35))
@@ -73,7 +74,7 @@ func _light_street(road: StonePath, from: Vector3, to: Vector3) -> void:
 
 
 func _is_free(at: Vector3) -> bool:
-	if RoadKerbs.is_paved(get_tree(), at, null, 0.7) or _in_building(Vector2(at.x, at.z)):
+	if RoadKerbs.is_paved(get_tree(), at, null, 0.7) or _in_building(Vector2(at.x, at.z)) or TownGreens.covers(at, 0.5):
 		return false
 	for source in get_tree().get_nodes_in_group("tree_source"):
 		for tree in source.trees:

@@ -1,7 +1,7 @@
 extends CanvasLayer
 ## Talk to NPCs and open chests: when the hero is within INTERACT_RANGE of an NPC, a prompt
 ## shows "[F] Name — Role". Pressing F opens that NPC's window — a shop
-## (general store / weapon upgrades / magic shop) or the guild quest board.
+## (general store / weapon upgrades / magic shop), the guild quest board or the inn.
 ## While a window is open the hero can't move; F, Esc or Close shut it.
 
 const INTERACT_RANGE := 3.0
@@ -50,6 +50,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("interact"):
 		if _open_npc:
 			_close()
+		elif Player.input_locked:  # another window is open
+			return
 		elif _nearest:
 			_open(_nearest)
 		elif _chest:
@@ -123,6 +125,10 @@ func _refresh() -> void:
 		_fill_quests()
 		if Net.online:
 			_fill_hunting()
+	elif _open_npc.service == "rest":
+		var tired := player.hp < player.max_hp
+		_dialog_list.add_child(UiKit.row(UiKit.picture_card(UiKit.icon("rest"), UiKit.RARITY_COLOURS.rare, 60), "A bed for the night",
+			["Brings back all your HP   ·   free for adventurers" if tired else "You are well rested."], "Rest", tired, GameManager.act.bind("rest")))
 	else:
 		_fill_shop(SHOPS[_open_npc.service])
 		if _open_npc.service == "store":
@@ -259,7 +265,7 @@ func _build_prompt() -> void:
 	_prompt.anchor_bottom = 1.0
 	_prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_prompt.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_prompt.offset_bottom = -245
+	_prompt.offset_bottom = -120
 	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_prompt)
 	var row := HBoxContainer.new()
