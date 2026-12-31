@@ -7,10 +7,15 @@ const LEVEL_UP_POWER := 10
 const LEVEL_UP_SPEED := 2
 ## Damage per hit = attack power × 10%.
 const DAMAGE_FACTOR := 0.1
+const MAX_LEVEL := 80
+## From here on a beginner may choose a job.
+const JOB_LEVEL := 10
+## What the hero gets with the job.
+const JOB_GIFT := "rusty_sword"
 const NUMBERS := ["level", "experience", "power", "hp", "max_hp", "speed", "gold"]
 const ITEM_FOLDERS := ["res://data/items/", "res://data/equipment/"]
 
-## CharacterModel id chosen on the character select screen.
+## CharacterModel id: "beginner", or the job chosen later.
 @export var character_id: String = "knight"
 ## Face, hair and colours, see Look.
 @export var look := Look.DEFAULT.duplicate()
@@ -36,6 +41,34 @@ var opened_chests: Dictionary = {}
 var quests: Dictionary = {}
 ## The monster (display_name) to hunt while logged out, or "".
 var hunting := ""
+
+
+## A new hero without a job, holding one of ShopManager's beginner weapons.
+static func beginner(weapon: String, new_look: Dictionary) -> PlayerData:
+	var data := PlayerData.new()
+	data.character_id = "beginner"
+	data.look = new_look
+	data.add_item(find_item(weapon))
+	data.equip_weapon(find_item(weapon))
+	return data
+
+
+func may_choose_job() -> bool:
+	return character_id == "beginner" and level >= JOB_LEVEL
+
+
+## For good. The beginner's weapon stays in the bag.
+func take_job(job: String) -> void:
+	character_id = job
+	var gift := find_item(JOB_GIFT)
+	add_item(gift)
+	equip_weapon(gift)
+
+
+## The CharacterModel outfit that goes with the equipment, or "" for the job's own.
+func outfit() -> String:
+	var weapon := equipped_weapon()
+	return weapon.id if weapon and weapon.beginner else ""
 
 
 ## Everything worth keeping, as plain values for the save file, the database
@@ -115,7 +148,13 @@ func hit_damage() -> int:
 
 ## Seconds per swing: higher Speed swings faster (0.7 s at Speed 50).
 func swing_time() -> float:
-	return clampf(35.0 / speed, 0.35, 1.0)
+	return clampf(35.0 / speed, 0.35, 1.0) * pace()
+
+
+## See ItemData.pace.
+func pace() -> float:
+	var weapon := equipped_weapon()
+	return weapon.pace if weapon else 1.0
 
 
 func exp_to_next() -> int:
@@ -126,7 +165,7 @@ func exp_to_next() -> int:
 func gain_exp(amount: int) -> int:
 	experience += amount
 	var level_ups := 0
-	while experience >= exp_to_next():
+	while level < MAX_LEVEL and experience >= exp_to_next():
 		experience -= exp_to_next()
 		level += 1
 		level_ups += 1
@@ -134,6 +173,8 @@ func gain_exp(amount: int) -> int:
 		power += LEVEL_UP_POWER
 		speed += LEVEL_UP_SPEED
 		hp = max_hp
+	if level == MAX_LEVEL:
+		experience = 0
 	return level_ups
 
 
@@ -192,8 +233,12 @@ func use_best_potion() -> bool:
 
 # --- Equipment ---
 
+func can_wear(item: ItemData) -> bool:
+	return item.type == "weapon" and item.beginner == (character_id == "beginner")
+
+
 func equip_weapon(item: ItemData) -> void:
-	if item.type == "weapon":
+	if can_wear(item):
 		equipment["weapon"] = item
 
 

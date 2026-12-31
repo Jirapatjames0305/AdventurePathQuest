@@ -11,7 +11,7 @@ const BETTER := Color(0.55, 0.85, 0.5)
 const WORSE := Color(0.95, 0.5, 0.45)
 ## From the least to the best.
 const RARITY_COLOURS := {"common": Color(0.42, 0.5, 0.47), "rare": Color(0.27, 0.47, 0.76), "epic": Color(0.54, 0.38, 0.78), "legendary": Color(0.88, 0.62, 0.25)}
-const JOB_COLOURS := {"knight": Color(0.3, 0.47, 0.76), "mage": Color(0.52, 0.38, 0.76), "rogue": Color(0.24, 0.5, 0.5),
+const JOB_COLOURS := {"beginner": Color(0.6, 0.5, 0.36), "knight": Color(0.3, 0.47, 0.76), "mage": Color(0.52, 0.38, 0.76), "rogue": Color(0.24, 0.5, 0.5),
 	"barbarian": Color(0.76, 0.42, 0.28), "archer": Color(0.36, 0.56, 0.3)}
 
 static var _cards := {}
@@ -174,7 +174,7 @@ static func upgrade_row() -> PanelContainer:
 		return row(null, "Upgrade your weapon", ["Equip a weapon first."], "Upgrade", false, Callable())
 	var cost := ShopManager.next_upgrade()
 	var title := data.item_name(weapon)
-	var details := ["As good as it gets."]
+	var details := ["A beginner's weapon can't be upgraded." if weapon.beginner else "As good as it gets."]
 	if not cost.is_empty():
 		title = "Upgrade %s to +%d   (ATK +%d)" % [weapon.display_name, data.upgrades.get(weapon.id, 0) + 1, ShopManager.UPGRADE_ATK]
 		details = [gold_chip(number(cost.gold), data.gold >= cost.gold)]

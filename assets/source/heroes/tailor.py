@@ -379,14 +379,14 @@ def export(name, objects):
     bpy.data.objects.remove(arm)
 
 def run(job, tiers):
-    """The end of every outfit file. tiers: 1, 2, 3 -> function(body) -> list of Parts. Writes <job>_<tier>.glb.
+    """The end of every outfit file. tiers: 1, 2, 3 (or a name) -> function(body) -> list of Parts. Writes <job>_<tier>.glb.
       Blender -b --factory-startup --python knight.py -- 2 picture.png [slot,slot|all [size]]   one tier, with a picture (only these slots worn; size: metres shown, 2.9)
       Blender -b --factory-startup --python knight.py                                all tiers"""
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    for n in [int(args[0])] if args else sorted(tiers):
+    for n in [n for n in tiers if str(n) == args[0]] if args else tiers:
         bpy.ops.wm.read_factory_settings(use_empty=True); body = Body(); skin = body.wear()
         parts = tiers[n](body); assert len({g.slot for g in parts}) == len(parts) and all(g.slot in SLOTS for g in parts), "one Part per slot"
-        worn = [make(g, body) for g in parts]; export("%s_%d" % (job, n), worn)
+        worn = [make(g, body) for g in parts]; export("%s_%s" % (job, n), worn)
         if len(args) > 1:
             only = args[2].split(",") if len(args) > 2 and args[2] != "all" else SLOTS; on = [o for o in worn if o.name in only]; hidden = {h for o in on for h in o.get("hides", "").split(",")}
             picture(args[1], [o for o in skin if o.name not in hidden] + on, size=float(args[3]) if len(args) > 3 else 2.9)

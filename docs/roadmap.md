@@ -117,7 +117,7 @@ Gameplay:
 
 Assets for these are prepared, see [assets.md](assets.md) (2026-12-29).
 
-- [ ] Classes and weapons: start as a Beginner, a job at Lv. 10, classes 2 to 4 at 30, 50 and 70, level cap 80, weapons in four rarities. Draft and order (CL1 to CL5): [game_design.md](game_design.md#classes-and-weapons-draft-2026-12-31-not-built)
+- [ ] Classes and weapons: start as a Beginner, a job at Lv. 10, classes 2 to 4 at 30, 50 and 70, level cap 80, weapons in four rarities. Draft and order (CL1 to CL5): [game_design.md](game_design.md#classes-and-weapons-draft-2026-12-31-cl1-built). CL1 is done: Beginner, three beginner weapons, the job at Lv. 10, skills at 10, 15 and 22, level cap 80
 - [ ] A bundled font with Thai letters
 
 Before a public launch:

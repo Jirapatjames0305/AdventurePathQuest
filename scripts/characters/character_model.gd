@@ -9,6 +9,12 @@ const MATERIAL := preload("res://materials/hero.tres")
 ## id -> display data, the way of standing (else "Idle") + the outfit worn (class 1 of the job, until heroes have
 ## more equipment than a weapon).
 const CHARACTERS := {
+	"beginner": {
+		"name": "Beginner",
+		"icon": "star",
+		"blurb": "No job yet, but every road is open.",
+		"outfit": "beginner_sword",
+	},
 	"knight": {
 		"name": "Knight",
 		"icon": "sword",
@@ -100,6 +106,17 @@ func _process(_delta: float) -> void:
 
 static func ids() -> Array:
 	return CHARACTERS.keys()
+
+
+## "a Knight", "an Archer"
+static func a_name(id: String) -> String:
+	var name: String = info(id).name
+	return ("an " if name[0] in "AEIOU" else "a ") + name
+
+
+## Everything a beginner can become.
+static func jobs() -> Array:
+	return ids().filter(func(id: String) -> bool: return id != "beginner")
 
 
 static func info(id: String) -> Dictionary:

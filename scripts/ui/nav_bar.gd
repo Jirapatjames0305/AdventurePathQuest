@@ -157,6 +157,6 @@ func _build() -> void:
 	_toast.anchor_bottom = 1.0
 	_toast.offset_left = -300
 	_toast.offset_right = 300
-	_toast.offset_top = -230
+	_toast.offset_top = -275  # above the skills
 	_toast.modulate.a = 0.0
 	add_child(_toast)

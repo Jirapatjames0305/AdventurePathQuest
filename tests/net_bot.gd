@@ -16,7 +16,7 @@ func _ready() -> void:
 		result_file = "user://test_channel_result.json"
 		Net.join_server("127.0.0.1:24598", "Carol", "battery staple", true)
 		await Net.logged_in
-		Net.create_hero("knight", {})
+		Net.create_hero("beginner_sword", {})
 		await Net.joined
 		await _wait(1.0)
 		_report({"channel": Net.channel, "players": Net.players.size(), "monsters": Net.monsters.size()})
@@ -26,11 +26,14 @@ func _ready() -> void:
 		return
 	Net.join_server("127.0.0.1:24599", "บอท_2", "battery staple", true)
 	await Net.logged_in
-	Net.create_hero("mage", {"face": 1, "eyes": 2, "hair": 3, "hair_color": 4, "skin": 5})
+	Net.create_hero("beginner_sword", {"face": 1, "eyes": 2, "hair": 3, "hair_color": 4, "skin": 5})
 	await Net.joined
 	add_child(load("res://scenes/main.tscn").instantiate())
 	var hero: Player = get_tree().get_first_node_in_group("player")
 	var data := GameManager.player_data
+	await _wait(0.5)
+	Net.request("buy", "beginner_club")
+	Net.request("equip", "beginner_club")
 	await _wait(1.0)
 	_key(KEY_D, true)
 	await _wait(0.6)
@@ -71,7 +74,7 @@ func _ready() -> void:
 	Net.request("nonsense", "../../secret")
 	Net.request("accept", "wolf_cull")  # allowed; its answer brings the true state
 	await _wait(0.8)
-	result["cheated"] = {"gold": data.gold, "items": data.item_qty("elixir"), "armed": data.equipped_weapon() != null, "chests": data.opened_chests.size(), "accepted": QuestManager.state("wolf_cull") == QuestManager.State.ACTIVE}
+	result["cheated"] = {"gold": data.gold, "items": data.item_qty("elixir"), "armed": data.outfit() != "beginner_club", "chests": data.opened_chests.size(), "accepted": QuestManager.state("wolf_cull") == QuestManager.State.ACTIVE}
 
 	# Struck down (see net_server.gd), then up by the fountain and walking again.
 	Net.request("accept", "boar_trouble")

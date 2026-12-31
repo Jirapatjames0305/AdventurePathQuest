@@ -17,6 +17,7 @@ var _count: Label
 var _level: Label
 var _weapon_slot: VBoxContainer
 var _stats: VBoxContainer
+var _hero: CharacterModel
 var _tab_buttons: Array[Button] = []
 var _search: LineEdit
 var _sort: OptionButton
@@ -117,6 +118,9 @@ func _refresh() -> void:
 	_clear(_grid)
 	for item in items:
 		_grid.add_child(_tile(item, item.id == _chosen))
+	if _hero.outfit != data.outfit():
+		_hero.outfit = data.outfit()
+		_hero.set_character(data.character_id)
 	_clear(_weapon_slot)
 	var weapon := data.equipped_weapon()
 	if weapon:
@@ -157,9 +161,9 @@ func _before(a: ItemData, b: ItemData) -> bool:
 
 ## ATK that `item` would give over the weapon in hand; 0 for anything else.
 func _gain(item: ItemData) -> int:
-	if not item or item.type != "weapon":
-		return 0
 	var data := GameManager.player_data
+	if not item or not data.can_wear(item):
+		return 0
 	var weapon := data.equipped_weapon()
 	return _attack(item) - (_attack(weapon) if weapon else 0)
 
@@ -186,12 +190,19 @@ func _fill_stats(item: ItemData) -> void:
 	_stats.add_child(columns)
 	columns.add_child(_line("HP", "%s / %s" % [UiKit.number(data.hp), UiKit.number(data.max_hp)]))
 	columns.add_child(_line("Own power", UiKit.number(data.power)))
-	columns.add_child(_line("Hit damage", UiKit.number(data.hit_damage()), _hit_with(gain) - data.hit_damage()))
+	columns.add_child(_line("Hit damage", UiKit.number(_hit_with(data.equipped_weapon())), _hit_change(item)))
 	columns.add_child(_line("Speed", UiKit.number(data.speed)))
 
 
-func _hit_with(gain: int) -> int:
-	return maxi(1, roundi((GameManager.player_data.attack_power() + gain) * PlayerData.DAMAGE_FACTOR))
+## Damage of a normal hit with this weapon, or with none.
+func _hit_with(weapon: ItemData) -> int:
+	var power := GameManager.player_data.power + (_attack(weapon) if weapon else 0)
+	return roundi(maxi(1, roundi(power * PlayerData.DAMAGE_FACTOR)) * (weapon.pace if weapon else 1.0))
+
+
+func _hit_change(item: ItemData) -> int:
+	var data := GameManager.player_data
+	return _hit_with(item) - _hit_with(data.equipped_weapon()) if item and data.can_wear(item) else 0
 
 
 func _fill_detail(item: ItemData) -> void:
@@ -234,7 +245,8 @@ func _fill_weapon(item: ItemData, body: VBoxContainer, buttons: HBoxContainer) -
 	var data := GameManager.player_data
 	var done: int = data.upgrades.get(item.id, 0)
 	var equipped := item == data.equipped_weapon()
-	body.add_child(_line("Upgrade level", "%d / %d" % [done, ShopManager.UPGRADES.size()]))
+	if not item.beginner:
+		body.add_child(_line("Upgrade level", "%d / %d" % [done, ShopManager.UPGRADES.size()]))
 	var bar := ProgressBar.new()
 	bar.max_value = ShopManager.UPGRADES.size()
 	bar.value = done
@@ -244,13 +256,15 @@ func _fill_weapon(item: ItemData, body: VBoxContainer, buttons: HBoxContainer) -
 	fill.bg_color = UiKit.GOLD
 	fill.set_corner_radius_all(5)
 	bar.add_theme_stylebox_override("fill", fill)
+	bar.visible = not item.beginner
 	body.add_child(bar)
 	body.add_child(_title("Stats", "" if equipped else "compared with your weapon"))
 	var gain := _gain(item)
 	body.add_child(_line("ATK", "+%d" % _attack(item), gain))
 	body.add_child(_line("Power with it", UiKit.number(data.attack_power() + gain), gain))
-	body.add_child(_line("Hit damage", UiKit.number(_hit_with(gain)), _hit_with(gain) - data.hit_damage()))
-	_main = ["Equipped" if equipped else "Equip", not equipped, GameManager.act.bind("equip", item.id)]
+	body.add_child(_line("Hit damage", UiKit.number(_hit_with(item)), _hit_change(item)))
+	body.add_child(_line("One swing takes", "%.2f s" % (data.swing_time() / data.pace() * item.pace)))
+	_main = ["Equipped" if equipped else "Equip" if data.can_wear(item) else "For beginners only" if item.beginner else "Needs a job", not equipped and data.can_wear(item), GameManager.act.bind("equip", item.id)]
 	var cost := ShopManager.next_upgrade()
 	if not equipped or cost.is_empty():
 		return
@@ -511,11 +525,12 @@ func _build_hero() -> VBoxContainer:
 	view.transparent_bg = true
 	view.msaa_3d = Viewport.MSAA_4X
 	stage.add_child(view)
-	var hero := CharacterModel.new()
-	hero.character_id = data.character_id
-	hero.look = data.look
-	hero.rotation.y = 0.35
-	view.add_child(hero)
+	_hero = CharacterModel.new()
+	_hero.character_id = data.character_id
+	_hero.look = data.look
+	_hero.outfit = data.outfit()
+	_hero.rotation.y = 0.35
+	view.add_child(_hero)
 	var camera := Camera3D.new()
 	camera.fov = 24.0
 	view.add_child(camera)

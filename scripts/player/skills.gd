@@ -1,18 +1,19 @@
 class_name Skills
-## The heroes' moves: each class has its own Q, E and R besides its normal
-## attack. Cooldowns only, no MP.
+## The heroes' moves: each job has its own Q, E and R besides its normal
+## attack, and a beginner only a Q. Cooldowns only, no MP.
 ## Player plays them; online the server checks class, level, cooldown, reach
 ## and damage (Net._swing).
 
 const DASH_SPEED := 20.0
-## What each key needs, the same for every class.
+## What each key needs, the same for every job.
 const KEYS := {
-	"Q": {"action": "skill_q", "level": 2, "cooldown": 5.0},
-	"E": {"action": "skill_e", "level": 4, "cooldown": 8.0},
-	"R": {"action": "skill_r", "level": 7, "cooldown": 30.0},
+	"Q": {"action": "skill_q", "level": 10, "cooldown": 5.0},
+	"E": {"action": "skill_e", "level": 15, "cooldown": 8.0},
+	"R": {"action": "skill_r", "level": 22, "cooldown": 30.0},
 }
 ## CharacterModel id -> its skills.
 const OF := {
+	"beginner": ["heavy"],
 	"knight": ["sweep", "charge", "finisher"],
 	"mage": ["fireball", "burst", "meteor"],
 	"rogue": ["knives", "shadow", "assassinate"],
@@ -27,12 +28,16 @@ const OF := {
 ##   dash     rushes up to this far to the nearest monster and lands on arrival,
 ##            so it has no `time`
 ##   retreat  jumps back this far after the blow
+##   level    unlocks then, not at the level of its key
 ##   guard    if it hits, the hero takes half damage for this many seconds
 ## `anim` must differ within a class: other players' screens go by it.
 const ALL := {
 	# Normal attacks: see basic(). They have no key, and last PlayerData.swing_time().
 	"strike": {"damage": 1.0, "reach": 2.4, "half_arc": 75.0, "anim": "1H_Melee_Attack_Slice_Horizontal", "impact": 0.45},
 	"shot": {"damage": 0.85, "reach": 9.0, "half_arc": 20.0, "anim": "Bow_Shoot", "impact": 0.6, "targets": 1},
+
+	"heavy": {"key": "Q", "name": "Heavy Blow", "level": 3,
+		"damage": 1.8, "reach": 2.6, "half_arc": 75.0, "anim": "2H_Melee_Attack_Chop", "time": 0.8, "impact": 0.55},
 
 	"sweep": {"key": "Q", "name": "Sweep",
 		"damage": 1.5, "reach": 3.5, "half_arc": 180.0, "anim": "2H_Melee_Attack_Spin", "time": 0.6, "impact": 0.45},
@@ -82,7 +87,12 @@ static func basic(character: String) -> String:
 
 
 static func damage(id: String, data: PlayerData) -> int:
-	return roundi(data.hit_damage() * ALL[id].damage)
+	return roundi(data.hit_damage() * ALL[id].damage * (1.0 if ALL[id].has("key") else data.pace()))
+
+
+## The level at which a skill unlocks.
+static func level(id: String) -> int:
+	return ALL[id].get("level", KEYS[ALL[id].key].level)
 
 
 ## The furthest a monster it hits can be from the hero.
@@ -127,6 +137,9 @@ static func show_impact(id: String, hero: Node3D, aimed: Dictionary) -> void:
 	var ahead := hero.global_basis.z
 	match id:
 		"sweep", "whirlwind": Vfx.shockwave(world, feet, ALL[id].reach, Color(0.5, 0.85, 1.0))
+		"heavy":
+			Sound.play_at("golem_slam", at)
+			Vfx.hit_spark(world, at + ahead * 1.2)
 		"charge", "shadow": Vfx.hit_spark(world, at + ahead, STEEL)
 		"finisher":
 			Sound.play_at("skill_finisher", at)

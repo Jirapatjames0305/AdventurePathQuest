@@ -19,6 +19,15 @@ func _ready() -> void:
 	layer = 15
 	_build()
 	_build_skills()
+	GameManager.player_changed.connect(_on_player_changed)
+
+
+## A new job brings new skills.
+func _on_player_changed(_result: Dictionary) -> void:
+	if _slots.keys() != Skills.OF[GameManager.player_data.character_id]:
+		_skill_row.queue_free()
+		_slots.clear()
+		_build_skills()
 
 
 func _process(_delta: float) -> void:
@@ -36,6 +45,8 @@ func _process(_delta: float) -> void:
 	_skill_row.visible = not _npc_window.is_open()  # a long window reaches down here
 	for id in _slots:
 		_update_slot(id, player.level)
+	if player.may_choose_job() and _level_seen < PlayerData.JOB_LEVEL:
+		get_tree().call_group("toaster", "show_toast", "Captain Aldric in town can teach you a job now")
 	_level_seen = player.level
 
 
@@ -43,12 +54,13 @@ func _update_slot(id: String, level: int) -> void:
 	var skill: Dictionary = Skills.ALL[id]
 	var key: Dictionary = Skills.KEYS[skill.key]
 	var slot: Dictionary = _slots[id]
-	var locked: bool = level < key.level
+	var unlock := Skills.level(id)
+	var locked := level < unlock
 	var wait := Player.skill_wait(id)
 	slot.shade.anchor_top = 0.0 if locked else 1.0 - wait / key.cooldown
 	slot.icon.modulate.a = 0.35 if locked else 1.0
-	slot.text.text = "Lv.%d" % key.level if locked else ("%d" % ceili(wait) if wait > 0.0 else "")
-	if not locked and _level_seen < key.level:
+	slot.text.text = "Lv.%d" % unlock if locked else ("%d" % ceili(wait) if wait > 0.0 else "")
+	if not locked and _level_seen < unlock:
 		get_tree().call_group("toaster", "show_toast", "New skill: %s  [%s]" % [skill.name, skill.key])
 
 

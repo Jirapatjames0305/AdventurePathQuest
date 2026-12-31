@@ -88,6 +88,7 @@ def star(x, y, big, small, points, fill, spin=0.0):
 
 FLAME = "M32 5C34 16 48 20 50 36A18 18 0 0 1 14 38C13 29 19 25 20 17C25 19 27 23 27 27C31 21 33 14 32 5Z"
 SKILLS = {
+    "heavy": star(38, 42, 22, 10, 8, "#ffd65a", .2) + stroke("M8 34A26 26 0 0 1 28 8", "#fff", 5, .8) + turn(128, shape("M26 6C27 1 37 1 38 6L36 34H28Z", "#b98a5a") + shape("M29 34H35V58H29Z", "#7a5030") + stroke("M30 12L33 15M31 22L34 24", "#7a5030", 2.4), size=.95),
     "sweep": stroke("M10 40A24 24 0 0 1 50 14", "#fff", 7, .9) + stroke("M54 24A24 24 0 0 1 20 53", "#bfe4ff", 5, .75) + turn(52, blade(), size=.8),
     "charge": stroke("M4 22H14M2 32H14M4 42H14", "#fff", 4, .9) + shape("M20 12L39 6L58 12V30C58 44 50 52 39 58C28 52 20 44 20 30Z", "#e8b64c") + shape("M26 17L39 13L52 17V30C52 39 47 45 39 50C31 45 26 39 26 30Z", "#5f8fe0") + star(39, 29, 9, 4, 4, "#fff"),
     "finisher": star(32, 40, 25, 12, 9, "#ffb03a") + star(32, 40, 15, 8, 9, "#fff0b0", .3) + turn(180, blade(), move=(0, -3), size=.86),

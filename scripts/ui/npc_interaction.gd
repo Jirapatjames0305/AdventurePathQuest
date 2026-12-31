@@ -16,6 +16,9 @@ var _player: Node3D
 var _nearest: Npc
 var _chest: WorldChest
 var _open_npc: Npc
+## The guild's window shows the jobs to choose from.
+var _choosing := false
+var _confirm: ConfirmationDialog
 var _prompt: PanelContainer
 var _prompt_text: Label
 var _dialog: PanelContainer
@@ -29,6 +32,7 @@ func _ready() -> void:
 	_player = get_node(player_path)
 	_build_prompt()
 	_build_dialog()
+	_build_confirm()
 	GameManager.player_changed.connect(_on_player_changed)
 
 
@@ -81,6 +85,7 @@ func _find_chest() -> WorldChest:
 
 func _open(npc: Npc) -> void:
 	_open_npc = npc
+	_choosing = false
 	Player.input_locked = true
 	_dialog_title.text = "%s's %s" % [npc.display_name, npc.role]
 	_dialog_title.add_theme_color_override("font_color", npc.marker_color.lightened(0.3))
@@ -91,6 +96,7 @@ func _open(npc: Npc) -> void:
 
 func _close() -> void:
 	_open_npc = null
+	_confirm.hide()
 	Player.input_locked = false
 	_dialog.hide()
 	Sound.play("ui_close")
@@ -107,7 +113,13 @@ func _refresh() -> void:
 	_dialog_sub.add_child(UiKit.chip(UiKit.icon("heart"), "%d / %d" % [player.hp, player.max_hp], UiKit.TEXT, UiKit.WORSE))
 	_dialog_sub.add_child(UiKit.chip(UiKit.icon("sword"), player.item_name(weapon) if weapon else "No weapon", UiKit.TEXT, UiKit.MUTED))
 	_dialog_sub.add_child(UiKit.chip(UiKit.icon("star"), "Lv. %d" % player.level, UiKit.TEXT, UiKit.GOLD))
-	if _open_npc.service == "quests":
+	if _choosing and player.may_choose_job():
+		_fill_jobs()
+	elif _open_npc.service == "quests":
+		if player.character_id == "beginner":
+			_dialog_list.add_child(UiKit.row(UiKit.picture_card(UiKit.icon("star"), UiKit.JOB_COLOURS.beginner, 60), "Choose your job",
+				["What do you want to become?" if player.may_choose_job() else "From Lv. %d on   ·   you are Lv. %d" % [PlayerData.JOB_LEVEL, player.level]],
+				"Choose", player.may_choose_job(), _show_jobs))
 		_fill_quests()
 		if Net.online:
 			_fill_hunting()
@@ -118,6 +130,25 @@ func _refresh() -> void:
 		elif _open_npc.service == "smith":
 			_dialog_list.add_child(HSeparator.new())
 			_dialog_list.add_child(UiKit.upgrade_row())
+
+
+func _show_jobs() -> void:
+	_choosing = true
+	_refresh()
+
+
+func _fill_jobs() -> void:
+	for id in CharacterModel.jobs():
+		var info := CharacterModel.info(id)
+		_dialog_list.add_child(UiKit.row(UiKit.picture_card(UiKit.icon(info.icon), UiKit.JOB_COLOURS[id], 60), info.name, [info.blurb],
+			"Become one", true, _ask_job.bind(id)))
+
+
+func _ask_job(id: String) -> void:
+	_confirm.title = "Become %s?" % CharacterModel.a_name(id)
+	_confirm.dialog_text = "This is for good: you can't change your job later."
+	_confirm.set_meta("job", id)
+	_confirm.popup_centered()
 
 
 func _fill_shop(shop: String) -> void:
@@ -231,6 +262,13 @@ func _build_prompt() -> void:
 	_prompt_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(_prompt_text)
 	_prompt.hide()
+
+
+func _build_confirm() -> void:
+	_confirm = ConfirmationDialog.new()
+	_confirm.ok_button_text = "Yes, for good"
+	_confirm.confirmed.connect(func() -> void: GameManager.act("job", _confirm.get_meta("job")))
+	add_child(_confirm)
 
 
 ## Centred window: title, player status line, list of rows, close button.

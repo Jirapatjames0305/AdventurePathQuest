@@ -34,12 +34,14 @@ func _ready() -> void:
 	add_child(world)
 	var data := GameManager.player_data
 	_check(data.look == {"face": 3, "eyes": 0, "hair": 5, "hair_color": 0, "skin": 2}, "the server should keep a valid look: %s" % data.look)
+	_check(data.character_id == "beginner" and data.outfit() == "beginner_sword", "a new hero should be a beginner with the chosen weapon")
+	Net.request("job", "mage")  # too early
 	var chat := []
 	Net.chatted.connect(func(channel: String, player_name: String, text: String) -> void:
 		if channel != "system":
 			chat.append([channel, player_name, text]))
 
-	# Player A does a third of the treant's 120 HP.
+	# Player A does 44 of the treant's 120 HP.
 	await _wait(0.5)
 	var treant := 0
 	for id in Net.monsters:
@@ -47,11 +49,11 @@ func _ready() -> void:
 			treant = id
 	_check(treant != 0 and Net.monsters.size() > 40, "the server's monsters should arrive, got %d" % Net.monsters.size())
 	for i in 12:
-		if not Net.monsters.has(treant) or Net.monsters[treant].hp <= 80:
+		if not Net.monsters.has(treant) or Net.monsters[treant].hp <= 76:
 			break
 		await _tap(KEY_J)
 		await _wait(0.8)
-	_check(Net.monsters[treant].hp == 80, "four swings should leave 80 HP, not %d" % Net.monsters[treant].hp)
+	_check(Net.monsters[treant].hp == 76, "four swings should leave 76 HP, not %d" % Net.monsters[treant].hp)
 	await _until(func() -> bool: return data.hp < 100, 6.0)
 	_check(data.hp < 100, "the server's monster should hurt the hero")
 
@@ -69,13 +71,16 @@ func _ready() -> void:
 	if not _ok:
 		_finish()
 		return
+	await _until(func() -> bool: return Net.players.values()[0].outfit != "beginner_sword", 5.0)
 	var info: Dictionary = Net.players.values()[0]
+	_check(info.outfit == "beginner_club", "B's new club should be visible: %s" % info.outfit)
 	_check(info.look == {"face": 1, "eyes": 2, "hair": 3, "hair_color": 4, "skin": 5}, "B's look should arrive: %s" % [info.look])
-	_check(info.name == "บอท_2" and info.character == "mage", "name and hero should arrive: '%s' %s" % [info.name, info.character])
+	_check(info.name == "บอท_2" and info.character == "beginner", "name and hero should arrive: '%s' %s" % [info.name, info.character])
 	await _wait(0.2)
 	var view := world.get_node("RemotePlayers")
 	_check(view.get_child_count() == 1, "the second player should be drawn")
 	var remote: RemotePlayer = view.get_child(0)
+	_check(remote._model.outfit == "beginner_club", "B should hold the club")
 	var from := remote.global_position
 	await _until(func() -> bool: return info.anim == "Running_A", 5.0)
 	await _until(func() -> bool: return info.anim == "Idle", 5.0)
@@ -88,14 +93,14 @@ func _ready() -> void:
 	_check(not Net.monsters.has(treant), "the treant should die for everyone")
 	await _wait(0.3)
 	# 100 EXP and 18 gold; a Lv.1 hero is 7 levels below, so EXP is 80%.
-	_check(data.experience == 27 and data.gold == 16, "A did 1/3: expected 27 EXP and 16 gold, got %d and %d" % [data.experience, data.gold])
+	_check(data.experience == 29 and data.gold == 17, "A did 44 of 120: expected 29 EXP and 17 gold, got %d and %d" % [data.experience, data.gold])
 
 	# B chats, joins A's party and kills another treant: both get half, plus 10% EXP.
 	await _until(func() -> bool: return chat.size() > 0, 5.0)
 	_check(chat == [["all", "บอท_2", "สวัสดี[b]A[/b]"]], "B's greeting should arrive cleaned, and only that: %s" % [chat])
 	Net.party_do("invite", Net.players.keys()[0])
-	await _until(func() -> bool: return data.experience != 27, 8.0)
-	_check(data.experience == 71 and data.gold == 25, "a shared kill should add 44 EXP and 9 gold, got %d and %d" % [data.experience, data.gold])
+	await _until(func() -> bool: return data.experience != 29, 8.0)
+	_check(data.experience == 73 and data.gold == 26, "a shared kill should add 44 EXP and 9 gold, got %d and %d" % [data.experience, data.gold])
 	_check(Net.party.size() == 2 and Net.party[0].name == "Alice" and Net.party[1].name == "บอท_2", "the party should be known: %s" % [Net.party])
 	await _until(func() -> bool: return Net.party.is_empty(), 5.0)
 	_check(Net.party.is_empty(), "the party should end when B leaves it")
@@ -108,15 +113,16 @@ func _ready() -> void:
 	_check(Net.players.is_empty(), "they should disappear on leaving")
 	_check(info.position.distance_to(Player.WAKE_SPAWN) > 2.0 and info.position.distance_to(Player.WAKE_SPAWN) < 12.0, "B should walk on from the fountain, at %s" % info.position)
 	var bot: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(result_file))
-	_check(bot.get("exp") == 53.0 and bot.get("gold") == 22.0, "B did 2/3: expected 53 EXP and 22 gold, got %s" % bot)
-	_check(bot.get("shared") == {"exp": 97.0, "gold": 31.0}, "B should get the same share: %s" % bot)
-	_check(bot.get("cheated") == {"gold": 31.0, "items": 0.0, "armed": false, "chests": 0.0, "accepted": true}, "cheats should change nothing: %s" % bot)
+	_check(bot.get("exp") == 51.0 and bot.get("gold") == 16.0, "B did 76 of 120: expected 51 EXP and 16 gold, got %s" % bot)
+	_check(bot.get("shared") == {"exp": 95.0, "gold": 25.0}, "B should get the same share: %s" % bot)
+	_check(bot.get("cheated") == {"gold": 25.0, "items": 0.0, "armed": false, "chests": 0.0, "accepted": true}, "cheats should change nothing: %s" % bot)
 	_check(bot.get("fainted") == true and bot.get("woke") == true, "B should faint and wake: %s" % bot)
 
 	# A shops, then the server crashes: back to the start screen with the reason.
 	GameManager.act("buy", "small_potion")
 	await _until(func() -> bool: return data.has_item("small_potion"), 3.0)
 	_check(data.item_qty("small_potion") == 1, "A should be able to buy a potion")
+	_check(data.character_id == "beginner", "no job at level 1")
 	var before := data.to_dict()
 	OS.kill(_processes[0])
 	Net.multiplayer.multiplayer_peer.get_peer(1).set_timeout(0, 500, 1000)
@@ -153,7 +159,7 @@ func _ready() -> void:
 	var hunted: Dictionary = Net.hunted
 	_check(hunted.get("exp") == 12 and hunted.get("gold") == 2 and hunted.get("seconds", 0) >= 3600, "an hour's hunt should bring 12 EXP and 2 gold: %s" % hunted)
 	var home := GameManager.player_data
-	_check(home.level == 1 and home.experience == 83 and home.gold == before.gold + 2, "the hunt should be paid: Lv.%d, %d EXP, %d gold" % [home.level, home.experience, home.gold])
+	_check(home.level == 1 and home.experience == 85 and home.gold == before.gold + 2, "the hunt should be paid: Lv.%d, %d EXP, %d gold" % [home.level, home.experience, home.gold])
 	Net.leave()
 	await _wait(1.0)
 	_check(await _join("Alice", "correct horse") == "", "should log in once more: " + Net.last_error)
@@ -183,14 +189,14 @@ func _test_screens() -> void:
 		await _wait(0.5)
 	start._on_enter_pressed()
 	await _until(func() -> bool: return Net.online, 5.0)
-	_check(Net.online and GameManager.player_data.character_id == "knight", "Alice should enter with her hero")
+	_check(Net.online and GameManager.player_data.outfit() == "beginner_sword", "Alice should enter with her hero")
 	Net.leave()
 	start.free()
 	await _wait(1.0)
 
 
 ## Returns the reason it failed, or "".
-func _join(player_name: String, password: String, create := false, character := "knight") -> String:
+func _join(player_name: String, password: String, create := false) -> String:
 	var got := []
 	var heard := func(hero: Dictionary) -> void: got.append(hero)
 	Net.logged_in.connect(heard)
@@ -201,13 +207,12 @@ func _join(player_name: String, password: String, create := false, character := 
 		_check(got[0].is_empty() == create, "only a new account should have no hero: %s" % [got[0]])
 		if create:
 			Net.play()  # nothing to play yet
-			Net.create_hero("dragon", {})  # no such job
-			Net.create_hero(character, LOOK)
+			Net.create_hero("rusty_sword", {})  # not for beginners
+			Net.create_hero("beginner_sword", LOOK)
 		else:
-			Net.create_hero("rogue", {})  # there is one already
+			Net.create_hero("beginner_knife", {})  # there is one already
 			Net.play()
 		await _until(func() -> bool: return Net.online or Net.last_error != "", 5.0)
-		_check(not Net.online or GameManager.player_data.character_id == character, "the hero should be a %s" % character)
 	return "" if Net.online else Net.last_error + ("" if Net.last_error != "" else "no answer")
 
 

@@ -4,7 +4,7 @@ extends Node
 ## down on the spot (with "--small": loses 20 HP). The
 ## first party gets a second treant, killed by its second member alone.
 ## Accepting "alpha_hunt" puts a hero near the warp; the Crystal
-## Golem then waits for them in the caves, and three seconds there strike them down. With "--small", "wolf_cull" gives level 7, what a first
+## Golem then waits for them in the caves, and three seconds there strike them down. With "--small", "wolf_cull" gives level 22, what a first
 ## weapon upgrade costs and a still treant
 ## that always drops its bark. With "-- --small" a channel holds one player.
 
@@ -27,8 +27,8 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	for hero: NetHero in Net._heroes.values():
-		if hero.data.quests.get("wolf_cull", {}).get("state", 0) == QuestManager.State.ACTIVE and hero.data.level < 7 and Net.channel_size == 1:
-			hero.data.level = 7
+		if hero.data.quests.get("wolf_cull", {}).get("state", 0) == QuestManager.State.ACTIVE and hero.data.level < 22 and Net.channel_size == 1:
+			hero.data.level = 22
 			hero.data.gold += 100
 			hero.data.add_item(PlayerData.find_item("slime_gel"), 3)
 			var target := Monster.create(load("res://data/enemies/treant_sapling.tres"))

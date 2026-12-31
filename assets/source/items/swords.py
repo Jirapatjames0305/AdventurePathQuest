@@ -516,7 +516,61 @@ def dagger_legendary():
     shoot("dagger_legendary", 42, halo=(1, .72, .35), halo_strength=.7)
 
 
-ALL = (rusty_sword, reinforced_sword, sword_epic, sword_legendary, dagger_common, dagger_rare, dagger_epic, dagger_legendary)
+def rust(spots, y=.105):
+    """Flat brown stains on a blade: (x, z, r, how long)."""
+    old, new = paint("#a4562c", rough=.95, metal=0), paint("#cf7c42", rough=.95, metal=0)
+    for x, z, r, k in spots:
+        for size, m, up in ((1, old, 0), (.55, new, .006)):
+            edge = [(size * r * (1 + .09 * math.sin(3 * a + 9 * z) + .09 * math.sin(5 * a + 4 * z)) * math.cos(a), size * r * k * (1 + .09 * math.sin(3 * a + 9 * z) + .09 * math.sin(5 * a + 4 * z)) * math.sin(a)) for a in (math.tau * i / 14 for i in range(14))]
+            bm = bmesh.new()
+            bm.faces.new([bm.verts.new((x + p, -y - up, z + q)) for p, q in edge])
+            _object(bm, [m])
+
+
+def beginner_sword():
+    # A short blade that nobody has cared for: bitten edges, stains, a grip of rag.
+    skin = [paint("#b9b2ac", rough=.7), paint("#8d847e", rough=.75), paint("#75695f", rough=.8), paint("#a79d95", rough=.7)]
+    sweep([(0, .0, .27, .27, .10), (0, .42, .26, .26, .10), (0, .50, .17, .26, .10), (0, .60, .26, .26, .10), (0, .98, .25, .25, .09), (0, 1.06, .25, .15, .09),
+        (0, 1.16, .24, .24, .09), (0, 1.38, .22, .22, .08), (-.05, 1.60, .10, .10, .04), (-.09, 1.68, 0, 0, .02)], skin)
+    rust(((-.08, .24, .10, 1.5), (.10, .78, .09, 1.6), (-.09, 1.24, .10, 1.4), (.08, 1.42, .06, 1.2)))
+    iron = [paint("#a0633d", rough=.9, metal=0), paint("#84502f", rough=.9, metal=0), paint("#6a4029", rough=.9, metal=0), paint("#84502f", rough=.9, metal=0)]
+    sweep(bend([(-.46, .06, .11, .11, .13), (0, -.02, .11, .11, .16), (.46, -.02, .11, .11, .13)]), iron)
+    lathe([(.10, -.86), (.12, -.6), (.11, -.1)], paint("#6b4a34", rough=.9, metal=0))
+    wrap(-.82, -.16, .13, .045, 5, paint("#c4ad84", rough=.95, metal=0))
+    lathe([(0, -1.05), (.12, -1.03), (.17, -.95), (.14, -.86), (.08, -.84)], iron[1])
+    shoot("beginner_sword", 42)
+
+
+def beginner_knife():
+    skin = [paint("#75695f", rough=.8), paint("#958c86", rough=.75), paint("#c2bbb5", rough=.65)]
+    sweep([(0, .02, .20, .24, .10), (0, .42, .20, .27, .10), (0, .50, .20, .17, .10), (0, .60, .20, .27, .10), (0, .92, .19, .23, .09), (-.03, 1.16, .14, .13, .06), (-.12, 1.36, 0, 0, .02)],
+        skin, ((-1, .4), (-.7, .9), (.25, .9), (1, 0)))
+    rust(((-.04, .28, .10, 1.4), (.06, .74, .09, 1.5), (-.06, 1.02, .07, 1.2)))
+    wood, dark = paint("#b98550", rough=.85, metal=0), paint("#8d5f37", rough=.85, metal=0)
+    sweep(bend([(0, -.06, .15, .15, .13), (0, -.40, .13, .13, .14), (0, -.74, .18, .18, .14), (0, -.90, .11, .11, .10)]), [wood, wood, dark, dark], ((-1, 0), (-.75, .75), (0, 1), (.75, .75), (1, 0)))
+    lathe([(.17, -.09), (.22, -.05), (.22, .04), (.17, .08)], paint("#84502f", rough=.9, metal=0), flat=.8)
+    wrap(-.40, -.14, .14, .045, 2, paint("#c4ad84", rough=.95, metal=0))
+    shoot("beginner_knife", 42)
+
+
+def beginner_club():
+    # A sawn-off branch: thin at the hand, thick at the end.
+    bark, light, dark, cut = [paint(c, rough=.9, metal=0) for c in ("#a87446", "#c08c58", "#7f5330", "#e6c48e")]
+    sweep(bend([(0, -1.0, .11, .11, .12), (.0, -.4, .13, .13, .14), (-.03, .3, .20, .20, .20), (.04, .95, .30, .30, .28), (.02, 1.40, .35, .35, .32), (0, 1.62, .24, .24, .22)]),
+        [light, bark, bark, dark], ((-1, 0), (-.7, .75), (0, 1), (.7, .75), (1, 0)))
+    ball(0, 1.62, .21, cut, .04, .35)
+    for x, z, r in ((-.30, .92, .11), (.36, 1.22, .13), (.20, .42, .09)):
+        ball(x, z, r, bark, .06)
+        ball(x * 1.12, z + r * .35, r * .62, cut, .10)
+    for a, b in (((-.12, .55), (-.10, .90)), ((.06, .75), (.10, 1.10)), ((-.14, 1.12), (-.12, 1.42))):
+        wire([(*a, .22), (*b, .32)], .018, dark)
+    cord = paint("#d6c19a", rough=.95, metal=0)
+    wrap(-.92, -.30, .14, .045, 6, cord)
+    lathe([(0, -1.10), (.12, -1.08), (.16, -1.0), (.12, -.92)], dark)
+    shoot("beginner_club", 42)
+
+
+ALL = (beginner_club, beginner_sword, beginner_knife, rusty_sword, reinforced_sword, sword_epic, sword_legendary, dagger_common, dagger_rare, dagger_epic, dagger_legendary)
 for draw in ALL:
     if not ARGS or draw.__name__ in ARGS:
         reset()

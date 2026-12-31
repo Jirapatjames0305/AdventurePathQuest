@@ -18,7 +18,7 @@ signal party_changed
 signal party_invited(player_name: String)
 signal monster_event(id: int, event: String, value: Variant)
 
-const PROTOCOL := 13
+const PROTOCOL := 14
 const DEFAULT_PORT := 24565
 const MAX_PLAYERS := 120
 const SEND_RATE := 15.0
@@ -32,7 +32,7 @@ const MAX_TARGETS := 12
 const REACH_SLACK := 2.0
 ## How far from a chest a player may open it, with slack for lag.
 const CHEST_REACH := 5.0
-const TOWN_ACTIONS := ["rest", "buy", "sell", "upgrade", "accept", "claim", "hunt"]
+const TOWN_ACTIONS := ["rest", "buy", "sell", "upgrade", "accept", "claim", "hunt", "job"]
 const NAME_PATTERN := "^[\\p{L}\\p{M}\\p{N}_]{3,16}$"
 const PASSWORD_MIN := 8
 const PASSWORD_MAX := 128
@@ -64,7 +64,7 @@ const ACTIONS := ["1H_Melee_Attack_Slice_Horizontal", "Dodge_Forward",
 	"Bow_Shoot", "Bow_Fan", "Bow_Up"]
 
 ## Everyone else in the same channel (client) or everyone (server): peer id -> {name, character,
-## look, position, yaw, anim, action_id, action_time}
+## outfit, look, position, yaw, anim, action_id, action_time}
 var players := {}
 ## Client: living monsters, id -> {enemy, position, yaw, hp, boss}
 var monsters := {}
@@ -201,8 +201,8 @@ func _on_connected() -> void:
 
 
 ## Makes the account's hero and enters the world with it: joined follows.
-func create_hero(character: String, look: Dictionary) -> void:
-	_create_hero.rpc_id(1, character, look)
+func create_hero(weapon: String, look: Dictionary) -> void:
+	_create_hero.rpc_id(1, weapon, look)
 
 
 ## Enters the world with the account's hero: joined follows.
@@ -497,13 +497,11 @@ func _finish_login(id: int, create: bool, player_name: String, account: Dictiona
 
 ## Only for an account without a hero; `look` is made valid by Look.clean().
 @rpc("any_peer", "reliable")
-func _create_hero(character: String, look: Dictionary) -> void:
+func _create_hero(weapon: String, look: Dictionary) -> void:
 	var id := multiplayer.get_remote_sender_id()
-	if not _waiting.has(id) or _waiting[id].data or character not in CharacterModel.ids():
+	if not _waiting.has(id) or _waiting[id].data or weapon not in ShopManager.BEGINNER_WEAPONS:
 		return
-	var data := PlayerData.new()
-	data.character_id = character
-	data.look = Look.clean(look)
+	var data := PlayerData.beginner(weapon, Look.clean(look))
 	_waiting[id].data = data
 	_store_db.save_hero(_waiting[id].account, data.to_dict())
 	_enter(id, {})
@@ -526,7 +524,7 @@ func _enter(id: int, hunt: Dictionary) -> void:
 	var account_id: int = _waiting[id].account
 	var data: PlayerData = _waiting[id].data
 	var info := {
-		"name": _waiting[id].name, "character": data.character_id, "look": data.look,
+		"name": _waiting[id].name, "character": data.character_id, "outfit": data.outfit(), "look": data.look,
 		"position": Player.WAKE_SPAWN, "yaw": 0.0, "anim": "Idle", "action_id": 0, "action_time": 0.5,
 	}
 	_welcome.rpc_id(id, data.to_dict(), hunt)
@@ -651,6 +649,19 @@ func _act(action: String, id: String) -> void:
 	var result: Dictionary = GameManager.run_as(hero.data, GameManager.perform.bind(action, id))
 	_store_db.save_hero(hero.account, hero.data.to_dict())
 	_changed.rpc_id(hero.peer, hero.data.to_dict(), result)
+	_show_change(hero)
+
+
+## Others see a new job or weapon: they get the hero anew.
+func _show_change(hero: NetHero) -> void:
+	var player: Dictionary = players[hero.peer]
+	if player.character == hero.data.character_id and player.outfit == hero.data.outfit():
+		return
+	player.character = hero.data.character_id
+	player.outfit = hero.data.outfit()
+	for other in hero.room.heroes:
+		if other != hero.peer:
+			_player_joined.rpc_id(other, hero.peer, player)
 
 
 @rpc("any_peer", "unreliable_ordered")

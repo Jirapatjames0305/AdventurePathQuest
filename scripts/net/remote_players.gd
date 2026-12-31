@@ -6,7 +6,7 @@ var _shown := {}  # peer id -> RemotePlayer
 
 func _process(_delta: float) -> void:
 	for id in _shown.keys():
-		if not Net.players.has(id):
+		if not Net.players.has(id) or not is_same(_shown[id].info, Net.players[id]):  # gone, or sent anew
 			_shown[id].queue_free()
 			_shown.erase(id)
 	if not Net.online:

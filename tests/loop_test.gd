@@ -163,6 +163,37 @@ func _ready() -> void:
 		printerr("[TEST] FAIL: upgrades belong to one weapon")
 		ok = false
 
+	# --- A beginner: own weapons only, a job from level 10 on, once ---
+	GameManager.player_data = PlayerData.beginner("beginner_knife", Look.DEFAULT)
+	p = GameManager.player_data
+	p.gold = 500
+	var stock := ShopManager.get_stock("smith").map(func(item: ItemData) -> String: return item.id)
+	if stock != ShopManager.BEGINNER_WEAPONS or ShopManager.can_buy(sword) or not ShopManager.next_upgrade().is_empty():
+		printerr("[TEST] FAIL: the smith should offer a beginner only beginner weapons, not %s" % [stock])
+		ok = false
+	p.add_item(sword)
+	GameManager.act("equip", "rusty_sword")
+	if p.outfit() != "beginner_knife" or p.hit_damage() != 11 or Skills.damage("strike", p) != 9 or not is_equal_approx(p.swing_time(), 0.56):
+		printerr("[TEST] FAIL: a beginner should keep the quick knife: %s, %d, %d, %.2f s" % [p.outfit(), p.hit_damage(), Skills.damage("strike", p), p.swing_time()])
+		ok = false
+	p.level = 9
+	GameManager.act("job", "mage")
+	if p.character_id != "beginner":
+		printerr("[TEST] FAIL: no job before level 10")
+		ok = false
+	p.level = 10
+	GameManager.act("job", "dragon")
+	GameManager.act("job", "mage")
+	GameManager.act("job", "rogue")
+	GameManager.act("equip", "beginner_knife")
+	if p.character_id != "mage" or p.equipped_weapon() != sword or p.outfit() != "":
+		printerr("[TEST] FAIL: should be a Mage with the Iron Sword, once: %s, %s" % [p.character_id, p.equipped_weapon().id])
+		ok = false
+	p.gain_exp(100000000)
+	if p.level != PlayerData.MAX_LEVEL or p.experience != 0 or p.gain_exp(500) != 0 or p.experience != 0:
+		printerr("[TEST] FAIL: levels should stop at 80: Lv.%d, %d EXP" % [p.level, p.experience])
+		ok = false
+
 	if ok:
 		print("[TEST] PASS — rewards, shop, inventory, equipment, level-up, and quests all work")
 		get_tree().quit(0)

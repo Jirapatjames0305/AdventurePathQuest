@@ -75,12 +75,16 @@ func _ready() -> void:
 	start._on_start_pressed()
 	_check(start._confirm.visible and int(SaveManager.read_save().gold) == 777, "New Game should ask first")
 	start._create_offline()
-	start._choose_job("archer")
+	start._choose_weapon("beginner_club")
 	start._step_look("hair", -1)
 	start._set_look("skin", 4)
-	_check(start._models.size() == 1 and start._models[0].character_id == "archer" and start._models[0].look.skin == 4, "the new hero should show what is chosen")
+	_check(start._models.size() == 1 and start._models[0].character_id == "beginner" and start._models[0].outfit == "beginner_club" and start._models[0].look.skin == 4, "the new hero should show what is chosen")
 	_check(int(SaveManager.read_save().gold) == 777, "choosing a look must not touch the save")
 	start.free()
+	GameManager.player_data = PlayerData.beginner("beginner_knife", Look.DEFAULT)
+	SaveManager.save_game()
+	SaveManager.load_game()
+	_check(GameManager.player_data.outfit() == "beginner_knife", "a beginner should load with their knife")
 
 	# A damaged file counts as no save, but is kept.
 	var file := FileAccess.open(PATH, FileAccess.WRITE)

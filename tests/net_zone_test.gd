@@ -52,30 +52,37 @@ func _test_channels() -> void:
 
 func _test_skills() -> void:
 	await _wait(0.5)
-	Net.request("accept", "wolf_cull")  # level 7 and a treant, see net_server.gd
+	Net.request("accept", "wolf_cull")  # level 22 and a treant, see net_server.gd
 	await _wait(0.4)
 	var treant := 0
 	for id in Net.monsters:
 		if Net.monsters[id].position.x < 50.0:
 			treant = id
 	_check(treant != 0, "the treant should appear")
-	# The key still refuses: this client doesn't know about level 7 yet.
+	# The key still refuses: this client doesn't know about level 22 yet.
 	await _tap(KEY_Q)
 	await _wait(0.6)
 	_check(Net.monsters[treant].hp == 120, "a locked skill should do nothing")
-	Net.request("rest", "")
+	Net.request("job", "beginner")  # not a job
+	Net.request("job", "knight")
+	Net.request("job", "mage")  # only once
 	await _wait(0.4)
+	var data := GameManager.player_data
+	_check(data.character_id == "knight" and data.equipped_weapon().id == "rusty_sword" and data.item_qty("rusty_sword") == 1, "should become a Knight, once: %s" % data.character_id)
+	Net.request("equip", "beginner_sword")
+	await _wait(0.4)
+	_check(data.equipped_weapon().id == "rusty_sword", "a Knight can't take up the beginner's sword again")
 	await _tap(KEY_Q)
 	await _wait(0.7)
-	_check(Net.monsters[treant].hp == 105, "Sweep should do 15 damage, left %d HP" % Net.monsters[treant].hp)
+	_check(Net.monsters[treant].hp == 103, "Sweep should do 17 damage, left %d HP" % Net.monsters[treant].hp)
 	Net._swing.rpc_id(1, [treant], "sweep")
 	Net._swing.rpc_id(1, [treant], "no such skill")
 	Net._swing.rpc_id(1, [treant], "assassinate")  # another class's
 	await _wait(0.4)
-	_check(Net.monsters[treant].hp == 105, "the server should refuse a skill during its cooldown or of another class")
+	_check(Net.monsters[treant].hp == 103, "the server should refuse a skill during its cooldown or of another class")
 	await _tap(KEY_R)
 	await _wait(1.0)
-	_check(Net.monsters[treant].hp == 45, "Finisher should do 60 damage, left %d HP" % Net.monsters[treant].hp)
+	_check(Net.monsters[treant].hp == 37, "Finisher should do 66 damage, left %d HP" % Net.monsters[treant].hp)
 	# Dash from 7 m away.
 	var hero: Player = get_tree().get_first_node_in_group("player")
 	for i in 24:
@@ -83,7 +90,7 @@ func _test_skills() -> void:
 		await _wait(0.03)
 	await _tap(KEY_E)
 	await _wait(0.8)
-	_check(Net.monsters[treant].hp == 30, "Shoulder Charge should do 15 damage, left %d HP" % Net.monsters[treant].hp)
+	_check(Net.monsters[treant].hp == 20, "Shoulder Charge should do 17 damage, left %d HP" % Net.monsters[treant].hp)
 	var hp := GameManager.player_data.hp
 	Net.request("accept", "boar_trouble")  # struck for 20, see net_server.gd
 	await _wait(0.5)
@@ -100,8 +107,6 @@ func _test_drops() -> void:
 		await _wait(0.8)
 	_check(data.item_qty("treant_bark") == 1, "the treant should drop its bark, bag: %s" % [data.inventory.keys()])
 	# The smith: materials and gold for +1 come from net_server.gd, for +2 not.
-	Net.request("buy", "rusty_sword")
-	Net.request("equip", "rusty_sword")
 	Net.request("upgrade", "")
 	Net.request("upgrade", "")
 	await _wait(0.5)
@@ -122,7 +127,7 @@ func _test_mage() -> void:
 	var gap := hero.global_position.distance_to(target.global_position)
 	await _tap(KEY_Q)
 	await _wait(0.9)
-	_check(gap > 7.0 and target.hp == hp - 15, "Fireball should do 15 from %.1f m, did %d" % [gap, hp - target.hp])
+	_check(gap > 7.0 and target.hp == hp - 17, "Fireball should do 17 from %.1f m, did %d" % [gap, hp - target.hp])
 
 
 ## A normal shot hits from there too, but the server allows it only one target.
@@ -143,11 +148,11 @@ func _test_archer() -> void:
 
 ## A new hero of this class, 7.5 m from a monster that stands still.
 func _stand_off(player_name: String, character: String) -> Monster:
-	_check(await _join(player_name, "correct horse", true, character) == "", "should create a %s: %s" % [character, Net.last_error])
+	_check(await _join(player_name, "correct horse", true) == "", "should create a %s: %s" % [character, Net.last_error])
 	await _wait(1.0)
 	Net.request("accept", "wolf_cull")
 	await _wait(0.4)
-	Net.request("rest", "")
+	Net.request("job", character)
 	await _wait(0.4)
 	var hero: Player = get_tree().get_first_node_in_group("player")
 	var target := Player.nearest_monster(hero, 50.0)

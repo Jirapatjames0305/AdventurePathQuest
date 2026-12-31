@@ -6,7 +6,11 @@ const POTION_SHOP_STOCK: Array[String] = [
 	"res://data/items/small_potion.tres",
 ]
 
+const BEGINNER_WEAPONS := ["beginner_knife", "beginner_sword", "beginner_club"]
 const BLACKSMITH_STOCK: Array[String] = [
+	"res://data/equipment/beginner_knife.tres",
+	"res://data/equipment/beginner_sword.tres",
+	"res://data/equipment/beginner_club.tres",
 	"res://data/equipment/rusty_sword.tres",
 	"res://data/equipment/reinforced_sword.tres",
 ]
@@ -34,7 +38,7 @@ const UPGRADES := [
 ]
 
 
-## shop: "potion" (general store), "smith" (weapons) or "magic".
+## shop: "potion" (general store), "smith" (the weapons this hero can wear) or "magic".
 func get_stock(shop: String) -> Array[ItemData]:
 	var paths: Array[String] = BLACKSMITH_STOCK
 	match shop:
@@ -42,7 +46,9 @@ func get_stock(shop: String) -> Array[ItemData]:
 		"magic": paths = MAGIC_SHOP_STOCK
 	var stock: Array[ItemData] = []
 	for path in paths:
-		stock.append(load(path))
+		var item: ItemData = load(path)
+		if item.type != "weapon" or GameManager.player_data.can_wear(item):
+			stock.append(item)
 	return stock
 
 
@@ -51,7 +57,7 @@ func can_buy(item: ItemData) -> bool:
 	var player := GameManager.player_data
 	if player.gold < item.price:
 		return false
-	if item.type == "weapon" and player.has_item(item.id):
+	if item.type == "weapon" and (player.has_item(item.id) or not player.can_wear(item)):
 		return false
 	return true
 
@@ -83,12 +89,13 @@ func sell(id := "") -> int:
 	return gold
 
 
-## The equipped weapon's next upgrade, or {} without a weapon or at the top.
+## The equipped weapon's next upgrade, or {} without a weapon, at the top or
+## for a beginner's.
 func next_upgrade() -> Dictionary:
 	var player := GameManager.player_data
 	var weapon := player.equipped_weapon()
 	var done: int = player.upgrades.get(weapon.id, 0) if weapon else UPGRADES.size()
-	return UPGRADES[done] if done < UPGRADES.size() else {}
+	return UPGRADES[done] if done < UPGRADES.size() and not weapon.beginner else {}
 
 
 func can_upgrade() -> bool:

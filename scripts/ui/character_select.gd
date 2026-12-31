@@ -2,7 +2,7 @@ extends Node3D
 ## The first screen, in three steps:
 ##   START   log in, create an account, or play offline (the saved hero, if any,
 ##           stands on the stage; a new game asks first)
-##   CREATE  job, face, hair and colours of a new hero
+##   CREATE  face, hair, colours and first weapon of a new hero, who has no job yet
 ##   HERO    the account's own hero, before entering the world
 ## Online heroes live on the server, which says after the login whether there is one.
 
@@ -32,7 +32,7 @@ var _online := false
 ## Waiting for the server
 var _busy := false
 var _models: Array[CharacterModel] = []
-var _job := "knight"
+var _weapon: String = ShopManager.BEGINNER_WEAPONS[1]
 var _look := {}
 var _turning := false
 var _camera_move: Tween
@@ -45,9 +45,8 @@ var _address_field: LineEdit
 var _password_field: LineEdit
 var _online_status: Label
 var _hero_label: Label
-var _job_label: Label
-var _job_skills: HBoxContainer
-var _job_buttons := {}
+var _weapon_label: Label
+var _weapon_buttons := {}
 var _look_rows := {}  # Look key -> its Label (names) or Array of buttons (colours)
 var _screens := {}  # Step -> what is on screen then
 
@@ -131,35 +130,43 @@ func _go(step: Step) -> void:
 			if save.is_empty():
 				_line_up()
 			else:
-				_show_hero(save.character, Look.clean(save.get("look")))
+				_show_saved(save)
 		Step.CREATE:
 			title.text = "Create Your Hero"
 			_look = Look.random()
 			_look_at("hero")
-			_choose_job(_job)
+			_choose_weapon(_weapon)
 		Step.HERO:
 			title.text = "Welcome Back"
 			_look_at("hero")
 
 
-## Everyone who can be played, side by side.
+## Everything a hero can become, side by side.
 func _line_up() -> void:
 	_clear_stage()
-	var ids := CharacterModel.ids()
+	var ids := CharacterModel.jobs()
 	for i in ids.size():
-		_add_model(ids[i], Look.random(), (i - (ids.size() - 1) / 2.0) * SPACING)
+		_add_model(ids[i], "", Look.random(), (i - (ids.size() - 1) / 2.0) * SPACING)
 	ring.hide()
 
 
-func _show_hero(job: String, look: Dictionary) -> void:
+## A hero from the save file or the server.
+func _show_saved(hero: Dictionary) -> void:
+	var data := PlayerData.new()
+	data.from_dict(hero)
+	_show_hero(data.character_id, data.outfit(), data.look)
+
+
+func _show_hero(job: String, outfit: String, look: Dictionary) -> void:
 	_clear_stage()
-	_add_model(job, look, 0.0)
+	_add_model(job, outfit, look, 0.0)
 	ring.show()
 
 
-func _add_model(job: String, look: Dictionary, x: float) -> void:
+func _add_model(job: String, outfit: String, look: Dictionary, x: float) -> void:
 	var model := CharacterModel.new()
 	model.character_id = job
+	model.outfit = outfit
 	model.look = look
 	model.headgear = _view != "face"
 	model.position.x = x
@@ -243,7 +250,7 @@ func _on_logged_in(hero: Dictionary) -> void:
 	var info := CharacterModel.info(hero.character)
 	_hero_label.text = "%s\n%s  ·  Lv.%d" % [_name_field.text, info.name, int(hero.level)]
 	_go(Step.HERO)
-	_show_hero(hero.character, Look.clean(hero.get("look")))
+	_show_saved(hero)
 	_models[0].play("Cheer")
 
 
@@ -303,17 +310,20 @@ func _on_enter_pressed() -> void:
 # --- Creating a hero ---
 
 func _build_create() -> void:
-	var jobs := _panel(Step.CREATE, Control.PRESET_CENTER_LEFT)
-	for id in CharacterModel.ids():
-		var info := CharacterModel.info(id)
-		var button := _button(info.name, _choose_job.bind(id), 250)
-		button.icon = UiKit.icon(info.icon)
-		button.add_theme_constant_override("icon_max_width", 28)
+	var weapons := _panel(Step.CREATE, Control.PRESET_CENTER_LEFT)
+	_text(weapons, 20).text = "First weapon"
+	for id: String in ShopManager.BEGINNER_WEAPONS:
+		var item := PlayerData.find_item(id)
+		var button := _button(item.display_name, _choose_weapon.bind(id), 270)
+		button.icon = item.icon()
+		button.add_theme_constant_override("icon_max_width", 48)
+		for state in ["normal", "hover", "pressed", "hover_pressed"]:
+			button.add_theme_color_override("icon_%s_color" % state, Color.WHITE)
 		button.add_theme_constant_override("h_separation", 12)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.toggle_mode = true
-		jobs.add_child(button)
-		_job_buttons[id] = button
+		weapons.add_child(button)
+		_weapon_buttons[id] = button
 
 	var looks := _panel(Step.CREATE, Control.PRESET_CENTER_RIGHT)
 	for key in CHOICES:
@@ -338,27 +348,24 @@ func _build_create() -> void:
 	looks.add_child(_button("Surprise me", _on_random_pressed, 0))
 
 	var bottom := _panel(Step.CREATE, Control.PRESET_CENTER_BOTTOM)
-	_job_label = _text(bottom, 20)
-	_job_skills = _row(bottom)
-	_job_skills.add_theme_constant_override("separation", 26)
+	_weapon_label = _text(bottom, 20)
+	bottom.add_child(HSeparator.new())
+	_text(bottom, 18).text = "You start without a job. At Lv.%d you choose one:" % PlayerData.JOB_LEVEL
+	var jobs := _row(bottom)
+	jobs.add_theme_constant_override("separation", 22)
+	for id in CharacterModel.jobs():
+		var info := CharacterModel.info(id)
+		jobs.add_child(UiKit.chip(UiKit.icon(info.icon), info.name))
 	var buttons := _row(bottom)
 	buttons.add_child(_button("Back", _on_back_pressed, 180))
 	buttons.add_child(_main_button("Start Adventure", _on_create_pressed, 340))
 
 
-func _choose_job(id: String) -> void:
-	_job = id
-	for other in _job_buttons:
-		_job_buttons[other].set_pressed_no_signal(other == id)
-	_job_label.text = CharacterModel.info(id).blurb
-	for child in _job_skills.get_children():
-		child.queue_free()
-	for skill in Skills.OF[id]:
-		var box := HBoxContainer.new()
-		box.add_child(UiKit.skill_card(skill, id, 52))
-		box.add_child(UiKit.key_cap(Skills.ALL[skill].key, 15))
-		box.add_child(UiKit.label(Skills.ALL[skill].name, 18))
-		_job_skills.add_child(box)
+func _choose_weapon(id: String) -> void:
+	_weapon = id
+	for other in _weapon_buttons:
+		_weapon_buttons[other].set_pressed_no_signal(other == id)
+	_weapon_label.text = PlayerData.find_item(id).description
 	_look_at("hero")
 	_update_look()
 	_models[0].play("Cheer")
@@ -387,7 +394,7 @@ func _update_look() -> void:
 		else:
 			for i in _look_rows[key].size():
 				_look_rows[key][i].set_pressed_no_signal(i == _look[key])
-	_show_hero(_job, _look)
+	_show_hero("beginner", _weapon, _look)
 
 
 func _on_create_pressed() -> void:
@@ -395,12 +402,10 @@ func _on_create_pressed() -> void:
 		return
 	if _online:
 		_busy = true
-		Net.create_hero(_job, _look)
+		Net.create_hero(_weapon, _look)
 		return
 	# Coming back here after an online game leaves the old hero in memory.
-	GameManager.player_data = PlayerData.new()
-	GameManager.player_data.character_id = _job
-	GameManager.player_data.look = _look
+	GameManager.player_data = PlayerData.beginner(_weapon, _look)
 	SaveManager.start_new_game()
 	GameManager.goto_ravenfall()
 

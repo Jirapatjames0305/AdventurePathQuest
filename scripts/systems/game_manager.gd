@@ -107,9 +107,14 @@ func perform(action: String, id: String) -> Dictionary:
 			if ShopManager.upgrade():
 				return {"found": "Upgraded: %s" % player_data.item_name(player_data.equipped_weapon()), "sound": "equip"}
 		"equip":
-			if player_data.has_item(id):
+			if player_data.has_item(id) and player_data.can_wear(player_data.inventory[id].item):
 				player_data.equip_weapon(player_data.inventory[id].item)
 				return {"sound": "equip"}
+		"job":
+			if player_data.may_choose_job() and id in CharacterModel.jobs():
+				player_data.take_job(id)
+				SaveManager.save_game()
+				return {"found": "You are %s now!   +1 %s" % [CharacterModel.a_name(id), PlayerData.find_item(PlayerData.JOB_GIFT).display_name], "sound": "quest_done"}
 		"hunt":
 			var prey := OfflineHunt.find(id)
 			if prey and OfflineHunt.unlocked(player_data, prey):

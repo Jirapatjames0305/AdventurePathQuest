@@ -13,7 +13,7 @@ func _ready() -> void:
 		var basic: String = Skills.ALL[Skills.basic(id)].anim
 		var anims := [basic, "Dodge_Forward"]
 		_check(model._anim.current_animation == CharacterModel.info(id).get("idle", "Idle") and basic in Net.ACTIONS and model._anim.has_animation(basic), "%s can't stand or attack" % id)
-		_check(Skills.OF[id].map(func(skill: String) -> String: return Skills.ALL[skill].key) == ["Q", "E", "R"], "%s should have a Q, an E and an R" % id)
+		_check(Skills.OF[id].map(func(skill: String) -> String: return Skills.ALL[skill].key) == (["Q"] if id == "beginner" else ["Q", "E", "R"]), "%s has the wrong keys" % id)
 		for skill_id in Skills.OF[id]:
 			var skill: Dictionary = Skills.ALL[skill_id]
 			_check(model._anim.has_animation(skill.anim) and skill.anim in Net.ACTIONS, "%s can't play %s" % [id, skill.name])
@@ -42,7 +42,7 @@ func _ready() -> void:
 	_check(front.hp == 600 and back.hp == 600 and Player.skill_wait("sweep") == 0.0, "skills should be locked at level 1")
 
 	# Q hits all round, even while attack is held; then it cools down.
-	data.level = 7
+	data.level = 22
 	_key(KEY_J, true)
 	await _wait(0.2)
 	await _tap(KEY_Q)
@@ -93,6 +93,7 @@ func _ready() -> void:
 	await _test_rogue(world, hero)
 	await _test_barbarian(world, hero)
 	await _test_archer(world, hero)
+	await _test_beginner(world, hero)
 
 	# Zone changes make a new hero; cooldowns stay.
 	Player.skill_ready["finisher"] = Time.get_ticks_msec() + 20000
@@ -208,6 +209,29 @@ func _test_archer(world: Node3D, hero: Player) -> void:
 	_check(near.hp == 514 and hero.global_position.x < 96.0, "Evasive Shot should do 18 and jump back: %d HP, at %.1f" % [near.hp, hero.global_position.x])
 	for monster in [near, next, wide]:
 		monster.free()
+
+
+func _test_beginner(world: Node3D, hero: Player) -> void:
+	_become(hero, "beginner")
+	var data := GameManager.player_data
+	data.level = 2
+	data.add_item(PlayerData.find_item("beginner_club"))
+	data.equip_weapon(PlayerData.find_item("beginner_club"))
+	GameManager.player_changed.emit({})
+	await _wait(0.1)
+	_check(hero.model.character_id == "beginner" and hero.model.outfit == "beginner_club", "the hero should hold the club")
+	var near := _monster(world, Vector3(102, 0, 0))
+	await _tap(KEY_Q)
+	await _wait(0.8)
+	_check(near.hp == 600, "Heavy Blow should be locked at level 2")
+	data.level = 3
+	await _tap(KEY_Q)
+	await _wait(1.0)
+	_check(near.hp == 580, "Heavy Blow should do 20 with the club, left %d" % near.hp)
+	await _tap(KEY_J)
+	await _wait(1.2)
+	_check(near.hp == 566, "a swing of the club should do 14, left %d" % near.hp)
+	near.free()
 
 
 func _monster(world: Node3D, at: Vector3) -> Monster:

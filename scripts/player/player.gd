@@ -65,6 +65,7 @@ func _enter_tree() -> void:
 	# Set before Model's _ready so it loads the chosen hero only once.
 	$Model.character_id = GameManager.player_data.character_id
 	$Model.look = GameManager.player_data.look
+	$Model.outfit = GameManager.player_data.outfit()
 	position = GameManager.spawn
 
 
@@ -81,8 +82,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		for id in Skills.OF[GameManager.player_data.character_id]:
 			var key: Dictionary = Skills.KEYS[Skills.ALL[id].key]
 			if event.is_action_pressed(key.action):
-				if GameManager.player_data.level < key.level:
-					get_tree().call_group("toaster", "show_toast", "%s unlocks at Lv.%d" % [Skills.ALL[id].name, key.level])
+				if GameManager.player_data.level < Skills.level(id):
+					get_tree().call_group("toaster", "show_toast", "%s unlocks at Lv.%d" % [Skills.ALL[id].name, Skills.level(id)])
 					Sound.play("ui_error")
 				elif skill_wait(id) <= 0.0:
 					_skill_buffered = id
@@ -292,6 +293,10 @@ func collect_reward(enemy: EnemyData, share := 1.0) -> void:
 
 
 func _on_player_changed(result: Dictionary) -> void:
+	var data := GameManager.player_data
+	if model.character_id != data.character_id or model.outfit != data.outfit():
+		model.outfit = data.outfit()
+		model.set_character(data.character_id)
 	if result.get("level_ups", 0) > 0:
 		_show_level_up()
 

@@ -110,9 +110,9 @@ All numbers are starting values to tune by playtesting.
 
 | Key | Use | Cooldown | Unlock |
 |---|---|---|---|
-| Q | Several monsters at once | 5 s | Lv.2 |
-| E | Move: open a fight, or get out of one | 8 s | Lv.4 |
-| R | Bosses, elites, big groups | 30 s | Lv.7 |
+| Q | Several monsters at once | 5 s | Lv.10 |
+| E | Move: open a fight, or get out of one | 8 s | Lv.15 |
+| R | Bosses, elites, big groups | 30 s | Lv.22 |
 
 - Cooldowns only, no MP. Farming without skills must work, just slower.
 - **Built 2026-12-28** with one set for all heroes; **each class got its own set 2026-12-29**. `scripts/player/skills.gd` holds the numbers, `player.gd` plays them, `hero_hud.gd` shows them above the navbar. Tests: `tests/skill_test.tscn`, `tests/net_zone_test.tscn`.
@@ -130,7 +130,7 @@ Damage is in normal hits; all are starting values.
 - Classes differ in skills only, with the same stats and the same normal attack; a Mage still fights close up between skills. The one exception is the Archer (2026-12-31): a normal attack is a shot at the first monster in line up to 9 m away, for 0.85× (`Skills.basic`). Whether that is a fair price for the distance needs playtesting.
 - Weapons in the hand differ too: the Knight carries a sword and no shield, the Barbarian axe and shield, the Rogue two knives, the Mage a staff, the Archer a bow.
 - Fireball and Meteor follow their target until they land. With no monster in reach they come down 5 m ahead.
-- The creation screen lists each class's skills. A hero's class and look can't be changed later.
+- A new hero is a Beginner with one skill: **Heavy Blow** (Q, 1.8×, 2.6 m in front, 5 s) from Lv. 3 (2026-12-31). The look and, once chosen, the job can't be changed later.
 
 - A skill cuts a normal swing short. A dodge cancels a skill, and its cooldown is still spent. The dash gives no invulnerability.
 - Online the server checks class, level, cooldown, reach, number of targets and damage, and halves the damage a guarding Knight takes; other players see the move and its effect. Cooldowns carry over between zones.
@@ -464,7 +464,7 @@ Code: `scripts/systems/sound.gd` (autoload `Sound`). Files: [assets.md](assets.m
 
 New sound: put `<name>.ogg` in `audio/sfx/` and call `Sound.play("<name>")` or `Sound.play_at("<name>", position)`. `tests/sound_test.tscn` fails if a file is missing.
 
-### Classes and weapons (draft 2026-12-31, not built)
+### Classes and weapons (draft 2026-12-31, CL1 built)
 
 Asked for by the user: everyone starts without a job; class 1 at Lv. 10, class 2 at 30, class 3 at 50, class 4 at 70; levels end at 80 in Phase 1; the beginner wears a wooden club, a rusty sword or a rusty knife. Everything else here is a proposal.
 
@@ -477,7 +477,7 @@ Asked for by the user: everyone starts without a job; class 1 at Lv. 10, class 2
 | Dagger | Beginner | Rogue | Shadowblade | Nightstalker | Moonreaper |
 | Axe | Beginner | Barbarian | Ravager | Warbringer | Sunbreaker |
 | Bow | Beginner | Archer | Strider | Hawkeye | Skypiercer |
-| Outfit | to make, plain travel clothes | made | made | made | to make |
+| Outfit | made: the bare hero's linen and plain shoes | made | made | made | to make |
 | Skills | one plain blow (Q) at Lv. 3 | Q at 10, E at 15, R at 22 | stronger Q, E, R | again | again |
 | Weapons | the three beginner ones | common | rare | epic | legendary |
 
@@ -499,7 +499,12 @@ The weapon in the hero's hand follows the one worn, so the 18 weapon icons and t
 - Heroes made so far already have a job. They keep it whatever their level.
 
 **Order**
-1. CL1: Beginner, the three beginner weapons, choice of job at Lv. 10, skill levels, level cap 80, server checks.
+1. ✅ CL1 (2026-12-31): Beginner, the three beginner weapons, choice of job at Lv. 10, skill levels, level cap 80, server checks.
+   - The creation screen asks for the look and the first weapon. The hero holds the beginner weapon that is equipped, for other players too.
+   - `ItemData.pace`: a normal swing takes this many times as long and does this many times the damage (knife 0.8, sword 1, club 1.3), so the three do about the same per second. Skills don't change with it.
+   - Beginner weapons cost 5 gold, can't be upgraded and only a Beginner can wear them; a Beginner can wear nothing else.
+   - The job is chosen at Captain Aldric by the fountain, after a warning that it is for good. The gift is the Iron Sword for every job until CL2 brings the common weapons.
+   - At Lv. 80 EXP stops at 0. Online the server decides on the weapon, the job and the level; clients need protocol 14.
 2. CL2: the five common weapons, weapon kinds per job, the weapon in the hand.
 3. CL3: class 2 at Lv. 30 with rare weapons, simpler models at a distance.
 4. CL4: zones, monsters and bosses for Lv. 16 to 50, then class 3 and epic weapons.
