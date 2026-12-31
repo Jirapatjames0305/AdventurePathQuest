@@ -6,7 +6,6 @@
 script = ExtResource("1")
 id = "wolf_pelt"
 display_name = "Wolf Pelt"
-emoji = "🐺"
 type = "material"
 price = 12
 description = "Thick grey fur from Blackwood."

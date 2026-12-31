@@ -39,7 +39,7 @@ func save_game() -> void:
 		file.close()
 	if not file or DirAccess.rename_absolute(path + ".tmp", path) != OK:
 		push_error("Could not write the save file %s" % path)
-		get_tree().call_group("toaster", "show_toast", "⚠️ Could not save the game")
+		get_tree().call_group("toaster", "show_toast", "Could not save the game")
 
 
 ## The saved game, or {} if there is none. An unreadable file is set aside,

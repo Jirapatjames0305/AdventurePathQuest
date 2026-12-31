@@ -6,7 +6,6 @@
 script = ExtResource("1")
 model = "wolf"
 display_name = "Forest Wolf"
-emoji = "🐺"
 level = 4
 power = 30
 max_hp = 40

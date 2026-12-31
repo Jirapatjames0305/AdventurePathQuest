@@ -6,8 +6,8 @@
 script = ExtResource("1")
 id = "reinforced_sword"
 display_name = "Reinforced Sword"
-emoji = "⚔️"
 type = "weapon"
+rarity = "rare"
 value = 25
 price = 20
 description = "Blacksmith-strengthened steel. ATK +25."

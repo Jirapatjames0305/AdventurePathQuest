@@ -21,7 +21,7 @@ func locked() -> bool:
 
 
 func prompt() -> String:
-	return "🔒 Defeat the %s first" % guardian if locked() else "Open chest"
+	return "Defeat the %s first" % guardian if locked() else "Open chest"
 
 
 func _on_player_changed(_result: Dictionary) -> void:

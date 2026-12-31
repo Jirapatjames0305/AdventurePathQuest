@@ -6,7 +6,6 @@
 script = ExtResource("1")
 model = "bat"
 display_name = "Forest Bat"
-emoji = "🦇"
 level = 2
 power = 20
 max_hp = 20

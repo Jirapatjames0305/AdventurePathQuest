@@ -6,7 +6,6 @@
 script = ExtResource("1")
 model = "spider"
 display_name = "Giant Spider"
-emoji = "🕷️"
 level = 7
 power = 55
 max_hp = 70

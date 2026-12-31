@@ -240,22 +240,22 @@ func _on_enemy_defeated(enemy: EnemyData) -> void:
 	var waiting := _boss == null
 	_refresh_lair()
 	if waiting and _boss:
-		get_tree().call_group("toaster", "show_toast", "👑 The %s has come to its lair!" % _lair_name)
+		get_tree().call_group("toaster", "show_toast", "The %s has come to its lair!" % _lair_name)
 	elif enemy.display_name == _lair_name:
-		get_tree().call_group("toaster", "show_toast", "🏆 The %s is defeated!" % _lair_name)
+		get_tree().call_group("toaster", "show_toast", "The %s is defeated!" % _lair_name)
 
 
 ## Locked (sign shows what is left) → boss present → defeated for good.
 func _refresh_lair() -> void:
 	var kills := GameManager.player_data.kills
 	if Net.online:
-		_lair_sign.text = "👑 " + _lair_name
+		_lair_sign.text = _lair_name
 		return
 	if Net.is_server:
 		_spawn_boss()  # shared by everyone, so nobody's kills can lock it
 		return
 	if kills.has(_lair_name):
-		_lair_sign.text = "🏆 %s defeated" % _lair_name
+		_lair_sign.text = "%s defeated" % _lair_name
 		return
 	var left := PackedStringArray()
 	for kind in lair_key:
@@ -266,9 +266,9 @@ func _refresh_lair() -> void:
 	_lair_sign.font_size = 64 if left.is_empty() else 36
 	_lair_sign.position.y = 6.0 if left.is_empty() else 2.8
 	if not left.is_empty():
-		_lair_sign.text = "🔒 %s\nDefeat: " % _lair_name + "  ·  ".join(left)
+		_lair_sign.text = "%s (locked)\nDefeat: " % _lair_name + "  ·  ".join(left)
 		return
-	_lair_sign.text = "👑 " + _lair_name
+	_lair_sign.text = _lair_name
 	if _boss == null:
 		_spawn_boss()
 
@@ -318,7 +318,7 @@ func _camp_spots(count: int, spread: float) -> Array[Vector3]:
 
 func _camp_sign(enemy: EnemyData, center: Vector3, count: int, boss: bool) -> Label3D:
 	var sign := Label3D.new()
-	sign.text = "%s %s%s" % [enemy.emoji, enemy.display_name, "" if boss else "  ×%d" % count]
+	sign.text = "%s%s" % [enemy.display_name, "" if boss else "  ×%d" % count]
 	sign.font_size = 64 if boss else 48
 	sign.pixel_size = 0.012
 	sign.outline_size = 16

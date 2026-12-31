@@ -32,7 +32,7 @@ func _process(_delta: float) -> void:
 	_exp.max_value = player.exp_to_next()
 	_exp.value = player.experience
 	_hp.text = "%d / %d" % [player.hp, player.max_hp]
-	_potions.text = "[1] 🧪 ×%d" % count
+	_potions.text = "×%d" % count
 	_skill_row.visible = not _npc_window.is_open()  # a long window reaches down here
 	for id in _slots:
 		_update_slot(id, player.level)
@@ -49,7 +49,7 @@ func _update_slot(id: String, level: int) -> void:
 	slot.icon.modulate.a = 0.35 if locked else 1.0
 	slot.text.text = "Lv.%d" % key.level if locked else ("%d" % ceili(wait) if wait > 0.0 else "")
 	if not locked and _level_seen < key.level:
-		get_tree().call_group("toaster", "show_toast", "%s New skill: %s  [%s]" % [skill.icon, skill.name, skill.key])
+		get_tree().call_group("toaster", "show_toast", "New skill: %s  [%s]" % [skill.name, skill.key])
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -66,24 +66,29 @@ func _build_skills() -> void:
 	row.anchor_bottom = 1.0
 	row.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	row.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	row.offset_bottom = -112
+	row.offset_bottom = -132
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(row)
 	_skill_row = row
-	for id in Skills.OF[GameManager.player_data.character_id]:
+	var job := GameManager.player_data.character_id
+	for id in Skills.OF[job]:
 		var slot := Panel.new()
-		slot.custom_minimum_size = Vector2(76, 76)
+		slot.custom_minimum_size = Vector2(80, 80)
 		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(slot)
-		var icon := _slot_label(slot, Skills.ALL[id].icon, 34, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER)
-		var shade := ColorRect.new()
-		shade.color = Color(0, 0, 0, 0.6)
+		var card := UiKit.skill_card(id, job, 72)
+		card.position = Vector2(4, 4)
+		slot.add_child(card)
+		var shade := Panel.new()
+		shade.add_theme_stylebox_override("panel", UiKit.flat(Color(0.03, 0.05, 0.1, 0.72), [10, 10, 10, 10]))
 		shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		slot.add_child(shade)
+		card.add_child(shade)
 		var text := _slot_label(slot, "", 26, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER)
-		_slot_label(slot, " " + Skills.ALL[id].key, 20, HORIZONTAL_ALIGNMENT_LEFT, VERTICAL_ALIGNMENT_TOP)
-		_slots[id] = {"icon": icon, "shade": shade, "text": text}
+		var key := UiKit.key_cap(Skills.ALL[id].key, 16)
+		key.position = Vector2(-4, -6)
+		slot.add_child(key)
+		_slots[id] = {"icon": card.get_child(0), "shade": shade, "text": text}
 
 
 func _slot_label(slot: Panel, text: String, size: int, horizontal: HorizontalAlignment, vertical: VerticalAlignment) -> Label:
@@ -118,6 +123,8 @@ func _build() -> void:
 	_level = Label.new()
 	_level.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_level)
+	row.add_child(UiKit.key_cap("1", 14))
+	row.add_child(UiKit.picture(preload("res://assets/icons/items/small_potion.png"), 28))
 	_potions = Label.new()
 	row.add_child(_potions)
 	_bar = ProgressBar.new()

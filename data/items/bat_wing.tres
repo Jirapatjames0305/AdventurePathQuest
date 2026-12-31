@@ -6,7 +6,6 @@
 script = ExtResource("1")
 id = "bat_wing"
 display_name = "Bat Wing"
-emoji = "🦇"
 type = "material"
 price = 6
 description = "Thin, leathery and surprisingly strong."

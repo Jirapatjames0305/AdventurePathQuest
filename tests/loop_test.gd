@@ -146,7 +146,7 @@ func _ready() -> void:
 		ok = false
 	p.gold = 100000
 	GameManager.act("upgrade")
-	if p.attack_power() != p.power + 18 or p.gold != 99970 or p.item_qty("slime_gel") != 1 or p.item_name(sword) != "Rusty Sword +1":
+	if p.attack_power() != p.power + 18 or p.gold != 99970 or p.item_qty("slime_gel") != 1 or p.item_name(sword) != "Iron Sword +1":
 		printerr("[TEST] FAIL: +1 should give 8 ATK for 30 gold and 3 gels")
 		ok = false
 	for file in DirAccess.get_files_at("res://data/items"):

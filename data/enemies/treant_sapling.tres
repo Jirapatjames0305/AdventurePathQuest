@@ -6,7 +6,6 @@
 script = ExtResource("1")
 model = "treant"
 display_name = "Treant Sapling"
-emoji = "🌳"
 level = 8
 power = 60
 max_hp = 120

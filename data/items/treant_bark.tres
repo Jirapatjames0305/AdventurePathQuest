@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = "treant_bark"
 display_name = "Treant Bark"
-emoji = "🪵"
 type = "material"
+rarity = "rare"
 price = 24
 description = "Still faintly warm."

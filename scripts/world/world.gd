@@ -3,7 +3,7 @@ extends Node3D
 ## the UI; in other zones the town makes way for that zone's region.
 
 ## What every zone needs. The rest of the scene is Ravenfall.
-const SHARED := ["WorldEnvironment", "Sun", "Player", "CameraRig", "RavenfallUI", "MapGrid", "OcclusionFader",
+const SHARED := ["WorldEnvironment", "Sun", "Player", "CameraRig", "RavenfallUI", "Inventory", "MapGrid", "OcclusionFader",
 	"MinimapLayer", "NpcInteraction", "NavBar", "HeroHud", "RemotePlayers", "RemoteMonsters", "SocialHud"]
 
 const TOWN_GRASS := [Color(0.38, 0.56, 0.28), Color(0.47, 0.64, 0.34)]

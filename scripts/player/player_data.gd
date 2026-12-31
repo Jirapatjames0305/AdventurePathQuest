@@ -201,7 +201,7 @@ func upgrade_bonus(item: ItemData) -> int:
 	return upgrades.get(item.id, 0) * ShopManager.UPGRADE_ATK
 
 
-## "Rusty Sword +3"
+## "Iron Sword +3"
 func item_name(item: ItemData) -> String:
 	return item.display_name + (" +%d" % upgrades[item.id] if upgrades.has(item.id) else "")
 

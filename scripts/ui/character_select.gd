@@ -46,6 +46,7 @@ var _password_field: LineEdit
 var _online_status: Label
 var _hero_label: Label
 var _job_label: Label
+var _job_skills: HBoxContainer
 var _job_buttons := {}
 var _look_rows := {}  # Look key -> its Label (names) or Array of buttons (colours)
 var _screens := {}  # Step -> what is on screen then
@@ -124,7 +125,7 @@ func _go(step: Step) -> void:
 		_screens[other].visible = other == step
 	match step:
 		Step.START:
-			title.text = "⚔️ The Frontier"
+			title.text = "The Frontier"
 			var save := SaveManager.read_save()
 			_look_at("all")
 			if save.is_empty():
@@ -132,12 +133,12 @@ func _go(step: Step) -> void:
 			else:
 				_show_hero(save.character, Look.clean(save.get("look")))
 		Step.CREATE:
-			title.text = "✨ Create Your Hero"
+			title.text = "Create Your Hero"
 			_look = Look.random()
 			_look_at("hero")
 			_choose_job(_job)
 		Step.HERO:
-			title.text = "👋 Welcome Back"
+			title.text = "Welcome Back"
 			_look_at("hero")
 
 
@@ -205,15 +206,15 @@ func _build_start(save: Dictionary) -> void:
 	_address_field = _field("Server address", "127.0.0.1", 64)
 	row.add_child(_address_field)
 	row = _row(box)
-	row.add_child(_button("🌐 Log in", _on_online_pressed.bind(false), 300))
-	row.add_child(_button("✨ Create account", _on_online_pressed.bind(true), 300))
+	row.add_child(_main_button("Log in", _on_online_pressed.bind(false), 300))
+	row.add_child(_button("Create account", _on_online_pressed.bind(true), 300))
 	_online_status = _text(box, 20)
 	box.add_child(HSeparator.new())
 	row = _row(box)
 	var caption := _text(row, 20)
 	caption.text = "Play offline:"
 	if not save.is_empty():
-		_continue = _button("▶️ Continue — %s Lv.%d" % [CharacterModel.info(save.character).name, int(save.level)], _on_continue_pressed, 340)
+		_continue = _button("Continue — %s Lv.%d" % [CharacterModel.info(save.character).name, int(save.level)], _on_continue_pressed, 340)
 		row.add_child(_continue)
 		_confirm = ConfirmationDialog.new()
 		_confirm.title = "New Game"
@@ -221,7 +222,7 @@ func _build_start(save: Dictionary) -> void:
 		_confirm.ok_button_text = "Start over"
 		_confirm.confirmed.connect(_create_offline)
 		add_child(_confirm)
-	row.add_child(_button("🌟 New Game", _on_start_pressed, 220))
+	row.add_child(_button("New Game", _on_start_pressed, 220))
 
 
 func _on_online_pressed(create: bool) -> void:
@@ -240,7 +241,7 @@ func _on_logged_in(hero: Dictionary) -> void:
 		_go(Step.CREATE)
 		return
 	var info := CharacterModel.info(hero.character)
-	_hero_label.text = "%s\n%s %s  ·  Lv.%d" % [_name_field.text, info.emoji, info.name, int(hero.level)]
+	_hero_label.text = "%s\n%s  ·  Lv.%d" % [_name_field.text, info.name, int(hero.level)]
 	_go(Step.HERO)
 	_show_hero(hero.character, Look.clean(hero.get("look")))
 	_models[0].play("Cheer")
@@ -289,8 +290,8 @@ func _build_hero() -> void:
 	var box := _panel(Step.HERO, Control.PRESET_CENTER_BOTTOM)
 	_hero_label = _text(box, 32)
 	var row := _row(box)
-	row.add_child(_button("↩️ Log out", _on_back_pressed, 200))
-	row.add_child(_button("🌟 Enter the World", _on_enter_pressed, 360))
+	row.add_child(_button("Log out", _on_back_pressed, 200))
+	row.add_child(_main_button("Enter the World", _on_enter_pressed, 360))
 
 
 func _on_enter_pressed() -> void:
@@ -305,7 +306,11 @@ func _build_create() -> void:
 	var jobs := _panel(Step.CREATE, Control.PRESET_CENTER_LEFT)
 	for id in CharacterModel.ids():
 		var info := CharacterModel.info(id)
-		var button := _button("%s %s" % [info.emoji, info.name], _choose_job.bind(id), 250)
+		var button := _button(info.name, _choose_job.bind(id), 250)
+		button.icon = UiKit.icon(info.icon)
+		button.add_theme_constant_override("icon_max_width", 28)
+		button.add_theme_constant_override("h_separation", 12)
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.toggle_mode = true
 		jobs.add_child(button)
 		_job_buttons[id] = button
@@ -330,22 +335,30 @@ func _build_create() -> void:
 				row.add_child(swatch)
 				_look_rows[key].append(swatch)
 	looks.add_child(HSeparator.new())
-	looks.add_child(_button("🎲 Surprise me", _on_random_pressed, 0))
+	looks.add_child(_button("Surprise me", _on_random_pressed, 0))
 
 	var bottom := _panel(Step.CREATE, Control.PRESET_CENTER_BOTTOM)
 	_job_label = _text(bottom, 20)
+	_job_skills = _row(bottom)
+	_job_skills.add_theme_constant_override("separation", 26)
 	var buttons := _row(bottom)
-	buttons.add_child(_button("↩️ Back", _on_back_pressed, 180))
-	buttons.add_child(_button("🌟 Start Adventure", _on_create_pressed, 340))
+	buttons.add_child(_button("Back", _on_back_pressed, 180))
+	buttons.add_child(_main_button("Start Adventure", _on_create_pressed, 340))
 
 
 func _choose_job(id: String) -> void:
 	_job = id
 	for other in _job_buttons:
 		_job_buttons[other].set_pressed_no_signal(other == id)
-	var skills: Array = Skills.OF[id].map(func(skill: String) -> String:
-		return "[%s] %s %s" % [Skills.ALL[skill].key, Skills.ALL[skill].icon, Skills.ALL[skill].name])
-	_job_label.text = CharacterModel.info(id).blurb + "\n" + "   ".join(skills)
+	_job_label.text = CharacterModel.info(id).blurb
+	for child in _job_skills.get_children():
+		child.queue_free()
+	for skill in Skills.OF[id]:
+		var box := HBoxContainer.new()
+		box.add_child(UiKit.skill_card(skill, id, 52))
+		box.add_child(UiKit.key_cap(Skills.ALL[skill].key, 15))
+		box.add_child(UiKit.label(Skills.ALL[skill].name, 18))
+		_job_skills.add_child(box)
 	_look_at("hero")
 	_update_look()
 	_models[0].play("Cheer")
@@ -429,6 +442,12 @@ func _text(box: Container, size: int) -> Label:
 	return label
 
 
+func _main_button(text: String, pressed: Callable, width: int) -> Button:
+	var button := _button(text, pressed, width)
+	button.theme_type_variation = "PrimaryButton"
+	return button
+
+
 func _button(text: String, pressed: Callable, width: int) -> Button:
 	var button := Button.new()
 	button.text = text
@@ -456,7 +475,7 @@ func _swatch(color: Color) -> Button:
 
 func _build_sound_button() -> void:
 	var button := Button.new()
-	button.text = "🔊 Sound  [F12]"
+	button.text = "Sound  [F12]"
 	button.focus_mode = Control.FOCUS_NONE
 	button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 24)
 	button.grow_horizontal = Control.GROW_DIRECTION_BEGIN

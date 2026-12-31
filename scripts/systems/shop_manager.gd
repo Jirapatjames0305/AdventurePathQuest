@@ -113,22 +113,6 @@ func upgrade() -> bool:
 	return true
 
 
-## The smith's offer in words: [title, details].
-func upgrade_text() -> Array[String]:
-	var player := GameManager.player_data
-	var weapon := player.equipped_weapon()
-	if not weapon:
-		return ["⚒️ Upgrade your weapon", "Equip a weapon first."]
-	var cost := next_upgrade()
-	if cost.is_empty():
-		return ["⚒️ " + player.item_name(weapon), "As good as it gets."]
-	var needs := PackedStringArray(["💰 %d / %d" % [player.gold, cost.gold]])
-	for id in cost.items:
-		var item := PlayerData.find_item(id)
-		needs.append("%s %s %d / %d" % [item.emoji, item.display_name, player.item_qty(id), cost.items[id]])
-	return ["⚒️ Upgrade %s to +%d   (ATK +%d)" % [weapon.display_name, player.upgrades.get(weapon.id, 0) + 1, UPGRADE_ATK], "   ·   ".join(needs)]
-
-
 func buy(item: ItemData) -> bool:
 	if not sells(item) or not can_buy(item):
 		return false

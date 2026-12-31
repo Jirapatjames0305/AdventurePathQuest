@@ -105,7 +105,7 @@ func perform(action: String, id: String) -> Dictionary:
 				return {"sound": "coins"}
 		"upgrade":
 			if ShopManager.upgrade():
-				return {"found": "⚒️ %s!" % player_data.item_name(player_data.equipped_weapon()), "sound": "equip"}
+				return {"found": "Upgraded: %s" % player_data.item_name(player_data.equipped_weapon()), "sound": "equip"}
 		"equip":
 			if player_data.has_item(id):
 				player_data.equip_weapon(player_data.inventory[id].item)
@@ -145,6 +145,6 @@ func _open_chest(id: String) -> String:
 	for item_id in spec[3]:
 		var item := PlayerData.find_item(item_id)
 		player_data.add_item(item)
-		found += "   +1 %s %s" % [item.emoji, item.display_name]
+		found += "   +1 %s" % item.display_name
 	SaveManager.save_game()
 	return found

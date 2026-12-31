@@ -82,7 +82,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			var key: Dictionary = Skills.KEYS[Skills.ALL[id].key]
 			if event.is_action_pressed(key.action):
 				if GameManager.player_data.level < key.level:
-					get_tree().call_group("toaster", "show_toast", "🔒 %s unlocks at Lv.%d" % [Skills.ALL[id].name, key.level])
+					get_tree().call_group("toaster", "show_toast", "%s unlocks at Lv.%d" % [Skills.ALL[id].name, key.level])
 					Sound.play("ui_error")
 				elif skill_wait(id) <= 0.0:
 					_skill_buffered = id

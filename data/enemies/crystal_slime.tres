@@ -6,7 +6,6 @@
 script = ExtResource("1")
 model = "crystal_slime"
 display_name = "Crystal Slime"
-emoji = "💎"
 level = 11
 power = 85
 max_hp = 100

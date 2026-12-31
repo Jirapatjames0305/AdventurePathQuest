@@ -6,7 +6,6 @@
 script = ExtResource("1")
 id = "beetle_shell"
 display_name = "Beetle Shell"
-emoji = "🪲"
 type = "material"
 price = 14
 description = "Harder than it looks."

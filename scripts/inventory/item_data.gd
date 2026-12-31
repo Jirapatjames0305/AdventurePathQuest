@@ -4,8 +4,9 @@ extends Resource
 
 @export var id: String = ""
 @export var display_name: String = "Item"
-@export var emoji: String = "🎒"
 @export_enum("potion", "weapon", "material") var type: String = "potion"
+## Only for the eye: the colour of the card behind it (UiKit.RARITY_COLOURS).
+@export_enum("common", "rare", "epic", "legendary") var rarity: String = "common"
 ## potion: heal amount. weapon: ATK bonus.
 @export var value: int = 0
 ## What a shop asks; for a material, which no shop has, what it pays.
@@ -17,7 +18,11 @@ extends Resource
 func effect_text(bonus := 0) -> String:
 	match type:
 		"potion":
-			return "❤️ +%d HP" % value
+			return "+%d HP" % value
 		"weapon":
-			return "⚔️ ATK +%d" % (value + bonus)
+			return "ATK +%d" % (value + bonus)
 	return ""
+
+
+func icon() -> Texture2D:
+	return load("res://assets/icons/items/%s.png" % id)

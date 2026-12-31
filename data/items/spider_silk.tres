@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = "spider_silk"
 display_name = "Spider Silk"
-emoji = "🕸️"
 type = "material"
+rarity = "rare"
 price = 20
 description = "Stronger than rope of the same weight."

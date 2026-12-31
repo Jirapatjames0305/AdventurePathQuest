@@ -6,7 +6,6 @@
 script = ExtResource("1")
 model = "cave_bat"
 display_name = "Cave Bat"
-emoji = "🦇"
 level = 12
 power = 90
 max_hp = 85

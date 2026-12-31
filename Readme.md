@@ -450,7 +450,7 @@ Equipment modifies combat stats.
 Example:
 
 ```text
-Rusty Sword
+Iron Sword
 ATK +10
 
 Reinforced Sword
@@ -532,7 +532,7 @@ Chest state must be saved.
 Initial equipment:
 
 ```text
-Rusty Sword
+Iron Sword
 ATK +10
 Cost: 10 Gold
 ```

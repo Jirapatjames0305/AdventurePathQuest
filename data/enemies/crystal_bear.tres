@@ -6,7 +6,6 @@
 script = ExtResource("1")
 model = "crystal_bear"
 display_name = "Crystal Bear"
-emoji = "🐻"
 level = 15
 power = 125
 max_hp = 220

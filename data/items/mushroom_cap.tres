@@ -6,7 +6,6 @@
 script = ExtResource("1")
 id = "mushroom_cap"
 display_name = "Mushroom Cap"
-emoji = "🍄"
 type = "material"
 price = 8
 description = "Smells of rain. Don't eat it."

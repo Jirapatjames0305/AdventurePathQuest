@@ -112,12 +112,18 @@ func _refresh_party() -> void:
 		_set_channel(false)
 	for member in Net.party:
 		var label := Label.new()
-		label.text = "%s%s  Lv.%d" % ["👑 " if member == Net.party[0] else "", member.name, member.level]
+		label.text = "%s  Lv.%d" % [member.name, member.level]
 		label.add_theme_font_size_override("font_size", 22)
-		_party_box.add_child(label)
+		var line := HBoxContainer.new()
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if member == Net.party[0]:
+			line.add_child(UiKit.picture(UiKit.icon("crown"), 24, UiKit.GOLD))
+		line.add_child(label)
+		_party_box.add_child(line)
 		if member.where != "":
 			var where := Label.new()
-			where.text = "📍 " + member.where
+			where.text = member.where
+			where.add_theme_color_override("font_color", UiKit.MUTED)
 			_party_box.add_child(where)
 		var bar := ProgressBar.new()
 		bar.custom_minimum_size = Vector2(240, 14)
@@ -162,7 +168,7 @@ func _refresh_window() -> void:
 	_listed = listed
 	for child in _window_list.get_children():
 		child.queue_free()
-	_window_title.text = "👥 %s, channel %d" % [Zones.ALL[Net.zone].name, Net.channel]
+	_window_title.text = "%s, channel %d" % [Zones.ALL[Net.zone].name, Net.channel]
 	for entry in Net.channels:
 		if entry[0] != Net.channel:
 			_add_row("Channel %d  (%d players)" % entry, "Move" if in_town else "", Net.change_channel.bind(entry[0]))
@@ -171,7 +177,7 @@ func _refresh_window() -> void:
 		_add_row("Nobody else is in this channel", "", Callable())
 	for id in Net.players:
 		if id in member_ids:
-			_add_row("👥 " + Net.players[id].name, "Remove" if leading else "", Net.party_do.bind("remove", id))
+			_add_row(Net.players[id].name + "   (party)", "Remove" if leading else "", Net.party_do.bind("remove", id))
 		else:
 			_add_row(Net.players[id].name, "Invite" if leading and member_ids.size() < Net.PARTY_SIZE else "", Net.party_do.bind("invite", id))
 	if not member_ids.is_empty():
@@ -295,11 +301,11 @@ func _build_hunted(hunt: Dictionary) -> void:
 	box.add_theme_constant_override("separation", 12)
 	panel.add_child(box)
 	var minutes: int = hunt.seconds / 60
-	var lines := ["🌙 Welcome back!", "Your hero had %d h %02d min to hunt." % [minutes / 60, minutes % 60],
+	var lines := ["Welcome back!", "Your hero had %d h %02d min to hunt." % [minutes / 60, minutes % 60],
 		"Hunted: %s" % hunt.enemy, "+%d EXP     +%d Gold" % [hunt.exp, hunt.gold]]
 	for id in hunt.items:
 		var item := PlayerData.find_item(id)
-		lines.append("%s %s ×%d" % [item.emoji, item.display_name, hunt.items[id]])
+		lines.append("%s ×%d" % [item.display_name, hunt.items[id]])
 	if hunt.level_ups > 0:
 		lines.append("LEVEL UP!  Lv.%d" % GameManager.player_data.level)
 	for i in lines.size():
@@ -326,7 +332,7 @@ func _button(text: String, on_press: Callable) -> Button:
 func _plate() -> PanelContainer:
 	var plate := PanelContainer.new()
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.08, 0.07, 0.06, 0.62)
+	style.bg_color = Color(0.05, 0.075, 0.13, 0.62)
 	style.set_corner_radius_all(8)
 	style.set_content_margin_all(8)
 	plate.add_theme_stylebox_override("panel", style)

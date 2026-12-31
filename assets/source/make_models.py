@@ -1,10 +1,10 @@
-"""Builds the models we made ourselves, and renders the item icons.
+"""Builds the models we made ourselves. The item icons are in items/.
 
 Run from the project folder:
   Blender --background --factory-startup --python assets/source/make_models.py -- [golem] [items]
 
 golem -> assets/enemies/crystal_golem.glb   (rigged, 7 animations, faces +Z in Godot)
-items -> assets/props/drops/*.glb and assets/icons/items/*.png
+items -> assets/props/drops/*.glb
 """
 import bpy, bmesh, math, os, random, sys
 from mathutils import Vector, Matrix, noise
@@ -413,46 +413,6 @@ def items():
         thing = join(make(), name)
         thing.select_set(True)
         export("%s/assets/props/drops/%s.glb" % (ROOT, name), export_animations=False)
-        icon(thing, "%s/assets/icons/items/%s.png" % (ROOT, name), "sword" in name)
-
-
-def icon(thing, path, tilted):
-    scene = bpy.context.scene
-    if tilted:
-        thing.rotation_euler.y = math.radians(42)
-        bpy.context.view_layer.update()
-    pts = [thing.matrix_world @ v.co for v in thing.data.vertices]
-    view = Vector((.25, -1, .42) if not tilted else (0, -1, .05)).normalized()
-    turn = view.to_track_quat("Z", "Y")
-    flat = [turn.inverted() @ p for p in pts]
-    low = Vector([min(p[i] for p in flat) for i in range(3)])
-    high = Vector([max(p[i] for p in flat) for i in range(3)])
-    cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam"))
-    cam.data.type = "ORTHO"
-    cam.data.ortho_scale = max(high.x - low.x, high.y - low.y) * 1.12
-    cam.rotation_mode = "QUATERNION"
-    cam.rotation_quaternion = turn
-    cam.location = turn @ ((low + high) / 2) + view * 4
-    scene.collection.objects.link(cam)
-    scene.camera = cam
-    for energy, rot, color in ((2.3, (.75, -.35, -.5), (1, .95, .85)), (.7, (1.2, 0, 1.1), (.7, .82, 1)), (.8, (-1.0, 0, .3), (.9, .95, 1))):
-        light = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN"))
-        light.data.energy, light.data.color, light.rotation_euler = energy, color, rot
-        scene.collection.objects.link(light)
-    scene.world = bpy.data.worlds.new("World")
-    scene.world.use_nodes = True
-    back = next((n for n in scene.world.node_tree.nodes if n.type == "BACKGROUND"), None)
-    if back:
-        back.inputs[0].default_value = (.55, .6, .7, 1)
-        back.inputs[1].default_value = .35
-    scene.render.engine = "BLENDER_EEVEE"
-    scene.render.film_transparent = True
-    scene.render.resolution_x = scene.render.resolution_y = 256
-    scene.view_settings.view_transform = "Standard"
-    scene.render.image_settings.file_format = "PNG"
-    scene.render.image_settings.color_mode = "RGBA"
-    scene.render.filepath = path
-    bpy.ops.render.render(write_still=True)
 
 
 if "golem" in WANTED:

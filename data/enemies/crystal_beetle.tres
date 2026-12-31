@@ -6,7 +6,6 @@
 script = ExtResource("1")
 model = "crystal_beetle"
 display_name = "Crystal Beetle"
-emoji = "🪲"
 level = 13
 power = 100
 max_hp = 150

@@ -6,7 +6,6 @@
 script = ExtResource("1")
 id = "boar_tusk"
 display_name = "Boar Tusk"
-emoji = "🦷"
 type = "material"
 price = 16
 description = "Chipped by many trees."

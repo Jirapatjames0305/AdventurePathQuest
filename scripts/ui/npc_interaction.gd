@@ -6,10 +6,6 @@ extends CanvasLayer
 
 const INTERACT_RANGE := 3.0
 const HUNTS_SHOWN := 5
-const PANEL_BG := Color(0.12, 0.1, 0.08, 0.92)
-const PANEL_BORDER := Color(0.85, 0.68, 0.36)
-const TEXT := Color(0.97, 0.93, 0.84)
-const MUTED := Color(0.75, 0.7, 0.6)
 
 ## NPC service -> shop key for ShopManager.get_stock().
 const SHOPS := {"store": "potion", "magic": "magic", "smith": "smith"}
@@ -21,11 +17,10 @@ var _nearest: Npc
 var _chest: WorldChest
 var _open_npc: Npc
 var _prompt: PanelContainer
-var _prompt_key: Label
 var _prompt_text: Label
 var _dialog: PanelContainer
 var _dialog_title: Label
-var _dialog_sub: Label
+var _dialog_sub: HBoxContainer
 var _dialog_list: VBoxContainer
 
 
@@ -106,8 +101,12 @@ func _refresh() -> void:
 		child.queue_free()
 	var player := GameManager.player_data
 	var weapon: ItemData = player.equipped_weapon()
-	_dialog_sub.text = "💰 %d gold     ❤️ %d/%d HP     ⚔️ %s     Lv.%d" % [
-		player.gold, player.hp, player.max_hp, player.item_name(weapon) if weapon else "No weapon", player.level]
+	for child in _dialog_sub.get_children():
+		child.queue_free()
+	_dialog_sub.add_child(UiKit.gold_chip(UiKit.number(player.gold)))
+	_dialog_sub.add_child(UiKit.chip(UiKit.icon("heart"), "%d / %d" % [player.hp, player.max_hp], UiKit.TEXT, UiKit.WORSE))
+	_dialog_sub.add_child(UiKit.chip(UiKit.icon("sword"), player.item_name(weapon) if weapon else "No weapon", UiKit.TEXT, UiKit.MUTED))
+	_dialog_sub.add_child(UiKit.chip(UiKit.icon("star"), "Lv. %d" % player.level, UiKit.TEXT, UiKit.GOLD))
 	if _open_npc.service == "quests":
 		_fill_quests()
 		if Net.online:
@@ -117,24 +116,23 @@ func _refresh() -> void:
 		if _open_npc.service == "store":
 			_fill_selling()
 		elif _open_npc.service == "smith":
-			var offer := ShopManager.upgrade_text()
 			_dialog_list.add_child(HSeparator.new())
-			_dialog_list.add_child(_row(offer[0], offer[1], "Upgrade", ShopManager.can_upgrade(), GameManager.act.bind("upgrade")))
+			_dialog_list.add_child(UiKit.upgrade_row())
 
 
 func _fill_shop(shop: String) -> void:
 	var player := GameManager.player_data
 	for item in ShopManager.get_stock(shop):
-		var details := "%s   ·   %d gold" % [item.effect_text(player.upgrade_bonus(item)), item.price]
+		var details := [item.effect_text(player.upgrade_bonus(item)), UiKit.gold_chip(UiKit.number(item.price), player.gold >= item.price)]
 		var action := "Buy"
 		var enabled := ShopManager.can_buy(item)
 		if item.type == "potion" and player.has_item(item.id):
-			details += "   ·   own %d" % player.item_qty(item.id)
+			details.append("You have %d" % player.item_qty(item.id))
 		if item.type == "weapon" and player.has_item(item.id):
 			var equipped: bool = player.equipped_weapon() == player.inventory[item.id].item
 			action = "Equipped" if equipped else "Equip"
 			enabled = not equipped
-		_dialog_list.add_child(_row("%s %s" % [item.emoji, player.item_name(item)], details, action, enabled, _on_item.bind(item)))
+		_dialog_list.add_child(UiKit.row(UiKit.item_card(item), player.item_name(item), details, action, enabled, _on_item.bind(item)))
 
 
 ## The general store takes all monster materials at once; the bag sells one kind.
@@ -143,7 +141,8 @@ func _fill_selling() -> void:
 	for price in ShopManager.offers().values():
 		gold += price
 	_dialog_list.add_child(HSeparator.new())
-	_dialog_list.add_child(_row("💰 Sell all monster materials", "%d gold for everything   ·   the smith needs them for upgrades" % gold if gold > 0 else "You have none. Monsters drop them.",
+	var details := [UiKit.gold_chip(UiKit.number(gold)), "for everything   ·   the smith needs them for upgrades"] if gold > 0 else ["You have none. Monsters drop them."]
+	_dialog_list.add_child(UiKit.row(UiKit.picture_card(UiKit.icon("bag"), UiKit.RARITY_COLOURS.rare, 60), "Sell all monster materials", details,
 		"Sell all", gold > 0, GameManager.act.bind("sell", "")))
 
 
@@ -179,7 +178,7 @@ func _fill_quests() -> void:
 				details = "Done — thank you, adventurer."
 				action = "Claimed"
 				enabled = false
-		_dialog_list.add_child(_row("📜 %s" % quest.title, details, action, enabled, _on_quest.bind(quest.id)))
+		_dialog_list.add_child(UiKit.row(UiKit.picture_card(UiKit.icon("quest"), UiKit.RARITY_COLOURS.legendary, 60), quest.title, [details], action, enabled, _on_quest.bind(quest.id)))
 
 
 ## Where the hero hunts while the player is logged out: the monsters they have
@@ -192,9 +191,9 @@ func _fill_hunting() -> void:
 			return a.display_name == data.hunting
 		return absi(a.level - data.level) < absi(b.level - data.level))
 	_dialog_list.add_child(HSeparator.new())
-	_dialog_list.add_child(_label("🌙 While you are logged out, your hero hunts:", 22))
+	_dialog_list.add_child(UiKit.label("While you are logged out, your hero hunts:", 22))
 	if known.is_empty():
-		_dialog_list.add_child(_label("Defeat some monsters first.", 18, MUTED))
+		_dialog_list.add_child(UiKit.label("Defeat some monsters first.", 18, UiKit.MUTED))
 	for enemy: EnemyData in known.slice(0, HUNTS_SHOWN):
 		var details := "Defeat %d by hand to unlock   ·   %d so far" % [OfflineHunt.KILLS_NEEDED, data.kills[enemy.display_name]]
 		var free := OfflineHunt.unlocked(data, enemy)
@@ -202,7 +201,7 @@ func _fill_hunting() -> void:
 			var each := enemy.exp_reward * enemy.exp_factor(data.level)
 			details = "%d EXP and %d gold each   ·   up to one level in 8 hours" % [roundi(each), enemy.gold_reward]
 		var chosen := enemy.display_name == data.hunting
-		_dialog_list.add_child(_row("%s %s  Lv.%d" % [enemy.emoji, enemy.display_name, enemy.level], details,
+		_dialog_list.add_child(UiKit.row(null, "%s  Lv.%d" % [enemy.display_name, enemy.level], [details],
 			"Chosen" if chosen else "Choose", free and not chosen, GameManager.act.bind("hunt", enemy.display_name)))
 
 
@@ -212,31 +211,9 @@ func _on_quest(id: String) -> void:
 
 # --- UI building ---
 
-func _panel_style(radius: int) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = PANEL_BG
-	style.border_color = PANEL_BORDER
-	style.set_border_width_all(3)
-	style.set_corner_radius_all(radius)
-	style.content_margin_left = 22
-	style.content_margin_right = 22
-	style.content_margin_top = 14
-	style.content_margin_bottom = 14
-	return style
-
-
-func _label(text: String, font_size: int, color := TEXT) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	return label
-
-
 ## Bottom-centre "[F] Name — Role" prompt.
 func _build_prompt() -> void:
 	_prompt = PanelContainer.new()
-	_prompt.add_theme_stylebox_override("panel", _panel_style(14))
 	_prompt.anchor_left = 0.5
 	_prompt.anchor_right = 0.5
 	_prompt.anchor_top = 1.0
@@ -249,19 +226,8 @@ func _build_prompt() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	_prompt.add_child(row)
-	var key := PanelContainer.new()
-	var key_style := StyleBoxFlat.new()
-	key_style.bg_color = PANEL_BORDER
-	key_style.set_corner_radius_all(8)
-	key_style.content_margin_left = 14
-	key_style.content_margin_right = 14
-	key_style.content_margin_top = 2
-	key_style.content_margin_bottom = 2
-	key.add_theme_stylebox_override("panel", key_style)
-	row.add_child(key)
-	_prompt_key = _label("F", 30, Color(0.15, 0.1, 0.05))
-	key.add_child(_prompt_key)
-	_prompt_text = _label("", 28)
+	row.add_child(UiKit.key_cap("F", 28))
+	_prompt_text = UiKit.label("", 28)
 	_prompt_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(_prompt_text)
 	_prompt.hide()
@@ -270,7 +236,6 @@ func _build_prompt() -> void:
 ## Centred window: title, player status line, list of rows, close button.
 func _build_dialog() -> void:
 	_dialog = PanelContainer.new()
-	_dialog.add_theme_stylebox_override("panel", _panel_style(18))
 	_dialog.anchor_left = 0.5
 	_dialog.anchor_right = 0.5
 	_dialog.anchor_top = 0.5
@@ -282,11 +247,12 @@ func _build_dialog() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 14)
 	_dialog.add_child(box)
-	_dialog_title = _label("", 34)
+	_dialog_title = UiKit.label("", 34)
 	_dialog_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_dialog_title)
-	_dialog_sub = _label("", 20, MUTED)
-	_dialog_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_dialog_sub = HBoxContainer.new()
+	_dialog_sub.alignment = BoxContainer.ALIGNMENT_CENTER
+	_dialog_sub.add_theme_constant_override("separation", 28)
 	box.add_child(_dialog_sub)
 	box.add_child(HSeparator.new())
 	_dialog_list = VBoxContainer.new()
@@ -301,23 +267,3 @@ func _build_dialog() -> void:
 	close.pressed.connect(_close)
 	box.add_child(close)
 	_dialog.hide()
-
-
-func _row(title: String, details: String, action: String, enabled: bool, on_press: Callable) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
-	var text := VBoxContainer.new()
-	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.add_theme_constant_override("separation", 2)
-	text.add_child(_label(title, 24))
-	text.add_child(_label(details, 18, MUTED))
-	row.add_child(text)
-	var button := Button.new()
-	button.text = action
-	button.custom_minimum_size = Vector2(170, 52)
-	button.add_theme_font_size_override("font_size", 22)
-	button.focus_mode = Control.FOCUS_NONE
-	button.disabled = not enabled
-	button.pressed.connect(on_press)
-	row.add_child(button)
-	return row

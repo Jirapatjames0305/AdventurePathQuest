@@ -38,7 +38,7 @@ Ravenfall → Blackwood → Enemy Selection → Auto Combat → Reward → Raven
 - [x] Level-up growth: +20 Max HP, +10 Power, +2 Speed, full heal
 - [x] ItemData resource; items as `.tres` (`data/items/`, `data/equipment/`)
 - [x] Potion Shop: Small Potion +30 HP, 5 gold
-- [x] Blacksmith: Rusty Sword ATK+10 (10g), Reinforced Sword ATK+25 (20g) — weapons own-once
+- [x] Blacksmith: Iron Sword (called Rusty Sword until 2026-12-31, id `rusty_sword`) ATK+10 (10g), Reinforced Sword ATK+25 (20g) — weapons own-once
 - [x] Inventory + Bag UI (use potions, equip weapons); combat uses Power + weapon ATK
 - [x] ShopManager autoload; quick potion use on the Blackwood map screen
 - [x] Tests extended: buy/use/equip/level-up all verified headless
@@ -101,6 +101,13 @@ all tests. Not planned: outdoor light shafts, motion blur, realism.
 - [x] 6. Town: streets, walls and roofs with real relief and moss, wood and cloth surfaces, timbered gables, new fountain and market stalls, street lamps, benches, flowers and lawns — 2026-12-31
 - [ ] 7. New heroes, dressed by what they wear. Done 2026-12-31: bare hero with 8 faces, 8 hairstyles and a choice of colours; 15 outfits (5 jobs with the new Archer, class 1 to 3) in slots; one skeleton with 25 clips, capes and robes that move; relaxed standing poses, one of its own for Mage and Archer; one shader for cloth, leather, metal and so on; creation screen, and a screen with the account's hero before entering. The game shows class 1 outfits, joined into one mesh each; townspeople have looks of their own. 40 heroes on the square, zoomed out to 20: 16.3 ms a frame, 2.7 of it for them, so close to the limit. Open: classes 2 and 3 and single pieces of equipment in the game, which need simpler models for heroes further away first (class 3 has twice the triangles)
 
+### UI in the style of a full-page inventory — 2026-12-31
+
+- [x] Theme: navy glass, thin cream lines, cream pills for the main button of a window
+- [x] Inventory page (F2): hero, weapon and stats; tiles with tabs, search and sort; the chosen item compared with the weapon in hand; equip, use, upgrade and sell
+- [x] Our own icons instead of emoji everywhere: menus, skills, shops, quests, start screens
+- [x] Item icons drawn anew; rarity (common, rare, epic, legendary) colours the card of an item and does nothing else yet
+
 ### Planned, not started
 
 Nothing here is built. Each item needs the user's go-ahead first. Details and
@@ -110,7 +117,7 @@ Gameplay:
 
 Assets for these are prepared, see [assets.md](assets.md) (2026-12-29).
 
-- [ ] Item icons instead of emoji (icons ready)
+- [ ] Weapons for every class in four rarities (icons of 18 new ones ready): stats, where they come from, and the look in the hero's hand
 - [ ] A bundled font with Thai letters
 
 Before a public launch:

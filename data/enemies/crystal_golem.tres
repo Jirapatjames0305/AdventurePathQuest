@@ -7,7 +7,6 @@ script = ExtResource("1")
 model = "golem"
 boss = true
 display_name = "Crystal Golem"
-emoji = "💎👑"
 level = 15
 power = 180
 max_hp = 8000

@@ -4,10 +4,10 @@ extends Control
 ## isometric camera (up on the map = up on screen) and drawn from the live
 ## scene: town wall + gate, roads, plaza + fountain, park pond, every building
 ## in the "house" group (shops coloured and labelled). The hero is an arrow
-## moving over the map. A gold ring frames it with a small north marker.
+## moving over the map. A cream ring frames it with a small north marker.
 
 const DIAMETER := 230.0
-## Empty space (pixels) between the town's corners and the gold ring.
+## Empty space (pixels) between the town's corners and the cream ring.
 const FIT_MARGIN := 14.0
 ## World→screen axes for the isometric camera (yaw 45°).
 const SCREEN_RIGHT := Vector2(0.70710678, -0.70710678)
@@ -22,8 +22,8 @@ const ROAD := Color(0.92, 0.86, 0.72)
 const SQUARE := Color(0.95, 0.89, 0.76)
 const WATER := Color(0.36, 0.64, 0.9)
 const HOUSE := Color(0.72, 0.56, 0.46)
-const GOLD := Color(0.93, 0.76, 0.36)
-const GOLD_DARK := Color(0.55, 0.4, 0.16)
+const RIM := Color(0.945, 0.918, 0.843)
+const RIM_DARK := Color(0.1, 0.14, 0.23)
 const PLAYER := Color(1.0, 0.97, 0.85)
 ## Tree dots by TreeFactory.Kind (leafy, pine, blossom) and their radius in metres.
 const TREE_COLORS := [Color(0.27, 0.5, 0.22), Color(0.16, 0.36, 0.2), Color(0.96, 0.66, 0.76)]
@@ -254,7 +254,7 @@ func _draw_map() -> void:
 	outline.append(_wall[0])
 	_map.draw_polyline(outline, WALL, 2.2)
 	for gate in _gates:
-		_map.draw_circle(gate, 2.6, GOLD)
+		_map.draw_circle(gate, 2.6, RIM)
 	for camp in _camps:
 		var r := 7.0 if camp.boss else 4.5
 		_map.draw_circle(camp.at, r + 1.2, Color(0.1, 0.05, 0.05, 0.8))
@@ -270,15 +270,15 @@ func _draw_map() -> void:
 			_label(font, "Lair", center + (camp.at - _focus) * _scale + Vector2(0, -13))
 
 
-## Gold ring and north tab (drawn above the clipped map).
+## Cream ring and north tab (drawn above the clipped map).
 func _draw_frame(frame: Control) -> void:
 	var center := size / 2.0
 	var radius := DIAMETER / 2.0
-	frame.draw_arc(center, radius - 4.0, 0.0, TAU, 96, GOLD_DARK, 9.0, true)
-	frame.draw_arc(center, radius - 4.0, 0.0, TAU, 96, GOLD, 5.0, true)
+	frame.draw_arc(center, radius - 4.0, 0.0, TAU, 96, RIM_DARK, 9.0, true)
+	frame.draw_arc(center, radius - 4.0, 0.0, TAU, 96, RIM, 5.0, true)
 	frame.draw_arc(center, radius - 9.5, 0.0, TAU, 96, Color(0, 0, 0, 0.35), 2.0, true)
 	var tab := center + NORTH * (radius - 4.0)
-	frame.draw_circle(tab, 12.0, GOLD_DARK)
+	frame.draw_circle(tab, 12.0, RIM_DARK)
 	frame.draw_circle(tab, 10.0, Color(0.78, 0.18, 0.16))
 	var font := get_theme_default_font()
 	var text_size := font.get_string_size("N", HORIZONTAL_ALIGNMENT_LEFT, -1, 14)

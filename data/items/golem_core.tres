@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = "golem_core"
 display_name = "Golem Core"
-emoji = "🔮"
 type = "material"
+rarity = "epic"
 price = 300
 description = "The heart of the Crystal Golem."

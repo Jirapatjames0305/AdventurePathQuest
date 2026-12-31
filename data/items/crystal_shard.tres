@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = "crystal_shard"
 display_name = "Crystal Shard"
-emoji = "🔹"
 type = "material"
+rarity = "rare"
 price = 40
 description = "Glows by itself in the dark."

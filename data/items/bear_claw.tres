@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = "bear_claw"
 display_name = "Bear Claw"
-emoji = "🐾"
 type = "material"
+rarity = "rare"
 price = 32
 description = "As long as a finger."

@@ -4,29 +4,26 @@ extends CanvasLayer
 ## toggle the design/HUD layers (grid, coordinates, minimap, compass).
 ## Toggle buttons show as pressed while their layer is on.
 
-const PANEL_BG := Color(0.12, 0.1, 0.08, 0.88)
-const BORDER := Color(0.85, 0.68, 0.36)
-const TEXT := Color(0.97, 0.93, 0.84)
-
-## [key, icon + label, action, is_toggle]
+## [key, label, action (also its icon), is_toggle]
 const ITEMS := [
-	[KEY_F1, "📊 Status", "status", true],
-	[KEY_F2, "🎒 Bag", "bag", false],
-	[KEY_F3, "🛏️ Rest", "rest", false],
-	[KEY_F4, "🧪 Potions", "potion", false],
-	[KEY_F5, "⚒️ Smith", "smith", false],
-	[KEY_F6, "👥 Party", "party", false],
-	[KEY_F7, "🗺️ Grid", "grid", true],
-	[KEY_F8, "📍 Coords", "coords", true],
-	[KEY_F9, "🧭 Minimap", "minimap", true],
-	[KEY_F10, "✴️ Compass", "compass", true],
-	[KEY_F12, "🔊 Sound", "sound", false],
+	[KEY_F1, "Status", "status", true],
+	[KEY_F2, "Bag", "bag", false],
+	[KEY_F3, "Rest", "rest", false],
+	[KEY_F4, "Potions", "potion", false],
+	[KEY_F5, "Smith", "smith", false],
+	[KEY_F6, "Party", "party", false],
+	[KEY_F7, "Grid", "grid", true],
+	[KEY_F8, "Coords", "coords", true],
+	[KEY_F9, "Minimap", "minimap", true],
+	[KEY_F10, "Compass", "compass", true],
+	[KEY_F12, "Sound", "sound", false],
 ]
 
 ## Services that need the hero inside the town wall.
 const TOWN_ONLY := ["rest", "potion", "smith"]
 
 @onready var _town_ui = get_node("../RavenfallUI")
+@onready var _inventory = get_node("../Inventory")
 @onready var _social = get_node("../SocialHud")
 @onready var _grid = get_node("../MapGrid")
 @onready var _minimap: Control = get_node("../MinimapLayer/Minimap")
@@ -64,23 +61,25 @@ func _run(action: String) -> void:
 	if action in TOWN_ONLY:
 		var hero: Player = get_tree().get_first_node_in_group("player")
 		if hero.fainted or not hero.in_town():
-			show_toast("🏰 Only available in town")
+			show_toast("Only available in town")
 			Sound.play("ui_error")
 			_sync()
 			return
 	match action:
 		"status": _town_ui.toggle_status()
-		"bag": _toggle_panel(_town_ui.open_bag)
+		"bag":
+			_town_ui.close_panel()
+			_inventory.toggle()
 		"potion": _toggle_panel(_town_ui.open_shop.bind("potion"))
 		"smith": _toggle_panel(_town_ui.open_shop.bind("smith"))
 		"rest":
 			_town_ui.rest()
-			show_toast("🛏️ Rested")
+			show_toast("Rested")
 		"party":
 			if Net.online:
 				_social.toggle_window()
 			else:
-				show_toast("👥 Only available online")
+				show_toast("Only available online")
 		"grid": _grid.set_grid_visible(not _grid.visible)
 		"coords": _grid.set_coords_visible(not _grid.coords_visible())
 		"minimap": _minimap.visible = not _minimap.visible
@@ -119,16 +118,6 @@ func show_toast(text: String) -> void:
 
 func _build() -> void:
 	var bar := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = PANEL_BG
-	style.border_color = BORDER
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(14)
-	style.content_margin_left = 10
-	style.content_margin_right = 10
-	style.content_margin_top = 8
-	style.content_margin_bottom = 8
-	bar.add_theme_stylebox_override("panel", style)
 	bar.anchor_left = 0.5
 	bar.anchor_right = 0.5
 	bar.anchor_top = 1.0
@@ -142,17 +131,23 @@ func _build() -> void:
 	bar.add_child(row)
 	for item in ITEMS:
 		var button := Button.new()
-		button.text = "%s\n%s" % [OS.get_keycode_string(item[0]), item[1]]
+		button.text = item[1]
+		button.icon = UiKit.icon(item[2])
+		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		button.add_theme_constant_override("icon_max_width", 28)
 		button.toggle_mode = item[3]
 		button.focus_mode = Control.FOCUS_NONE
-		button.custom_minimum_size = Vector2(106, 62)
-		button.add_theme_font_size_override("font_size", 16)
+		button.custom_minimum_size = Vector2(102, 70)
+		button.add_theme_font_size_override("font_size", 15)
+		var key := UiKit.key_cap(OS.get_keycode_string(item[0]), 11)
+		key.position = Vector2(9, 7)
+		button.add_child(key)
 		button.pressed.connect(_run.bind(item[2]))
 		row.add_child(button)
 		_buttons[item[2]] = button
 	_toast = Label.new()
 	_toast.add_theme_font_size_override("font_size", 26)
-	_toast.add_theme_color_override("font_color", TEXT)
 	_toast.add_theme_color_override("font_outline_color", Color.BLACK)
 	_toast.add_theme_constant_override("outline_size", 8)
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

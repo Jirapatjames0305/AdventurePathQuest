@@ -6,8 +6,8 @@
 script = ExtResource("1")
 id = "elixir"
 display_name = "Elixir"
-emoji = "✨"
 type = "potion"
+rarity = "epic"
 value = 250
 price = 40
 description = "Liquid starlight in a tiny vial. Restores 250 HP."

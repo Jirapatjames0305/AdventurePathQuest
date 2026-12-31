@@ -32,6 +32,7 @@
 [ext_resource type="Script" path="res://scripts/world/world.gd" id="30_world"]
 [ext_resource type="Script" path="res://scripts/world/town_props.gd" id="32_props"]
 [ext_resource type="Texture2D" path="res://assets/environments/evening_sky.hdr" id="31_sky"]
+[ext_resource type="Script" path="res://scripts/ui/inventory.gd" id="30_bag"]
 
 [sub_resource type="PanoramaSkyMaterial" id="SkyMat"]
 panorama = ExtResource("31_sky")
@@ -242,11 +243,9 @@ theme_override_constants/margin_top = 12
 theme_override_constants/margin_right = 16
 theme_override_constants/margin_bottom = 12
 
-[node name="StatsLabel" type="Label" parent="RavenfallUI/StatsPanel/StatsMargin"]
+[node name="StatsList" type="VBoxContainer" parent="RavenfallUI/StatsPanel/StatsMargin"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
-text = "stats"
 
 [node name="TownTitle" type="Label" parent="RavenfallUI"]
 visible = false
@@ -259,7 +258,7 @@ offset_right = 200.0
 offset_bottom = 128.0
 grow_horizontal = 2
 theme_override_font_sizes/font_size = 40
-text = "🏰 Ravenfall"
+text = "Ravenfall"
 horizontal_alignment = 1
 
 [node name="ActionBar" type="HBoxContainer" parent="RavenfallUI"]
@@ -282,28 +281,21 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 20
-text = "🛏️ Rest"
+text = "Rest"
 
 [node name="PotionShopButton" type="Button" parent="RavenfallUI/ActionBar"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 20
-text = "🧪 Potion Shop"
+text = "Potion Shop"
 
 [node name="BlacksmithButton" type="Button" parent="RavenfallUI/ActionBar"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 20
-text = "⚒️ Blacksmith"
-
-[node name="BagButton" type="Button" parent="RavenfallUI/ActionBar"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 20
-text = "🎒 Bag"
+text = "Blacksmith"
 
 [node name="ShopPanel" type="PanelContainer" parent="RavenfallUI"]
 unique_name_in_owner = true
@@ -314,9 +306,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -380.0
-offset_top = -260.0
+offset_top = 0.0
 offset_right = 380.0
-offset_bottom = 260.0
+offset_bottom = 0.0
 grow_horizontal = 2
 grow_vertical = 2
 
@@ -362,7 +354,7 @@ size_flags_horizontal = 3
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
-text = "✖ Close"
+text = "Close"
 
 [node name="MapGrid" type="Node3D" parent="."]
 script = ExtResource("7_grid")
@@ -403,3 +395,6 @@ script = ExtResource("28_monsters")
 
 [node name="SocialHud" type="CanvasLayer" parent="."]
 script = ExtResource("29_social")
+
+[node name="Inventory" type="CanvasLayer" parent="."]
+script = ExtResource("30_bag")

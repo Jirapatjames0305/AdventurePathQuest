@@ -6,8 +6,8 @@
 script = ExtResource("1")
 id = "greater_potion"
 display_name = "Greater Potion"
-emoji = "🧪"
 type = "potion"
+rarity = "rare"
 value = 80
 price = 15
 description = "A shimmering violet draught. Restores 80 HP."

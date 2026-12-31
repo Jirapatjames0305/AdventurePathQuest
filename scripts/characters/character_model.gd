@@ -11,32 +11,32 @@ const MATERIAL := preload("res://materials/hero.tres")
 const CHARACTERS := {
 	"knight": {
 		"name": "Knight",
-		"emoji": "⚔️",
+		"icon": "sword",
 		"blurb": "A steady swordsman who holds the line.",
 		"outfit": "knight_1",
 	},
 	"mage": {
 		"name": "Mage",
-		"emoji": "🔮",
+		"icon": "staff",
 		"blurb": "A curious scholar of arcane staves.",
 		"outfit": "mage_1",
 		"idle": "Idle_Staff",
 	},
 	"rogue": {
 		"name": "Rogue",
-		"emoji": "🗡️",
+		"icon": "dagger",
 		"blurb": "A quick shadow with twin knives.",
 		"outfit": "rogue_1",
 	},
 	"barbarian": {
 		"name": "Barbarian",
-		"emoji": "🪓",
+		"icon": "axe",
 		"blurb": "A cheerful brute with axe and shield.",
 		"outfit": "barbarian_1",
 	},
 	"archer": {
 		"name": "Archer",
-		"emoji": "🏹",
+		"icon": "bow",
 		"blurb": "A keen eye who strikes from afar and never stands still.",
 		"outfit": "archer_1",
 		"idle": "Idle_Bow",
