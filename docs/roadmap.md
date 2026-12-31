@@ -99,7 +99,7 @@ all tests. Not planned: outdoor light shafts, motion blur, realism.
 - [x] 4. Monsters modelled and animated in Blender: all 16 kinds — 2026-12-29
 - [x] 5. Caves: 4 kinds of pillars, rubble, rock walls, crystals that light the ground, 8 light shafts, standing stones round the lair — 2026-12-29
 - [x] 6. Town: streets, walls and roofs with real relief and moss, wood and cloth surfaces, timbered gables, new fountain and market stalls, street lamps, benches, flowers and lawns — 2026-12-31
-- [ ] 7. New heroes, dressed by what they wear. Done 2026-12-31: bare hero and 12 outfits (4 jobs, class 1 to 3) in slots, reviewed twice. Open: bones and clips, wearing them in the game, joining the worn parts into one mesh (a class 3 hero is 21 to 25 surfaces), the townspeople
+- [ ] 7. New heroes, dressed by what they wear. Done 2026-12-31: bare hero and 12 outfits (4 jobs, class 1 to 3) in slots, reviewed twice; one skeleton with 20 clips, capes and robes that move. Open: wearing them in the game, joining the worn parts into one mesh (a class 3 hero is 21 to 25 surfaces), the townspeople
 
 ### Planned, not started
 

@@ -87,7 +87,7 @@ def cloak(g, rows, color, folds, n=8, tail=.0, thick=.012):
     """Hangs from the shoulders. rows: (height, half width, y in the middle, how much the sides come forward). tail: how far the middle of the hem is drawn up."""
     pts = curve(rows, 2); m = len(pts) - 1
     def f(u, v): z, w, y, c = pts[round(v * m)]; x = u * 2 - 1; return (x * w, y - c * abs(x) ** 2.5 + folds * v * math.cos(x * math.pi * 3), z + tail * v ** 5 * (1 - abs(x)))
-    with g.use(bone="chest"):
+    with g.use(bone="cape"):
         g.sheet(f, n, m, color, thick); g.sweep([f(0, i / m) for i in range(m + 1)] + [f(i / n, 1) for i in range(1, n)] + [f(1, i / m) for i in range(m, -1, -1)], .017, GOLD, 4, 1, smooth=60)
 def tube(g, limb, rows, n=10):
     """A sleeve or trouser leg over hidden skin, one layer closed at both ends: a third of what fit() costs. rows: (t, gap, colour)."""
@@ -133,7 +133,7 @@ def one(b):
             with m.use(at=move(0, 0, -.135)): m.ball(.030, IRON, 6, 4)
     # round shield of five planks with a painted sun
     o = Part("off", b); handle(o, .10); R = .235
-    with o.use(at=held(.10), bone="hand"):
+    with o.use(at=held(.10), bone="shield"):
         for i in range(5):
             x0, x1 = (-R + R * .4 * i + .003, -R + R * .4 * (i + 1) - .003); z = lambda x: math.sqrt(max(R * R - x * x, .0004)); xs = [x0, (x0 + x1) / 2, x1]
             o.slab([(x, -z(x)) for x in xs] + [(x, z(x)) for x in xs[::-1]], .030, shade(BLUE if i in (1, 3) else WOOD, (1, .92, 1.08, 1, .9)[i]), 0)
@@ -157,7 +157,7 @@ def two(b):
         rim(h, [(1.925, .298, .308, .010, a) for a in range(80, 281, 25)], .017, GOLD)
         with h.use(both=True, at=move(.300, .02, 1.850) @ turn(y=90)): h.ball((.060, .060, .030), GOLD, 8, 2, 0)
         with h.use(mat="matte", at=move(0, -.336, 1.950) @ turn(x=-6)): h.slab(star(5, .095, .050, -100, 100), .016, PALE, .004)
-    with h.use(bone="head"):
+    with h.use(bone="plume"):
         for x in (-.075, .075, 0): q = abs(x); h.sweep([(x * .5, -.13 - q * .3, 2.19 - q * .3), (x * 1.3, .02, 2.40 - q), (x * 1.9, .24, 2.39 - q * 1.6), (x * 2.2, .40, 2.20 - q * 1.6), (x * 2.2, .46 - q * .6, 1.98 - q)], [.030, .070, .085, .068, .004], [SKY, BLUE, BLUE if x else NAVY], 5, 2, flat=.5)
     # breastplate over blue, gorget, two-layered shoulders, belt
     c = Part("chest", b, ("under_chest", "skin_torso", "skin_arms"))
@@ -189,7 +189,7 @@ def two(b):
     with f.use(mat="metal"): greaves(f, STEEL, shade(STEEL, .8), GOLD, .02)
     # cape with the rising sun
     k = Part("back", b); cloak(k, [(1.485, .175, .150, .10), (1.36, .235, .205, .06), (1.00, .270, .250, .03), (.62, .315, .285, .02), (.30, .345, .335, .02)], lambda u, v: blend(BLUE, NAVY, .7 * v), .020); clasp(k, GOLD)
-    with k.use(bone="chest", at=move(0, .266, 1.02) @ turn(x=-4, z=180)): k.slab(star(7, .20, .110, -90, 90), .012, GOLD, 0)
+    with k.use(bone="cape", at=move(0, .266, 1.02) @ turn(x=-4, z=180)): k.slab(star(7, .20, .110, -90, 90), .012, GOLD, 0)
     # knightly sword
     m = Part("main", b)
     with m.use(at=m.hand(), bone="hand"):
@@ -198,7 +198,7 @@ def two(b):
         with m.use(mat="metal", at=move(0, 0, -.165)): m.ball(.036, GOLD, 7, 4)
     # kite shield
     o = Part("off", b); handle(o, .15); kite = [(0, .30), (.12, .29), (.215, .235), (.235, .13), (.195, -.06), (.11, -.27), (0, -.44)]; kite += [(-x, z) for x, z in kite[-2:0:-1]]
-    with o.use(at=held(.15), bone="hand", mat="metal"):
+    with o.use(at=held(.15), bone="shield", mat="metal"):
         bowed(o, kite, .026, GOLD); bowed(o, [(x * .90, z * .92) for x, z in kite], .012, STEEL, .022); bowed(o, [(x * .74, z * .80) for x, z in kite], .012, BLUE, .030, puff=.012)
         with o.use(mat="matte"): bowed(o, star(12, .160, .088, long=.8), .012, GOLD, .048, rings=(1,))
         with o.use(at=move(0, -.058, 0) @ turn(x=90)): o.ball((.062, .062, .030), PALE, 8, 2, 0)
@@ -207,7 +207,7 @@ def two(b):
 def tabard(g, w, low, color, trim, back=True):
     for y0, y1, s in ((-.160, -.200, 1), (.205, .235, -1))[:2 if back else 1]:
         def f(u, v): x = (u * 2 - 1); return (x * lerp(w * .85, w, v) * s, lerp(y0, y1, v ** .6) + s * .03 * x * x, lerp(.925, low + .05 * abs(x), v))
-        g.sheet(f, 4, 4, color, .014); g.sweep([f(0, i / 4) for i in range(5)] + [f(i / 4, 1) for i in range(1, 4)] + [f(1, i / 4) for i in range(4, -1, -1)], .012, trim, 4, 1)
+        with g.use(bone="apron" if s > 0 else "train"): g.sheet(f, 4, 4, color, .014); g.sweep([f(0, i / 4) for i in range(5)] + [f(i / 4, 1) for i in range(1, 4)] + [f(1, i / 4) for i in range(4, -1, -1)], .012, trim, 4, 1)
 def greaves(g, shin, foot, trim, toe, rich=False):
     """rich: a golden toe cap and shin ridge."""
     rows = [(.065, .084), (.15, .080), (.26, .100), (.36, .106)]; shoe(g, foot, .084, toe, cap=trim if rich else None); shaft(g, rows, shin, trim)
@@ -277,14 +277,14 @@ def three(b):
     tabard(l, .130, .34, BLUE, GOLD)
     # winged greaves
     f = Part("feet", b, ("skin_feet",)); greaves(f, STEEL, STEEL, GOLD, .045, True)
-    with f.use(both=True, mat="matte", bone="lowerleg", at=move(.205, .02, .24) @ turn(z=70)): wing(f, (.20, .16, .12), .028, 14, 66, (.006, -.020), GOLD, PALE)
+    with f.use(both=True, mat="matte", bone="lowerleg", at=move(.190, .02, .24) @ turn(z=84)): wing(f, (.18, .14, .11), .028, 14, 66, (.006, -.020), GOLD, PALE)
     # great cape, and the sun that stands behind the king
     k = Part("back", b); cloak(k, [(1.485, .185, .155, .10), (1.36, .260, .215, .06), (1.00, .390, .275, .03), (.58, .510, .330, .02), (.13, .620, .430, .03)], lambda u, v: blend(BLUE, NAVY, .7 * v), .030, 13, .17); clasp(k, GOLD)
-    with k.use(bone="head", at=move(0, .43, 1.86)):
+    with k.use(bone="halo", at=move(0, .43, 1.86)):
         with k.use(mat="glow"): k.sweep([(math.sin(math.tau * i / 28) * .46, 0, math.cos(math.tau * i / 28) * .46) for i in range(28)], .042, LIGHT, 4, 1, True)
         for i in range(7):
             with k.use(mat="glow", at=turn(y=-84 + 28 * i) @ move(0, 0, .47)): k.blade([(0, .085, .036), (.33 if i % 2 else .20, .001, .001)], shade(LIGHT, .82), LIGHT)
-    with k.use(bone="chest", at=move(0, .305, .94) @ turn(x=-6, z=180)): k.slab(star(9, .25, .140, -90, 90), .014, GOLD, 0)
+    with k.use(bone="cape", at=move(0, .305, .94) @ turn(x=-6, z=180)): k.slab(star(9, .25, .140, -90, 90), .014, GOLD, 0)
     # the sun blade
     m = Part("main", b)
     with m.use(at=m.hand(), bone="hand"):
@@ -297,7 +297,7 @@ def three(b):
             with m.use(at=move(0, 0, -.175)): m.ball(.042, GOLD, 8, 4)
     # grand shield
     o = Part("off", b); handle(o, .16); big = [(0, .40), (.09, .345), (.24, .36), (.285, .20), (.265, -.02), (.17, -.30), (0, -.56)]; big += [(-x, z) for x, z in big[-2:0:-1]]
-    with o.use(at=held(.16), bone="hand", mat="metal"):
+    with o.use(at=held(.16), bone="shield", mat="metal"):
         bowed(o, big, .030, GOLD); bowed(o, [(x * .90, z * .92) for x, z in big], .014, STEEL, .026); bowed(o, [(x * .70, z * .76) for x, z in big], .012, BLUE, .036, puff=.014)
         for s in (1, -1):
             for i, (L, q) in enumerate(((.31, 30), (.27, 54), (.22, 78))):

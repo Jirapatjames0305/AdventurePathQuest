@@ -3,7 +3,7 @@
 Metres before the game's 0.7 scale, Z up. The hero faces -Y (Godot's +Z); its left is +X. T-pose: arms along X, palms down.
 Colours are sRGB vertex colours; the materials only say how a surface shines: matte, metal, glow.
 Solids are closed, but for `fit`, which is an outer face with a rim. Joint names are those of the KayKit skeleton, so that its
-clips can move this body once it has bones; only "knee" is ours: it turns half as far as the shin, for plates over the knee.
+clips move this body (bones.py). Ours are "knee", which turns half as far as the shin, for plates over the knee, and the bones of what hangs or flies: see CLOTH.
 """
 import bpy, bmesh, math, os, sys
 import numpy as np
@@ -23,7 +23,15 @@ HEAD = 1.16
 # Left side; the right one is mirrored. name -> (head, parent)
 JOINTS = {"hips": ((0, 0, .80), None), "spine": ((0, 0, .98), "hips"), "chest": ((0, 0, 1.20), "spine"), "head": ((0, .01, 1.58), "chest"),
           "upperarm": ((.225, 0, 1.42), "chest"), "lowerarm": ((.52, 0, 1.42), "upperarm"), "hand": ((.80, 0, 1.42), "lowerarm"), "handslot": (tuple(GRIP), "hand"),
-          "upperleg": ((.11, 0, .82), "hips"), "lowerleg": ((.12, -.005, .48), "upperleg"), "knee": ((.12, -.005, .48), "upperleg"), "foot": ((.12, .01, .13), "lowerleg")}
+          "upperleg": ((.11, 0, .82), "hips"), "lowerleg": ((.12, -.005, .48), "upperleg"), "knee": ((.12, -.005, .48), "upperleg"), "foot": ((.12, .01, .13), "lowerleg"),
+          "cape1": ((0, .17, 1.46), "chest"), "cape2": ((0, .22, 1.08), "cape1"), "cape3": ((0, .28, .70), "cape2"), "apron1": ((0, -.19, .92), "hips"), "apron2": ((0, -.23, .62), "apron1"),
+          "train1": ((0, .20, .92), "hips"), "train2": ((0, .24, .62), "train1"), "scarf1": ((0, .19, 1.48), "chest"), "scarf2": ((-.40, .35, 1.38), "scarf1"),
+          "wing": ((.05, .17, 1.36), "chest"), "wingtip": ((.46, .33, 1.75), "wing"), "plume": ((0, 0, 2.18), "head"), "float": ((0, .38, 1.5), "chest"), "halo": ((0, .43, 1.86), "head"), "shield": (tuple(GRIP), "handslot")}
+def sided(n): return JOINTS[n][0][0] > 0      # has a left and a right one
+# What may be given as `bone` besides a joint; each spreads over its bones by place. cape: down the back; apron, train: a cloth hanging in front, behind;
+# robe: a long skirt all round; scarf: loose ends flying to the hero's right; wing: both sides; plume: soft tip on a hat or helm. "float" is a joint that bobs, "halo" one behind the head;
+# "shield" is held in the hand but stays upright.
+CLOTH = ("cape", "apron", "train", "robe", "scarf", "wing", "plume")
 
 # ---------- small maths ----------
 def ease(a, b, x): t = min(1.0, max(0.0, (x - a) / (b - a))); return t * t * (3 - 2 * t)
@@ -232,7 +240,8 @@ class Part:
 # ---------- skin weights by place, and a simple pose for the pictures ----------
 def weigh(p, spec):
     side = ".l" if p.x >= 0 else ".r"
-    if spec: return {spec + (side if JOINTS[spec][0][0] else ""): 1.0}
+    if spec in CLOTH: return drape(p, spec, side)
+    if spec: return {spec + (side if sided(spec) else ""): 1.0}
     x, z = abs(p.x), p.z; out = {}
     def chain(names, w):
         for n, t in names: out[n] = out.get(n, 0) + w * t; 
@@ -241,15 +250,26 @@ def weigh(p, spec):
     k, f = 1 - ease(.41, .55, z), 1 - ease(.09, .17, z); mid = ease(0, .05, x); other = ".r" if side == ".l" else ".l"
     chain([("upperleg" + side, (1 - k) * (.5 + .5 * mid)), ("upperleg" + other, (1 - k) * (.5 - .5 * mid)), ("lowerleg" + side, k * (1 - f)), ("foot" + side, k * f)], leg)
     a, b, c = ease(.90, 1.06, z), ease(1.12, 1.28, z), ease(1.54, 1.62, z); chain([("hips", 1 - a), ("spine", a * (1 - b)), ("chest", a * b * (1 - c)), ("head", a * b * c)], max(0.0, 1 - arm - leg)); return out
+def drape(p, spec, side):
+    x, y, z = abs(p.x), p.y, p.z
+    def hang(n, w): a = 1 - ease(.86, .95, z); b = 1 - ease(.50, .74, z); return {"hips": w * (1 - a), n + "1": w * a * (1 - b), n + "2": w * a * b}
+    if spec in ("apron", "train"): return hang(spec, 1.0)
+    if spec == "cape": a, b, c = 1 - ease(1.34, 1.47, z), 1 - ease(.98, 1.18, z), 1 - ease(.60, .80, z); return {"chest": 1 - a, "cape1": a * (1 - b), "cape2": a * b * (1 - c), "cape3": a * b * c}
+    if spec == "robe":       # its sides go with the thighs and knees, front and back are cloth
+        f = V((p.x, y - .02)).normalized().y; q = ease(.35, .90, abs(f)); out = hang("apron" if f < 0 else "train", q); a = 1 - ease(.86, .95, z); out["hips"] += (1 - q) * (1 - a); k = 1 - ease(.32, .58, z); out["upperleg" + side] = (1 - q) * a * (1 - k); out["knee" + side] = (1 - q) * a * k; return out
+    if spec == "scarf": a, b = ease(.06, .20, x), ease(.30, .50, x); return {"chest": 1 - a, "scarf1": a * (1 - b), "scarf2": a * b}
+    if spec == "wing": b = ease(.36, .56, x); return {"wing" + side: 1 - b, "wingtip" + side: b}
+    q = ease(.10, .45, (p - V((0, -.05, 2.12))).length) * ease(2.08, 2.25, z + max(0, y - .2)); return {"head": 1 - q, "plume": q}
 POSES = {"T": {}, "stand": {"upperarm.l": (0, 66, 0), "upperarm.r": (0, -66, 0), "lowerarm.l": (-18, 0, -8), "lowerarm.r": (-18, 0, 8), "upperleg.l": (0, -4, 0), "upperleg.r": (0, 4, 0)},
          "fight": {"chest": (6, 0, -14), "upperarm.r": (0, -48, -30), "lowerarm.r": (0, 0, 0), "hand.r": (-65, 0, 0), "upperarm.l": (0, 58, 30), "lowerarm.l": (0, 0, -62), "upperleg.l": (-32, -6, 0), "lowerleg.l": (34, 0, 0), "upperleg.r": (22, 8, 0), "lowerleg.r": (18, 0, 0), "head": (0, 0, 10)}}
+def joint(name): n, _, s = name.partition("."); x, y, z = JOINTS[n][0]; return V((-x if s == "r" else x, y, z))
 def pose(name):
     M = {}
     for side in (".l", ".r"):
         for n, (h, up) in JOINTS.items():
-            k = n + (side if h[0] else ""); 
+            k = n + (side if sided(n) else ""); 
             if k in M: continue
-            q = V((h[0] * (1 if side == ".l" else -1), h[1], h[2])); pr = up and M[up + (side if JOINTS[up][0][0] else "")]
+            q = joint(k); pr = up and M[up + (side if sided(up) else "")]
             a = POSES[name].get(k, (0, 0, 0)) if n != "knee" else [w / 2 for w in POSES[name].get("lowerleg" + side, (0, 0, 0))]
             M[k] = (pr if pr else Matrix.Identity(4)) @ Matrix.Translation(q) @ turn(*a) @ Matrix.Translation(-q)
     return M
@@ -262,10 +282,10 @@ def material(name):
     if light: t.links.new(g.outputs[0], b.inputs["Emission Color"]); b.inputs["Emission Strength"].default_value = light
     return m
 RAYS = [V((math.cos(i * 2.4) * math.sqrt(1 - z * z), math.sin(i * 2.4) * math.sqrt(1 - z * z), z)) for i in range(26) for z in [1 - (i + .5) / 26]]
-def grown(p, bone=None): k = lerp(1, HEAD, 1.0 if bone == "head" else ease(1.50, 1.62, p.z)); return V((p.x * k, p.y * k, 1.60 + (p.z - 1.60) * k if k > 1 and (bone == "head" or p.z > 1.60) else p.z))
+def grown(p, bone=None): bone = "head" if bone == "halo" else bone; k = lerp(1, HEAD, 1.0 if bone == "head" else ease(1.50, 1.62, p.z)); return V((p.x * k, p.y * k, 1.60 + (p.z - 1.60) * k if k > 1 and (bone == "head" or p.z > 1.60) else p.z))
 def make(part, body=None, dark=.50):
     """Part -> Blender object, with the head at its real size. Folds and undersides are darkened by looking how much sky each point sees."""
-    if part.slot in ("main", "off"): part.B = ["handslot"] * len(part.B)     # the clips turn weapons apart from the hand
+    if part.slot in ("main", "off"): part.B = [b if b == "shield" else "handslot" for b in part.B]     # the clips turn weapons apart from the hand
     if part.slot in ("chest", "legs"): part.hides.append("under_belt")     # linen that would cut through at the waist
     me = bpy.data.meshes.new(part.slot); me.from_pydata(part.P, [], part.F); names = sorted(set(part.M)); [me.materials.append(material(n)) for n in names]
     me.polygons.foreach_set("material_index", [names.index(m) for m in part.M]); me.polygons.foreach_set("use_smooth", [bool(s) for s in part.S]); me.update()
@@ -294,10 +314,24 @@ def make(part, body=None, dark=.50):
         for v, b in zip(me.vertices, part.B): v.co = grown(v.co, b)
     return o
 def triangles(o): return sum(len(f.vertices) - 2 for f in o.data.polygons)
+def skeleton():
+    """The bones all parts and clips share. None is turned at rest: a bone's turn is how far it has left the T-pose."""
+    arm = bpy.data.objects.new("Skeleton", bpy.data.armatures.new("Skeleton")); bpy.context.collection.objects.link(arm); bpy.context.view_layer.objects.active = arm; bpy.ops.object.mode_set(mode="EDIT")
+    for n, (_, up) in JOINTS.items():
+        for s in (".l", ".r") if sided(n) else ("",):
+            b = arm.data.edit_bones.new(n + s); b.head = grown(joint(n + s), "head" if n in ("plume", "halo") else None); b.tail = b.head + V((0, .1, 0)); b.roll = 0
+            if up: b.parent = arm.data.edit_bones[up + (s if sided(up) else "")]
+    bpy.ops.object.mode_set(mode="OBJECT"); return arm
 def export(name, objects):
-    for o in bpy.data.objects: o.select_set(o in objects)
-    os.makedirs(OUT, exist_ok=True); bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), use_selection=True, export_extras=True, export_yup=True, export_animations=False, export_skins=False, export_vertex_color="ACTIVE", export_all_vertex_colors=False)
-    print("CHECK", name, {o.name.split(".")[0]: triangles(o) for o in objects}, "total", sum(map(triangles, objects)))
+    arm = skeleton(); names = [o.name for o in objects]
+    for o in objects:
+        if o.name in SLOTS: o.name = "worn_" + o.name      # "head" and "chest" are bones: Godot would rename one of the two
+        o.parent = arm; o.modifiers.new("Skeleton", "ARMATURE").object = arm
+    for o in bpy.data.objects: o.select_set(o in objects or o == arm)
+    os.makedirs(OUT, exist_ok=True); bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), use_selection=True, export_extras=True, export_yup=True, export_animations=False, export_skins=True, export_def_bones=False, export_vertex_color="ACTIVE", export_all_vertex_colors=False)
+    print("CHECK", name, {o.name.split(".")[0].replace("worn_", ""): triangles(o) for o in objects}, "total", sum(map(triangles, objects)))
+    for o, n in zip(objects, names): o.modifiers.clear(); o.parent = None; o.name = n
+    bpy.data.objects.remove(arm)
 
 def run(job, tiers):
     """The end of every outfit file. tiers: 1, 2, 3 -> function(body) -> list of Parts. Writes <job>_<tier>.glb.

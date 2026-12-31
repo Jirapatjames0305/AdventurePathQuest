@@ -146,7 +146,7 @@ def two(b):
         p, q = top(.5, .97), top(.5, .84); sign(h, aim((p + q) / 2 + V((0, -.008, .010)), q - p, (0, .5, -.8)), .085, STEEL)
     mantle(h, DEEP, .25)
     scarf(h, RED, WINE)
-    with h.use(bone="chest"):      # both ends fly to the right, away from the shoulder plates
+    with h.use(bone="scarf"):      # both ends fly to the right, away from the shoulder plates
         for path, w in (([(-.08, .19, 1.50), (-.26, .30, 1.47), (-.48, .36, 1.40), (-.74, .42, 1.44)], .15), ([(-.06, .20, 1.46), (-.22, .33, 1.36), (-.42, .40, 1.24), (-.62, .47, 1.22)], .13)): tail(h, path, w, RED, WINE, (.25, 0, 1))
     # layered leather, bandolier with throwing knives, one shoulder of plates
     c = Part("chest", b, ("under_chest", "skin_torso"))
@@ -183,8 +183,8 @@ def two(b):
     # long cape, split into two points, wide enough for its red lining to show from the front
     k = Part("back", b)
     def half(u, v): return (.20 * u + v * (.03 + .27 * u), .150 + .30 * v ** .9 - .05 * u * u + .014 * math.sin(u * 9) * (.4 + v), 1.475 - .03 * u - v * lerp(.62, 1.02, math.sin(u * 2.4) ** 2))
-    with k.use(bone="chest", both=True): begin = len(k.C); k.sheet(half, 5, 6, lambda u, v: shade(DEEP, 1.0 - .22 * v), .014); lining(k, begin, RED)
-    with k.use(bone="chest"): sign(k, move(0, .345, 1.13) @ turn(x=20), .15, STEEL)
+    with k.use(bone="cape", both=True): begin = len(k.C); k.sheet(half, 5, 6, lambda u, v: shade(DEEP, 1.0 - .22 * v), .014); lining(k, begin, RED)
+    with k.use(bone="cape"): sign(k, move(0, .345, 1.13) @ turn(x=20), .15, STEEL)
     # curved daggers
     out = [h, c, n, l, f, k]
     for slot, side in (("main", "right"), ("off", "left")):
@@ -248,7 +248,7 @@ def three(b):
     # wings of shadow over a tattered cape of feathers
     k = Part("back", b)
     with k.use(bone="chest"):
-        with k.use(both=True):
+        with k.use(both=True, bone="wing"):
             arm = [(.05, .17, 1.36), (.22, .27, 1.62), (.46, .33, 1.80), (.72, .36, 1.74)]; k.sweep(arm, [.03, .036, .032, .004], [NIGHT, RAVEN], 5, 3); at = curve(arm, 10)
             for lay, (count, w) in enumerate(((9, .13), (7, .12))):
                 for i in range(count):
@@ -256,7 +256,9 @@ def three(b):
                     if not lay and i % 2 == 0:
                         with k.use(at=aim(p, (math.cos(a), .10, math.sin(a)), (0, 1, 0)), mat="glow"): k.blade([(L * t, w * q, .16 * w * 1.5, .06 * t * t * L) for t, q in ((.38, .01), (.62, .07), (.86, .01))], EMBER, EMBER)
         for lay, (z, L, count) in enumerate(((1.05, .62, 5), (1.25, .50, 5), (1.42, .40, 4))):
-            for i in range(count): s = 2 * i / (count - 1) - 1; feather(k, aim((s * .16, .205 + .022 * lay - .02 * abs(s), z), (s * .18, .16, -1), (0, 1, 0)), L * (1 - .16 * abs(s) + .06 * (i % 2)), .13, RAVEN, TEAL if lay else RED, .10)
+            for i in range(count):
+                s = 2 * i / (count - 1) - 1
+                with k.use(bone="cape"): feather(k, aim((s * .16, .205 + .022 * lay - .02 * abs(s), z), (s * .18, .16, -1), (0, 1, 0)), L * (1 - .16 * abs(s) + .06 * (i % 2)), .13, RAVEN, TEAL if lay else RED, .10)
         sign(k, move(0, .285, 1.36), .12, GOLD, .02)
     # legendary blades
     out = [h, c, n, l, f, k]

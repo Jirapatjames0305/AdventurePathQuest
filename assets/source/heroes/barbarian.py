@@ -144,7 +144,7 @@ def one(b):
         m.sweep([(-.03, 0, .37), (.03, 0, .43)], .034, CORD, 5, 1); m.sweep([(-.03, 0, .43), (.03, 0, .37)], .034, CORD, 5, 1)
 
     o = Part("off", b)      # wooden shield with a painted paw
-    with o.use(at=ON_ARM, bone="hand"): shield(o, .25, [shade(WOOD, q) for q in (.9, 1.12, .98, 1.15, .92)], LEATHER, "matte"); emblem(o, .17, RED)
+    with o.use(at=ON_ARM, bone="shield"): shield(o, .25, [shade(WOOD, q) for q in (.9, 1.12, .98, 1.15, .92)], LEATHER, "matte"); emblem(o, .17, RED)
     return [h, c, w, k, f, m, o]
 
 # ---------- class 2: warchief ----------
@@ -163,7 +163,7 @@ def pelt(g, cs, width, low, rows=4, n=4):
     """A bearskin down the back, lock over lock."""
     def f(u, v): x = (u - .5) * 2; return V((x * lerp(.20, width, v ** .7), .120 + .175 * v + .03 * (1 - x * x) * (1 - v) + .02 * math.cos(x * 7) * v, lerp(1.47, low, v) + .05 * x * x * v))
     g.sheet(f, 6, 5, cs[0], .02); r = random.Random(4); H = (1.47 - low) / rows
-    with g.use(both=True): strap(g, [(.15, .12, 1.45), (.145, 0, 1.52), (.12, -.13, 1.40)], .045, DARK, .034, .012, 2)
+    with g.use(both=True, bone="chest"): strap(g, [(.15, .12, 1.45), (.145, 0, 1.52), (.12, -.13, 1.40)], .045, DARK, .034, .012, 2)
     for j in range(rows):
         for i in range(n + j % 2):
             v = (j + .45) / rows; u = (i + .5) / (n + j % 2); p = f(u, v - .06); d = f(u, min(v + .1, 1.1)) - p; tuft(g, p + V((0, .008, 0)), d.normalized() + V((r.uniform(-.08, .08), .08, 0)), V((0, 1, .1)).normalized(), H * r.uniform(1.75, 2.1), width / n * r.uniform(1.15, 1.35), cs[1 + j % 2])
@@ -208,18 +208,19 @@ def two(b):
     k = Part("legs", b, ("under_legs",))      # iron plates on a leather kilt, red cloth with the paw, fur over the hips
     shorts(k, DARK)
     for q in range(60, 301, 40): skirt(k, q - 23, q + 23, .95, .64, lambda u, v: shade(LEATHER, 1.1 - .25 * v), 3, 2, .0, .03)
-    skirt(k, -24, 24, .95, .56, RED, 2, 3, .006, .05); skirt(k, 156, 204, .95, .56, RED, 2, 3, .010, .05)
+    with k.use(bone="apron"): skirt(k, -24, 24, .95, .56, RED, 2, 3, .006, .05)
+    with k.use(bone="train"): skirt(k, 156, 204, .95, .56, RED, 2, 3, .010, .05)
     with k.use(mat="metal", both=True):
         for q in (52, 92): skirt(k, q - 17, q + 17, .90, .73, IRON, 2, 2, .022, .03, .016)
     pelt_belt(k, FUR2, .046)
-    with k.use(at=move(0, -.194, .70) @ turn(x=-9)): paw(k, .075, CORD, .010)
+    with k.use(at=move(0, -.194, .70) @ turn(x=-9), bone="apron"): paw(k, .075, CORD, .010)
 
     f = Part("feet", b, ("skin_feet",)); boots(f, DARK, shade(DARK, .7), .32, FUR2)      # fur boots shod with iron
     with f.use(both=True, mat="metal"):
         with f.use(bone="foot", at=move(.126, -.075, .052)): f.ball((.088, .137, .086), IRON, 10, 3, .10)
         with f.use(bone="lowerleg"): f.wrap("leg", [(.14, .036, -55, 55), (.22, .036, -60, 60), (.315, .042, -45, 45)], IRON, .014, 4); f.trim("leg", [(.14, a, .054) for a in range(-55, 56, 22)], .010, BRONZE, 4, 1)
 
-    a = Part("back", b); a.bone = "chest"; pelt(a, FUR2, .30, .62)      # bearskin
+    a = Part("back", b); a.bone = "cape"; pelt(a, FUR2, .30, .62)      # bearskin
 
     m = Part("main", b)      # double-bitted axe
     with m.use(at=haft(m), bone="hand"):
@@ -234,7 +235,7 @@ def two(b):
             with m.use(at=move(0, 0, -.34)): m.ball(.036, BRONZE, 6, 3)
 
     o = Part("off", b)      # iron-bound shield with the paw
-    with o.use(at=ON_ARM, bone="hand"):
+    with o.use(at=ON_ARM, bone="shield"):
         shield(o, .29, [shade(RED, q) for q in (.8, .95, .84, 1.0)], IRON, "metal")
         with o.use(mat="metal"): emblem(o, .20, BRONZE)
     return [h, c, w, k, f, a, m, o]
@@ -306,8 +307,8 @@ def three(b):
         with f.use(bone="foot", at=move(.128, -.075, .045)): crust(f, (.100, .150, .098), 4, ROCK, .05, .26, 2)
         with f.use(bone="lowerleg", at=move(.12, -.050, .21) @ turn(x=84)): crust(f, (.085, .110, .075), 3, ROCK, 0, .30, 7)
 
-    a = Part("back", b); a.bone = "chest"; pelt(a, FUR3, .40, .34, 4, 5)      # great bearskin, and splinters of the mountain hovering like wings
-    with a.use(both=True):
+    a = Part("back", b); a.bone = "cape"; pelt(a, FUR3, .40, .34, 4, 5)      # great bearskin, and splinters of the mountain hovering like wings
+    with a.use(both=True, bone="float"):
         for q, r, l, t in ((48, .66, .60, .125), (84, .62, .50, .110)):
             with a.use(at=move(0, .30, 1.36) @ turn(y=q) @ move(0, 0, r)): shard(a, l, t)
     with a.use(at=move(0, .310, 1.00) @ turn(z=180) @ turn(x=9), mat="glow"): paw(a, .24, LAVA, .02)

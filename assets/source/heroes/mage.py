@@ -73,8 +73,8 @@ def bell(top, hem, wide, deep=.012, folds=180 / 20.625, waist=(.196, .170)):
 def skirt(g, shape, a, b, zs, color, trim, mat, out=0.0):
     """One layer from angle a to b (0 is forward) with a row of points at each height; the last row is its trim, so that both bend alike."""
     nu, n = round((b - a) / 20.625), len(zs) - 1; f = lambda u, j: shape(lerp(a, b, u), zs[round(j)], out)
-    g.sheet(lambda u, v: f(u, v * (n - 1)), nu, n - 1, color, .012)
-    with g.use(mat=mat): g.sheet(lambda u, v: f(u, n - 1 + v), nu, 1, trim, .020)
+    with g.use(bone="robe"): g.sheet(lambda u, v: f(u, v * (n - 1)), nu, n - 1, color, .012)
+    with g.use(mat=mat, bone="robe"): g.sheet(lambda u, v: f(u, n - 1 + v), nu, 1, trim, .020)
 def brim(g, r0, r1, z, color, under, wave, edge=None, n=16):
     """Hat brim, shorter in front of the face; wave(angle) lifts its rim (angle 0 is forward)."""
     def f(u, v, low=0.0): a = math.tau * u; r = lerp(r0, r1 * (.92 - .08 * math.cos(a)), v); return (math.sin(a) * r, -math.cos(a) * r, z + wave(a) * v ** 1.6 - low)
@@ -120,7 +120,7 @@ def one(b):
     hat = Part("head", b); hat.bone = "head"
     with hat.use(at=lean(-10)):
         brim(hat, .29, .47, 2.0, PLUM, shade(PLUM, .7), lambda a: .03 * math.cos(2 * a + .6) - .03)
-        hat.sweep([(0, 0, 1.996), (0, 0, 2.08), (0, .01, 2.19), (.02, .03, 2.31), (.07, .06, 2.42), (.15, .08, 2.49), (.23, .08, 2.47)], [.328, .332, .297, .195, .125, .075, .012], [PLUM, PLUM, MAUVE], 13, 2, up=(0, 1, 0))
+        with hat.use(bone="plume"): hat.sweep([(0, 0, 1.996), (0, 0, 2.08), (0, .01, 2.19), (.02, .03, 2.31), (.07, .06, 2.42), (.15, .08, 2.49), (.23, .08, 2.47)], [.328, .332, .297, .195, .125, .075, .012], [PLUM, PLUM, MAUVE], 13, 2, up=(0, 1, 0))
         ring_at = [(math.sin(t) * .338, -math.cos(t) * .338, 2.04) for t in (math.tau * i / 18 for i in range(18))]; hat.sweep(ring_at, .022, STRAW, 3, 1, True)
         with hat.use(at=move(.12, -.332, 2.07) @ turn(z=20, y=12)): hat.slab(star(.055), .02, STRAW, 0, dome=.010)
     # Robe with a wide collar, rope belt, satchel
@@ -158,11 +158,11 @@ def two(b):
     hat = Part("head", b); hat.bone = "head"
     with hat.use(at=lean(-11)):
         brim(hat, .29, .56, 2.0, DEEP, LILAC, lambda a: .055 * math.cos(2 * a) + .01, .012)
-        hat.sweep(curl([(0, 1.996), (0, 2.09), (.01, 2.21), (.03, 2.36), (.09, 2.45), (.20, 2.55), (.34, 2.56), (.42, 2.47)], 42), [.330, .334, .297, .195, .150, .112, .062, .008], [DEEP, DEEP, VIOLET, VIOLET], 13, 2, up=(1, 0, 0))
+        with hat.use(bone="plume"): hat.sweep(curl([(0, 1.996), (0, 2.09), (.01, 2.21), (.03, 2.36), (.09, 2.45), (.20, 2.55), (.34, 2.56), (.42, 2.47)], 42), [.330, .334, .297, .195, .150, .112, .062, .008], [DEEP, DEEP, VIOLET, VIOLET], 13, 2, up=(1, 0, 0))
         with hat.use(mat="metal"):
             hat.lathe([(.335, 2.005), (.348, 2.005), (.348, 2.075), (.335, 2.075), (.335, 2.005)], GOLD, 16)
             with hat.use(at=move(0, -.360, 2.10) @ turn(x=-8)): hat.slab(moon(.085), .022, GOLD, .005)
-            with hat.use(at=move(.285, .315, 2.41)): hat.slab(star(.055), .02, GOLD, 0, dome=.010)
+            with hat.use(at=move(.285, .315, 2.41), bone="plume"): hat.slab(star(.055), .02, GOLD, 0, dome=.010)
         with hat.use(at=move(0, -.364, 2.125), mat="glow"): hat.gem(.026, .045, CYAN, 6, 1.0)
     # Robe with wide sleeves, a pointed mantle over the shoulders
     c = Part("chest", b, ("under_chest", "skin_torso")); cape = ((0, 0, 1.17), (1.3, 0, -1))
@@ -191,7 +191,7 @@ def two(b):
     h = Part("hands", b, ("skin_hands",)); h.fit([((.70, 0, 1.42), (-1, 0, 0))], DEEP, glove, keep=.02)
     with h.use(both=True, mat="metal"): h.trim("arm", [(.71, a, .030) for a in range(0, 360, 40)], .016, GOLD, 4, 1, True)
     # Cape with the moon on it
-    k = Part("back", b); k.bone = "chest"; pin = cloak(k, 1.48, .25, .185, .54, .42, .28, DEEP, LILAC)
+    k = Part("back", b); k.bone = "cape"; pin = cloak(k, 1.48, .25, .185, .54, .42, .28, DEEP, LILAC)
     with k.use(mat="metal"):
         with k.use(at=pin(.5, .32, .024)): k.slab(moon(.12), .03, GOLD, .004)
         with k.use(at=pin(.5, .27, .024)): k.slab(star(.045), .03, GOLD, 0, dome=.010)
@@ -215,7 +215,7 @@ def three(b):
     hat = Part("head", b); hat.bone = "head"
     with hat.use(at=lean(-12)):
         brim(hat, .29, .58, 2.0, NIGHT, VIOLET, lambda a: .10 * math.cos(2 * a) + .03, .015, 20)
-        hat.sweep(curl([(0, 1.996), (0, 2.09), (.01, 2.22), (.02, 2.42), (.09, 2.56), (.23, 2.70), (.38, 2.73), (.49, 2.64), (.51, 2.54)], 42), [.330, .336, .300, .205, .158, .112, .072, .040, .008], [NIGHT, NIGHT, DEEP, VIOLET, ARCANE], 14, 2, up=(1, 0, 0))
+        with hat.use(bone="plume"): hat.sweep(curl([(0, 1.996), (0, 2.09), (.01, 2.22), (.02, 2.42), (.09, 2.56), (.23, 2.70), (.38, 2.73), (.49, 2.64), (.51, 2.54)], 42), [.330, .336, .300, .205, .158, .112, .072, .040, .008], [NIGHT, NIGHT, DEEP, VIOLET, ARCANE], 14, 2, up=(1, 0, 0))
         with hat.use(mat="metal"):
             hat.lathe([(.335, 2.005), (.350, 2.005), (.350, 2.07), (.335, 2.07), (.335, 2.005)], GOLD, 20)
             for a in range(0, 360, 45):
@@ -252,8 +252,8 @@ def three(b):
     shape = bell(.95, .15, (.36, .315), .014)
     skirt(l, shape, 15, 345, (.95, .885, .74, .50, .32, .18, .15), NIGHT, GOLD, "metal"); skirt(l, shape, 56.25, 303.75, (.95, .885, .74, .50, .46), VIOLET, GOLD, "metal", .038)
     def panel(u, v): s = 2 * u - 1; return (s * .07, -lerp(.165, .30, v ** .8) + .02 * s * s, lerp(.95, .30 + .08 * abs(s), v))
-    l.sheet(panel, 2, 6, BRIGHT, .014)
-    with l.use(mat="metal"): l.sweep([panel(0, i / 6) for i in range(1, 7)] + [panel(.5, 1)] + [panel(1, i / 6) for i in range(6, 0, -1)], .010, GOLD, 4, 1)
+    with l.use(bone="apron"): l.sheet(panel, 2, 6, BRIGHT, .014)
+    with l.use(mat="metal", bone="apron"): l.sweep([panel(0, i / 6) for i in range(1, 7)] + [panel(.5, 1)] + [panel(1, i / 6) for i in range(6, 0, -1)], .010, GOLD, 4, 1)
     # Boots, gloves
     f = Part("feet", b, ("skin_feet",)); shoe(f, NIGHT, GOLD, .06)
     with f.use(both=True):
@@ -262,13 +262,13 @@ def three(b):
     h = Part("hands", b, ("skin_hands",)); h.fit([((.68, 0, 1.42), (-1, 0, 0))], DEEP, glove, keep=.02)
     with h.use(both=True, mat="metal"): h.wrap("arm", [(.67, .024), (.70, .028), (.76, .022)], GOLD, .012, 10)
     # Starry cape, a great moon behind the shoulders and crystals floating out from it like wings
-    k = Part("back", b); k.bone = "chest"; pin = cloak(k, 1.48, .27, .18, .47, .54, .09, NIGHT, VIOLET, ARCANE)
+    k = Part("back", b); k.bone = "cape"; pin = cloak(k, 1.48, .27, .18, .47, .54, .09, NIGHT, VIOLET, ARCANE)
     with k.use(mat="metal"):
         for u, v, r in ((.5, .56, .080), (.25, .50, .035), (.72, .42, .04), (.33, .70, .045), (.70, .68, .035), (.18, .82, .04), (.52, .84, .04), (.84, .84, .045)):
             with k.use(at=pin(u, v)): k.slab(star(r, 4, .35), .014, GOLD, 0, dome=.010)
-    with k.use(at=move(0, .38, 1.78), mat="metal"): k.slab(moon(.80, .22, .88, 24), .045, GOLD, .012)
-    with k.use(at=move(0, .38, 1.78)): k.slab(moon(.768, .229, .955, 20), .056, DEEP, 0)
-    with k.use(both=True, mat="glow"):
+    with k.use(at=move(0, .38, 1.78), mat="metal", bone="float"): k.slab(moon(.80, .22, .88, 24), .045, GOLD, .012)
+    with k.use(at=move(0, .38, 1.78), bone="float"): k.slab(moon(.768, .229, .955, 20), .056, DEEP, 0)
+    with k.use(both=True, mat="glow", bone="float"):
         for a, s in ((52, .8), (80, 1.0), (108, .85)):
             with k.use(at=move(0, .40, 1.78) @ turn(y=a) @ move(0, 0, .97)): k.gem(.062 * s, .27 * s, ARCANE, 6, .45)
     k.P = [real(p) for p in k.P]
