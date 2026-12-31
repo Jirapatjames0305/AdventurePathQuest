@@ -93,6 +93,10 @@ func _walk_out_and_meet() -> void:
 	await _until(func() -> bool: return Net.players.size() == 1)
 	result["town"] = _seen()
 	await _until(func() -> bool: return Net.players.is_empty())
+	await Net.party_invited
+	Net.party_do("accept")
+	await _until(func() -> bool: return Net.party.size() == 2)
+	await _until(func() -> bool: return Net.party.is_empty())
 	var hero: Player = get_tree().get_first_node_in_group("player")
 	for i in 60:
 		if hero.global_position.x > 67.0:

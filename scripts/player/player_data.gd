@@ -37,6 +37,8 @@ var equipment: Dictionary = {}
 var upgrades: Dictionary = {}
 ## enemy display_name -> number defeated
 var kills: Dictionary = {}
+## hero level -> Power waiting for it, from first kills of monsters far above the hero
+var owed_power: Dictionary = {}
 ## WorldChest id -> true
 var opened_chests: Dictionary = {}
 ## quest id -> {"state": QuestManager.State, "progress": int}
@@ -84,7 +86,7 @@ func to_dict() -> Dictionary:
 	var weapon := equipped_weapon()
 	var dict := {
 		"character": character_id, "rank": rank, "look": look.duplicate(), "items": {}, "weapon": weapon.id if weapon else "",
-		"kills": kills.duplicate(), "chests": opened_chests.keys(), "quests": quests.duplicate(true),
+		"kills": kills.duplicate(), "owed_power": owed_power.duplicate(), "chests": opened_chests.keys(), "quests": quests.duplicate(true),
 		"hunting": hunting, "upgrades": upgrades.duplicate(),
 	}
 	for key in NUMBERS:
@@ -116,6 +118,9 @@ func from_dict(dict: Dictionary) -> void:
 	kills = {}
 	for kind in dict.kills:
 		kills[kind] = int(dict.kills[kind])
+	owed_power = {}
+	for at in dict.get("owed_power", {}):  # missing in older saves
+		owed_power[int(at)] = int(dict.owed_power[at])
 	opened_chests = {}
 	for id in dict.chests:
 		opened_chests[id] = true
@@ -184,8 +189,10 @@ func pace() -> float:
 	return weapon.pace if weapon else 1.0
 
 
+## Past Lv. 15 each level takes a growing share more: twice as much at Lv. 20,
+## four times at Lv. 30.
 func exp_to_next() -> int:
-	return level * 100
+	return level * 100 + level * 20 * maxi(level - 15, 0)
 
 
 ## Adds EXP, applies level-ups. Returns how many levels were gained.
@@ -197,7 +204,8 @@ func gain_exp(amount: int) -> int:
 		level += 1
 		level_ups += 1
 		max_hp += LEVEL_UP_HP
-		power += LEVEL_UP_POWER
+		power += LEVEL_UP_POWER + owed_power.get(level, 0)
+		owed_power.erase(level)
 		speed += LEVEL_UP_SPEED
 		hp = max_hp
 	if level == MAX_LEVEL:

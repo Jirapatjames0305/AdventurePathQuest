@@ -83,6 +83,12 @@ func _ready() -> void:
 			for z in range(-2, 3):
 				near = near or reached.has(Vector2i(place[1]) + Vector2i(x, z))
 		_check(near, "nobody can walk to %s" % place[0])
+	for trail in GreenwaterCoast.SHORE_TRAILS:
+		var ends: Array = trail.map(func(end: Variant) -> Vector2: return end if end is Vector2 else GreenwaterCoast.SHORE_CAMPS[end][1])
+		var gap := 0
+		for i in int(ends[0].distance_to(ends[1])):
+			gap = 0 if reached.has(Vector2i(ends[0].move_toward(ends[1], i))) else gap + 1
+			_check(gap < 4, "the trail %s is cut at %s" % [trail, ends[0].move_toward(ends[1], i)])
 	_check(reached.has(Vector2i(3012, -91)), "the jetty should be open")
 	_check(not reached.has(Vector2i(3090, 14)), "deep water should be closed")
 	gold = GameManager.player_data.gold

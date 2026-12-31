@@ -46,6 +46,23 @@ func _ready() -> void:
 	await _until(func() -> bool: return wolf.state == Monster.State.WANDER, 8.0)
 	_check(wolf.hp == 40 and wolf.global_position.distance_to(home) < 1.0, "the wolf should be home at full HP")
 
+	# Held up by a wall it doesn't let itself be shot from the other side.
+	var wall := StaticBody3D.new()
+	var box := CollisionShape3D.new()
+	box.shape = BoxShape3D.new()
+	box.shape.size = Vector3(0.2, 3, 12)
+	wall.add_child(box)
+	wall.position = home + Vector3(3, 1.5, 0)
+	world.add_child(wall)
+	hero.global_position = home + Vector3(6, 0.8, 0)
+	wolf.take_hit(10, hero)
+	await _until(func() -> bool: return wolf.state == Monster.State.RETURN, 5.0)
+	_check(wolf.state == Monster.State.RETURN, "a wolf held up by a wall should go home")
+	hero.global_position = home + Vector3(30, 0.8, 0)
+	await _until(func() -> bool: return wolf.state == Monster.State.WANDER, 5.0)
+	_check(wolf.hp == 40, "it should heal there")
+	wall.free()
+
 	# The hero kills it with real swings.
 	hero.global_position = home + Vector3(2, 0.8, 0)
 	QuestManager.accept("wolf_cull")
@@ -76,7 +93,17 @@ func _ready() -> void:
 	_check(get_tree().get_nodes_in_group("monster").is_empty(), "the boss should not respawn")
 
 	GameManager.apply_victory_rewards(load("res://data/enemies/forest_wolf.tres"))
-	_check(data.power == 170, "a second wolf should give no Power, got %d" % data.power)
+	_check(data.power == 125, "a second wolf should give no Power, and a boss 9 levels above none yet, got %d" % data.power)
+	var later := PlayerData.new()
+	later.from_dict(JSON.parse_string(JSON.stringify(data.to_dict())))
+	later.gain_exp(200 + 300)
+	_check(later.level == 4 and later.power == 145, "Lv. 4 is still too low for the boss's Power, got %d" % later.power)
+	later.gain_exp(400)
+	_check(later.level == 5 and later.power == 200 and later.owed_power.is_empty(), "Lv. 5 should bring the boss's Power, got %d" % later.power)
+	later.level = 15
+	_check(later.exp_to_next() == 1500, "Lv. 15 should need 1500 EXP")
+	later.level = 20
+	_check(later.exp_to_next() == 4000, "Lv. 20 should need twice as much as its level")
 
 	# F3 rests and F4 / F5 open the shops in town only.
 	data.hp = 50

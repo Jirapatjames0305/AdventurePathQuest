@@ -34,7 +34,7 @@ Ravenfall → Blackwood → Enemy Selection → Auto Combat → Reward → Raven
 
 ## Phase 2 — Progression ✅ (2026-09-16) — Prototype 0.2
 
-- [x] EXP + Level Up: enemies grant EXP (Wolf 40 / Boar 60 / Alpha 150), need = level × 100
+- [x] EXP + Level Up: enemies grant EXP (Wolf 40 / Boar 60 / Alpha 150), need = level × 100, growing faster past Lv. 15
 - [x] Level-up growth: +20 Max HP, +10 Power, +2 Speed, full heal
 - [x] ItemData resource; items as `.tres` (`data/items/`, `data/equipment/`)
 - [x] Potion Shop: Small Potion +30 HP, 5 gold

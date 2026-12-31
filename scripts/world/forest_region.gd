@@ -338,7 +338,7 @@ func _camp_spots(count: int, spread: float) -> Array[Vector3]:
 
 func _camp_sign(enemy: EnemyData, center: Vector3, count: int, boss: bool) -> Label3D:
 	var sign := Label3D.new()
-	sign.text = "%s%s" % [enemy.display_name, "" if boss else "  ×%d" % count]
+	sign.text = enemy.display_name if boss else "Lv. %d  %s  ×%d" % [enemy.level, enemy.display_name, count]
 	sign.font_size = 64 if boss else 48
 	sign.pixel_size = 0.012
 	sign.outline_size = 16

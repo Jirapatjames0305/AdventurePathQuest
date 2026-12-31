@@ -10,7 +10,8 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	for id in _shown.keys():
-		if not Net.monsters.has(id):  # left behind in another room
+		# Left behind in another room, or here anew after leaving and coming back.
+		if not Net.monsters.has(id) or not is_same(_shown[id].puppet, Net.monsters[id]):
 			_shown[id].queue_free()
 			_shown.erase(id)
 	if not Net.online:

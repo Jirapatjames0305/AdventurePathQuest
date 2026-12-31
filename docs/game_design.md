@@ -153,7 +153,7 @@ Damage is in normal hits; all are starting values.
 | Gives | EXP, gold, materials, all less for a hero more than 5 levels away from the monster |
 | Never gives | Bosses, rare items, quest progress, Power |
 
-- The EXP cap is needed because levels are cheap (level × 100): at 3 wolves a minute, 8 hours at 25% is about 14,400 EXP, enough to go from Lv.5 to about Lv.17.
+- The EXP cap is needed because the first levels are cheap (level × 100): at 3 wolves a minute, 8 hours at 25% is about 14,400 EXP, enough to go from Lv.5 to about Lv.17.
 - Elapsed time must come from the server: this is an online game, so the local clock can't be trusted.
 - **Built 2026-12-28:** `scripts/systems/offline_hunt.gd`, tests `tests/hunt_test.tscn` and `tests/net_test.tscn`. Online only.
   - The target is chosen once at Captain Aldric and stays until changed; there is nothing to do before quitting. The reward is paid and shown at the next login.
@@ -185,7 +185,7 @@ Damage is in normal hits; all are starting values.
 
 ### Rewards and respawn (OW4, built 2026-12-28)
 
-- **Kill:** gold, EXP, Power (50% of the monster's, first kill of each kind only) and guild quest progress, through `GameManager.apply_victory_rewards`. Floating text over the hero, plus the level-up burst.
+- **Kill:** gold, EXP, Power (50% of the monster's, first kill of each kind only; from a monster more than 5 levels above the hero it waits and comes with the level that closes the gap) and guild quest progress, through `GameManager.apply_victory_rewards`. Floating text over the hero, plus the level-up burst.
 - **Respawn:** a common monster returns to its spot 20–30 s after dying. The boss never comes back.
 - **HUD:** an EXP bar under the HP bar.
 - **Rest (F3) and the shops (F4, F5)** work only inside the town wall.
@@ -287,7 +287,7 @@ The third zone, Lv. 16–30: green meadows and groves on a mainland and four isl
 - **Land:** 235 × 180 m at x 3000. Every camp lies on the waterline, half beach and half shallows, because these are monsters of the sea. A hero can wade out 4 m; deep water is closed, except round the Kraken. Weaker monsters live near the warp, the boss at the far end in its cove.
 - **The shape of the land** comes from circles in the script (`CIRCLES`, `LAGOONS`). Sea, grass, beach, walls and minimap all read the same map of "metres from the sea", so they can't disagree. `tests/zone_test.tscn` checks that every camp and chest can be walked to.
 - **The first version was sandy** and looked like a desert with sea monsters in it (user, 2026-12-31). That map is kept as `saltmere_coast.gd`, zone `desert` ("Saltmere Sands"), without a warp. If it is used one day it needs monsters of the desert.
-- **Pace:** 5 hits a kill at Lv. 16, 9 at Lv. 28, for a hero with the first-kill Power of the older zones. 6 to 8 kills a level.
+- **Pace:** 5 hits a kill at Lv. 16, 9 at Lv. 28, for a hero with the first-kill Power of the older zones. 7 kills for Lv. 16, 15 for Lv. 20, 27 for Lv. 29: past Lv. 15 a level needs `level × 100 × (1 + 0.2 × (level − 15))` EXP. In a simulation of hunting without a break, Lv. 16 to 30 takes about 26 minutes (10 before this rule).
 
 | Monster | Level | HP | Power | EXP | Gold | Material (35%) |
 |---|---|---|---|---|---|---|
@@ -316,9 +316,19 @@ All but the boss also drop a Pearl (10%). 51 monsters in 13 camps; 4 chests: cra
 
 **After three reviews (2026-12-31):** art, gameplay and code. Offline hunting now pays gold and materials by the level-gap rule too, not only EXP. "Sell all" keeps epic materials. Bosses mark their moves with a bright edge.
 
+**After two more reviews (2026-12-31), online and map:**
+- A leader's map passes to the next leader only if another member is in it. Before, a leader alone outside lost the map, and with it a killed boss came back.
+- When the last hero leaves a map, its monsters go home and heal.
+- A monster held up by a railing, a wall or a tree for 1.5 s gives up, goes home and heals, so it can't be killed safely from the other side. Bosses keep their own answer (crystals, geysers).
+- The server saves up at most 28 m of movement per hero, so many small steps no longer add up to a teleport.
+- The leader can remove members who are in another place.
+- Every trail can be walked to its end. Boardwalks start 5 m from a camp's middle and stand only over real water.
+- Camp signs show the level, the first signpost says where to begin, and the minimap colours camps by level like the name tags and shows warps.
+
 **Proposed, not built (the user decides):**
-- **Levels are quick:** Lv. 16 to 30 took about 13 minutes of steady hunting before the monsters got their present HP (not measured since). Above Lv. 15 a level could need `level × 100 × (1 + 0.2 × (level − 15))` EXP.
-- **First-kill Power has no level check:** a beginner near a strong party can collect it for every monster, up to +773 on the coast. It could be paid only for monsters at most 5 levels above the hero.
+- **One boss per friend:** whoever joins the parties of friends idle in town, one after another, meets a living boss in each map without the 5-minute wait. A boss could pay each hero only once per 5 minutes, saved with the hero.
+- A landmark each for the quiet meadows round (3040, 30) and (3190, 30).
+- **Server size:** about 90 heroes outside fill one server process (estimate from a test with 80 maps); in a town the traffic is the limit, 1.2 kB/s per neighbour in sight.
 - Uses for the new materials: upgrades beyond +10, the Tide Heart in a class 3 weapon.
 - Guild quests for the caves and the coast. A boss whose HP grows with the number of heroes. Gulls, small crabs that flee and fish shadows.
 

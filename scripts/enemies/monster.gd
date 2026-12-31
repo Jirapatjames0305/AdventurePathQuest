@@ -14,6 +14,9 @@ const AGGRO_RANGE := 7.0
 const LEASH := 18.0
 ## Comes at least this near, or a big one would stay out of the hero's reach (2.4 m).
 const CLOSE := 2.1
+## Gives up the chase after this long against a railing, a wall or a tree, or it
+## could be killed from the other side without ever hitting back.
+const HELD_TIME := 1.5
 const WANDER_RADIUS := 3.0
 const WANDER_SPEED := 1.2
 const WINDUP_TIME := 0.6
@@ -46,6 +49,8 @@ var _wait := 0.0
 var _asleep := 0.0
 var _windup_left := 0.0
 var _attack_wait := 0.0
+var _held := 0.0
+var _held_at := Vector3.ZERO
 var _knockback := Vector3.ZERO
 var _target: Node3D
 ## Hero -> damage dealt since the monster was last at full HP.
@@ -252,15 +257,31 @@ func _wander(delta: float) -> void:
 
 
 func _chase(to_hero: Vector3) -> void:
-	if _target == null or global_position.distance_to(_home) > leash:
+	if _target == null or global_position.distance_to(_home) > leash or _is_held():
+		_held = 0.0
 		state = State.RETURN
 		collision_mask = 0  # walks straight home, never stuck behind a tree
 		return
 	_face(to_hero)
 	if to_hero.length() > minf(_reach() * 0.85, CLOSE):
 		velocity = to_hero.normalized() * _move_speed()
-	elif _attack_wait <= 0.0:
-		_start_attack()
+	else:
+		_held = 0.0
+		if _attack_wait <= 0.0:
+			_start_attack()
+
+
+## Has it been pushing against the world for HELD_TIME without getting anywhere?
+## Bosses have their own answer, see BossMonster.STUCK_MS.
+func _is_held() -> bool:
+	if global_position.distance_to(_held_at) > 1.0:
+		_held_at = global_position
+		_held = 0.0
+	for i in get_slide_collision_count():
+		if not get_slide_collision(i).get_collider() is CharacterBody3D:  # not a hero or another monster
+			_held += get_physics_process_delta_time()
+			break
+	return _held > HELD_TIME and not boss
 
 
 func _start_attack() -> void:
@@ -295,8 +316,18 @@ func _charge(_delta: float) -> void:
 
 
 func _return_home() -> void:
-	if _walk_to(_home, _move_speed()):
-		return
+	if not _walk_to(_home, _move_speed()):
+		_calm_down()
+
+
+## At once, when the last hero has left its map.
+func go_home() -> void:
+	global_position = _home
+	_target = null
+	_calm_down()
+
+
+func _calm_down() -> void:
 	state = State.WANDER
 	collision_mask = 1 | LAYER
 	_damage_by.clear()

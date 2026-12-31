@@ -63,6 +63,8 @@ func set_awake(awake: bool) -> void:
 	PhysicsServer3D.space_set_active(find_world_3d().space, awake)
 	for monster: Monster in monsters.values():
 		monster.set_physics_process(awake)
+		if not awake and monster.state != Monster.State.WANDER:
+			monster.go_home()  # no wounded boss waits for its hunter
 
 
 func title() -> String:

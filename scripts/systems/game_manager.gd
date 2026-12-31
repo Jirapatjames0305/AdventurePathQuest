@@ -50,14 +50,20 @@ func goto_zone(new_zone: String, at: Vector3) -> void:
 ## A party shares one `share` between `people`, with a little extra EXP.
 ## Quest progress and Power need a fair share, so a single tap isn't enough.
 ## Each drop's chance is multiplied by the same part, so sharing makes no more of them.
-## Power (50% of the enemy's) comes only with the first kill of each kind.
+## Power (50% of the enemy's) comes only with the first kill of each kind. If the
+## enemy is more than LEVEL_GAP levels above the hero, it waits until they catch up.
 func apply_victory_rewards(enemy: EnemyData, share := 1.0, people := 1) -> Dictionary:
 	var counts := share >= (BOSS_KILL_SHARE if enemy.boss else KILL_SHARE)
 	var part := share / people
 	var kills: int = player_data.kills.get(enemy.display_name, 0)
+	var power := enemy.power_reward() if counts and kills == 0 else 0
+	var power_level := enemy.level - EnemyData.LEVEL_GAP
+	if power > 0 and player_data.level < power_level:
+		player_data.owed_power[power_level] = player_data.owed_power.get(power_level, 0) + power
+		power = 0
 	var reward := {
 		"counts": counts,
-		"power": enemy.power_reward() if counts and kills == 0 else 0,
+		"power": power,
 		"gold": maxi(1, roundi(enemy.gold_reward * part)),
 		"exp": maxi(1, roundi(enemy.exp_reward * part * (1.0 + PARTY_BONUS * (people - 1)) * enemy.exp_factor(player_data.level))),
 		"drops": enemy.drops.keys().filter(func(id: String) -> bool: return randf() < enemy.drops[id] * part),

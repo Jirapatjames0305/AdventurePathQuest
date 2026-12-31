@@ -46,6 +46,13 @@ void fragment() {
 	vec2 p = world_pos.xz - vec2(mapped ? land_area.x : 2000.0, 0.0); // small numbers, for the noise
 	float reach = 0.7 * sin(TIME * 0.55 + p.x * 0.05) + 0.9 * noise(p * 0.4);
 	float shore_away = mapped ? -texture(land_map, (world_pos.xz - land_area.xy) / land_area.zw).r : shore(world_pos.x) - world_pos.z;
+	float slope_of_land = 1.0; // metres of shore_away per metre
+	if (mapped) {
+		vec2 at = (world_pos.xz - land_area.xy) / land_area.zw;
+		vec2 step_x = vec2(3.0 / land_area.z, 0.0);
+		vec2 step_z = vec2(0.0, 3.0 / land_area.w);
+		slope_of_land = length(vec2(texture(land_map, at + step_x).r - texture(land_map, at - step_x).r, texture(land_map, at + step_z).r - texture(land_map, at - step_z).r)) / 6.0;
+	}
 	float out_to_sea = shore_away + reach;
 	if (out_to_sea < -2.0) {
 		discard;
@@ -56,6 +63,9 @@ void fragment() {
 	col += vec3(0.25, 0.34, 0.28) * net_of_light(p * 0.8) * (1.0 - depth * 0.7);
 	float lace = noise(p * 2.4 + TIME * 0.3);
 	float foam = smoothstep(1.3, 0.2, out_to_sea) * smoothstep(0.25, 0.6, lace + 0.35);
+	if (mapped) { // where the shore is very flat the line would become a white field
+		foam *= mix(0.25, 1.0, smoothstep(0.3, 0.9, slope_of_land));
+	}
 	float crest = smoothstep(0.93, 1.0, sin(out_to_sea * 0.9 + TIME * 0.7 + 7.0 * noise(p * 0.12))) * smoothstep(0.45, 0.7, lace) * smoothstep(2.0, 5.0, out_to_sea) * smoothstep(34.0, 14.0, out_to_sea);
 	foam = max(foam, crest * 0.5);
 	float here = waves(p);

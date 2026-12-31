@@ -170,10 +170,11 @@ func _refresh_window() -> void:
 	var leading: bool = member_ids.is_empty() or member_ids[0] == me
 	if Net.players.is_empty():
 		_add_row("Nobody else is in town" if in_town else "Outside a town you only meet your party", "", Callable())
+	for member in Net.party:  # wherever they are
+		if member.id != me:
+			_add_row(member.name + "   (party)", "Remove" if leading else "", Net.party_do.bind("remove", member.id))
 	for id in Net.players:
-		if id in member_ids:
-			_add_row(Net.players[id].name + "   (party)", "Remove" if leading else "", Net.party_do.bind("remove", id))
-		else:
+		if id not in member_ids:
 			_add_row(Net.players[id].name, "Invite" if leading and member_ids.size() < Net.PARTY_SIZE else "", Net.party_do.bind("invite", id))
 	if not member_ids.is_empty():
 		_add_row("", "Leave party", Net.party_do.bind("leave"))

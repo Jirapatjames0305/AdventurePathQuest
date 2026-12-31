@@ -46,7 +46,7 @@ const SHORE_CHESTS := [
 ]
 const SIGHTS := [
 	["lighthouse", Vector2(3127, -66), 0.8, 2.4],
-	["stilt_hut", Vector2(3022, -64), 0.8, 2.5],
+	["stilt_hut", Vector2(3020, -67), 0.8, 2.5],
 	["stilt_hut", Vector2(3134, 48), 0.8, 2.5],
 	["stilt_hut", Vector2(3202, 58), 0.8, 2.5],
 	["net_rack", Vector2(3028, -70), 0.5, 1.2],
@@ -62,11 +62,15 @@ const SIGHTS := [
 ]
 ## Scenery out at sea: [position (x, z), yaw].
 const ARCHES := [[Vector2(3078, -84), 0.5], [Vector2(3170, -66), 0.9], [Vector2(3088, 78), 0.7], [Vector2(3162, -2), 0.8]]
+## On the signpost where the trails part.
+const ADVICE := "East and west: Lv. 16\nSouth, over the bridge: Lv. 24"
 ## Where the jetty's platform lies; its boardwalk comes from the south.
 const JETTY := Vector2(3012, -92)
 ## Wading further out than this isn't possible, but in the Kraken's cove.
 const WADE := 4.0
 const COVE := 16.0
+## No boardwalk starts nearer to a camp than this: its railings would split it.
+const CAMP_ROOM := 5.0
 const PLANK := 4.0
 const SAND := [Color(0.7, 0.61, 0.45), Color(0.74, 0.65, 0.49)]
 const CHALK := [Color(0.9, 0.91, 0.9), Color(0.82, 0.85, 0.86)]
@@ -182,11 +186,13 @@ func _build_trails() -> void:
 		var length: float = trail[0].distance_to(trail[1])
 		var along: Vector2 = (trail[1] - trail[0]) / length
 		var wet := []
+		var deep := 0
 		for step in int(length):
-			if _inland(trail[0] + along * step) < 1.0:
+			var p: Vector2 = trail[0] + along * step
+			if _inland(p) < 1.0 and not _near_camp(p):
 				wet.append(step)
-		# Not into the lair, where the hero wades.
-		if wet.size() < 3 or trail[1] == _camp_point(SHORE_CAMPS.size() - 1):
+				deep += int(_inland(p) < 0.0)
+		if deep < 6:  # only wet feet
 			continue
 		_bridge(trail[0] + along * (wet[0] + wet[-1]) / 2.0, along, ceili((wet[-1] - wet[0] + 1) / PLANK))
 	_bridge(JETTY + Vector2(0, 2.0 + 3.0 * PLANK), Vector2.DOWN, 6)
@@ -197,6 +203,11 @@ func _build_trails() -> void:
 	_rail(JETTY + Vector2(0, -1.9), Vector2.RIGHT, 4.0)
 	_collider_cylinder(Vector3(JETTY.x + 1.1, 0, JETTY.y - 1.2), 0.7)  # post and rope
 	_block_deep_water()
+
+
+## In the lair the hero wades.
+func _near_camp(p: Vector2) -> bool:
+	return SHORE_CAMPS.any(func(camp: Array) -> bool: return p.distance_to(camp[1]) < (COVE + 4.0 if camp[0] == lair else CAMP_ROOM))
 
 
 func _bridge(center: Vector2, along: Vector2, pieces: int) -> void:
@@ -248,12 +259,33 @@ func _blocked(p: Vector2, clearance: float) -> bool:
 	return _on_bridge(p, 3.0 + clearance) or super(p, clearance)
 
 
+## Not on a boardwalk's railing or in deep water, but nearer the camp's middle.
+func _spawn(enemy: EnemyData, at: Vector3, yaw: float, is_boss := false) -> Monster:
+	var p := Vector2(at.x, at.z)
+	var middle := p
+	for camp in SHORE_CAMPS:
+		if p.distance_to(camp[1]) < CLEARING_RADIUS:
+			middle = camp[1]
+	while not is_boss and p.distance_to(middle) > 0.5 and (_on_bridge(p, 2.5) or _inland(p) < -2.5):
+		p = p.move_toward(middle, 0.5)
+	return super(enemy, Vector3(p.x, at.y, p.y), yaw, is_boss)
+
+
 # --- Plants and scenery ---
 
 func _build_trees() -> void:
 	for mark in landmarks:
 		_place(mark[0], Vector3(mark[1].x, -0.9 if mark[0] == "wreck_bow" else 0.0, mark[1].y), mark[2], 1.0)
 		_collider_cylinder(Vector3(mark[1].x, 0, mark[1].y), mark[3])
+	var advice := Label3D.new()
+	advice.text = ADVICE
+	advice.font_size = 36
+	advice.pixel_size = 0.012
+	advice.outline_size = 14
+	advice.modulate = Color(1.0, 0.92, 0.75)
+	advice.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	advice.position = Vector3(3015, 3.4, 5)
+	add_child(advice)
 	var groves := FastNoiseLite.new()
 	groves.seed = SEED
 	groves.frequency = 0.035

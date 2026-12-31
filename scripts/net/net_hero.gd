@@ -15,6 +15,8 @@ var fainted := false
 var room: Room
 ## Counts moves between rooms, so reports sent before a move are ignored.
 var moves := 0
+## Metres it may still move at once, see Net.SPEED_CREDIT.
+var credit := 3.0
 ## NetHeroes, leader first; one array shared by all members. Empty if none.
 var party: Array = []
 var inviter: NetHero

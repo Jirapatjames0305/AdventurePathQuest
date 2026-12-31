@@ -18,14 +18,16 @@ signal party_changed
 signal party_invited(player_name: String)
 signal monster_event(id: int, event: String, value: Variant)
 
-const PROTOCOL := 18
+const PROTOCOL := 19
 const DEFAULT_PORT := 24565
 const MAX_PLAYERS := 4095  # the most ENet can take: no limit of our own yet
 const SEND_RATE := 15.0
 const NAME_LENGTH := 16
 ## Fastest legal movement (the dodge roll) plus some slack for lag.
 const MAX_SPEED := 14.0
-const SPEED_SLACK := 3.0
+## Metres a hero can save up, so that a connection that stalls for two seconds
+## may catch up. On average nobody is faster than MAX_SPEED.
+const SPEED_CREDIT := 28.0
 ## Monsters further away than this aren't sent to a player.
 const SIGHT := 50.0
 const MAX_TARGETS := 12
@@ -665,9 +667,10 @@ func _report(moves: int, position: Vector3, yaw: float, anim: String, action_id:
 		return
 	# Too far for the time since the last good report: ignore it.
 	var now := Time.get_ticks_msec()
-	var allowed: float = MAX_SPEED * (now - player.seen) / 1000.0 + SPEED_SLACK
-	if position.distance_to(player.position) > allowed:
+	var left: float = hero.credit + MAX_SPEED * (now - player.seen) / 1000.0 - position.distance_to(player.position)
+	if left < 0.0:
 		return
+	hero.credit = minf(left, SPEED_CREDIT)
 	player.seen = now
 	var rolled: bool = anim == "Dodge_Forward" and action_id != player.action_id
 	_store(player, [position, yaw, anim, action_id, clampf(action_time, 0.1, 2.0)])
@@ -852,21 +855,23 @@ func _accept(hero: NetHero) -> void:
 
 
 ## The next member leads if the leader goes; a party of one is no party. The
-## others stay where they are: the next leader takes over the leader's maps.
+## others stay where they are: the next leader takes over the maps they are in.
 func _leave_party(hero: NetHero) -> void:
 	var members := hero.party
 	if members.is_empty():
 		return
 	if members[0] == hero:
-		for room in _rooms:
-			if room.owner_account == hero.account:
+		for room: Room in _rooms.filter(func(r: Room) -> bool: return r.owner_account == hero.account):
+			if members.any(func(member: NetHero) -> bool: return member != hero and member.room == room):
+				for other in _rooms:
+					if other.zone == room.zone and other.owner_account == members[1].account:
+						other.owner_account = hero.account
 				room.owner_account = members[1].account
-			elif room.owner_account == members[1].account:
-				room.owner_account = hero.account
 	members.erase(hero)
 	hero.party = []
-	_party.rpc_id(hero.peer, [])
-	_tell(hero, "You left the party")
+	if hero.peer in multiplayer.get_peers():  # else the connection is lost
+		_party.rpc_id(hero.peer, [])
+		_tell(hero, "You left the party")
 	for member: NetHero in members:
 		_tell(member, "%s left the party" % players[hero.peer].name)
 	if members.size() == 1:

@@ -29,7 +29,9 @@ const PLAYER := Color(1.0, 0.97, 0.85)
 const TREE_COLORS := [Color(0.27, 0.5, 0.22), Color(0.16, 0.36, 0.2), Color(0.96, 0.66, 0.76)]
 const TREE_RADIUS := 1.6
 const DIRT := Color(0.66, 0.54, 0.38)
-const CAMP := Color(0.95, 0.35, 0.3)
+## Camps by level, like MonsterTag: too strong, about right, too weak.
+const CAMP := [Color(0.95, 0.3, 0.26), Color(0.4, 0.85, 0.42), Color(0.62, 0.65, 0.68)]
+const WARP := Color(0.55, 0.85, 1.0)
 const BOSS := Color(0.75, 0.15, 0.55)
 
 ## Building node name -> [label, colour]. Unlisted buildings draw as plain houses.
@@ -53,10 +55,13 @@ var _town_view := []
 var _forest_view := []
 var _forest := PackedVector2Array()
 var _forest_color: Color
+var _outside := OUTSIDE
 var _lands: Array[PackedVector2Array] = []  # islands, where the rest is sea
 var _trails: Array = []  # [Vector2, Vector2] map space
-## Each: {"at": Vector2, "label": String, "boss": bool}
+## Each: {"at": Vector2, "level": int, "boss": bool}
 var _camps: Array[Dictionary] = []
+var _warps: Array[Vector2] = []
+var _level := 0  # of the hero, as drawn
 var _map: Control
 ## The hero arrow on its own layer, so the (static) map only redraws when the view moves.
 var _marker: Control
@@ -84,7 +89,7 @@ func _ready() -> void:
 	mask.size = size
 	mask.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mask.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
-	mask.draw.connect(func(): mask.draw_circle(size / 2.0, DIAMETER / 2.0 - 4.0, OUTSIDE))
+	mask.draw.connect(func(): mask.draw_circle(size / 2.0, DIAMETER / 2.0 - 4.0, _outside))
 	add_child(mask)
 	_map = Control.new()
 	_map.size = size
@@ -113,7 +118,7 @@ func _process(delta: float) -> void:
 	var k := 1.0 - exp(-delta * 6.0)
 	var focus: Vector2 = _focus.lerp(view[0], k)
 	var zoom := lerpf(_scale, view[1], k)
-	if focus.distance_to(_focus) > 0.01 or absf(zoom - _scale) > 0.0001 or not _drawn:
+	if focus.distance_to(_focus) > 0.01 or absf(zoom - _scale) > 0.0001 or not _drawn or _level != GameManager.player_data.level:
 		_focus = focus
 		_scale = zoom
 		_drawn = true
@@ -176,6 +181,8 @@ func _collect() -> void:
 			_forest.append(_uv(Vector3(c.x, 0, c.y)))
 		if forest is GreenwaterCoast:
 			_forest_color = WATER
+			_outside = WATER
+			_map.get_parent().queue_redraw()
 			for outline in forest.outlines():
 				(_ponds if outline[1] else _lands).append(PackedVector2Array(Array(outline[0]).map(func(p: Vector2) -> Vector2: return _uv(Vector3(p.x, 0, p.y)))))
 		elif forest is SaltmereCoast:
@@ -188,7 +195,9 @@ func _collect() -> void:
 			_trails.append([_uv(Vector3(seg[0].x, 0, seg[0].y)), _uv(Vector3(seg[1].x, 0, seg[1].y))])
 		for camp in forest.camps:
 			var enemy: EnemyData = camp.enemy
-			_camps.append({"at": _uv(camp.center), "label": enemy.display_name, "boss": enemy.boss})
+			_camps.append({"at": _uv(camp.center), "level": enemy.level, "boss": enemy.boss})
+		for warp in Zones.ALL[forest.zone].warps:
+			_warps.append(_uv(warp.at))
 	var trees := []  # [map position, TreeFactory.Kind]
 	for source in get_tree().get_nodes_in_group("tree_source"):
 		for tree in source.trees:
@@ -238,6 +247,7 @@ func _local_bounds(house: Node3D) -> AABB:
 func _draw_map() -> void:
 	if not _ready_to_draw:
 		return
+	_level = GameManager.player_data.level
 	var center := size / 2.0
 	_map.draw_set_transform(center - _focus * _scale, 0.0, Vector2.ONE * _scale)
 	if not _forest.is_empty():
@@ -271,7 +281,11 @@ func _draw_map() -> void:
 	for camp in _camps:
 		var r := 7.0 if camp.boss else 4.5
 		_map.draw_circle(camp.at, r + 1.2, Color(0.1, 0.05, 0.05, 0.8))
-		_map.draw_circle(camp.at, r, BOSS if camp.boss else CAMP)
+		var gap: int = camp.level - _level
+		_map.draw_circle(camp.at, r, BOSS if camp.boss else CAMP[0 if gap > EnemyData.LEVEL_GAP else 2 if gap < -EnemyData.LEVEL_GAP else 1])
+	for warp in _warps:
+		_map.draw_circle(warp, 5.5, RIM_DARK)
+		_map.draw_circle(warp, 4.3, WARP)
 	_map.draw_set_transform(Vector2.ZERO)
 	var font := get_theme_default_font()
 	for building in _buildings:
