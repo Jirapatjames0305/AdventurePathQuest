@@ -11,11 +11,11 @@ static var _meshes := {}  # model -> {part: mesh}
 
 
 ## One of the models of assets/environments/town (assets/source/make_town.py).
-## `cloth` colours the striped awning of a market stall.
+## `cloth` colours the striped awning of a market stall or a player's booth.
 static func model(parent: Node3D, name: String, at: Vector3, yaw := 0.0, size := 1.0, cloth := Color.WHITE) -> void:
 	if not _meshes.has(name):
 		_meshes[name] = {}
-		for part in {"stall": ["body", "cloth"], "lamp_post": ["body", "glow"], "wall_lantern": ["body", "glow"]}.get(name, ["body"]):
+		for part in {"stall": ["body", "cloth"], "booth": ["body", "cloth"], "lamp_post": ["body", "glow"], "wall_lantern": ["body", "glow"]}.get(name, ["body"]):
 			_meshes[name][part] = TreeFactory.model_mesh(name, part, "town")
 	for part in _meshes[name]:
 		var instance := MeshInstance3D.new()

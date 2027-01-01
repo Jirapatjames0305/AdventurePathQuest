@@ -27,6 +27,8 @@
 [ext_resource type="Texture2D" path="res://assets/environments/evening_sky.hdr" id="31_sky"]
 [ext_resource type="Script" path="res://scripts/ui/inventory.gd" id="30_bag"]
 [ext_resource type="Script" path="res://scripts/ui/world_map.gd" id="33_map"]
+[ext_resource type="Script" path="res://scripts/world/player_stalls.gd" id="35_stalls"]
+[ext_resource type="Script" path="res://scripts/ui/stall_window.gd" id="36_stall"]
 
 [sub_resource type="PanoramaSkyMaterial" id="SkyMat"]
 panorama = ExtResource("31_sky")
@@ -114,6 +116,9 @@ script = ExtResource("18_trees")
 [node name="TownProps" type="Node3D" parent="."]
 script = ExtResource("32_props")
 
+[node name="PlayerStalls" type="Node3D" parent="."]
+script = ExtResource("35_stalls")
+
 [node name="TownNPCs" type="Node3D" parent="."]
 script = ExtResource("22_npcs")
 
@@ -186,3 +191,6 @@ script = ExtResource("30_bag")
 
 [node name="WorldMap" type="CanvasLayer" parent="."]
 script = ExtResource("33_map")
+
+[node name="StallWindow" type="CanvasLayer" parent="."]
+script = ExtResource("36_stall")

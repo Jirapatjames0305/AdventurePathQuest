@@ -125,7 +125,7 @@ all tests. Not planned: outdoor light shafts, motion blur, realism.
 - [x] Conversations with a large picture before the blurred world
 - [ ] The user's anime pictures of the five townspeople ([prompts](npc_portraits.md))
 - [ ] New 3D models of the townspeople after those pictures
-- [ ] Players' stalls on the plaza: [draft](game_design.md#players-stalls-draft-2027-01-01-not-built), five questions for the user first
+- [x] Players' stalls on the plaza, open while their owner is away, with a search ([design](game_design.md#players-stalls-2027-01-01))
 
 ### Planned, not started
 

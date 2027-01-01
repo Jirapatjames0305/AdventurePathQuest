@@ -9,6 +9,7 @@ extends Node
 ## With "--small", "wolf_cull" gives level 30, what a first
 ## weapon upgrade costs and a still treant
 ## that always drops its bark, and Alice and Carol first appear inside the town gate.
+## With "--stalls" it is a plain server.
 
 var _small := "--small" in OS.get_cmdline_user_args()
 var _at_gate := ["Alice", "Carol"]
@@ -18,6 +19,10 @@ var _in_caves := 0.0
 
 func _ready() -> void:
 	get_tree().set_deferred("current_scene", null)  # so the server keeps this scene
+	if "--stalls" in OS.get_cmdline_user_args():  # for stall_test: nothing added
+		Net._start_server(24597, "127.0.0.1", "user://test_server_stalls")
+		set_process(false)
+		return
 	Net._start_server(24598 if _small else 24599, "127.0.0.1", "user://test_server_small" if _small else "user://test_server")
 	for entry in TownNpcs.NPCS:
 		if entry.service != "magic":

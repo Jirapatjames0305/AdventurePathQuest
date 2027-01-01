@@ -1,5 +1,5 @@
 extends CanvasLayer
-## Talk to NPCs and open chests: when the hero is within INTERACT_RANGE of an NPC, a prompt
+## Talk to NPCs, open chests and look at players' stalls: when the hero is within INTERACT_RANGE of an NPC, a prompt
 ## shows "[F] Name — Role". Pressing F starts a conversation (TalkView); its first
 ## answer opens that NPC's window — a shop (general store / weapon upgrades /
 ## magic shop), the guild quest board or the inn.
@@ -16,6 +16,7 @@ const ASK := {"quests": "Show me the quest board", "store": "Let me see your goo
 var _player: Node3D
 var _nearest: Npc
 var _chest: WorldChest
+var _stall := -1  # place on the plaza, see Stalls
 var _open_npc: Npc
 ## The guild's window shows the jobs to choose from.
 var _choosing := false
@@ -44,9 +45,12 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	_nearest = _find_nearest()
 	_chest = _find_chest()
-	_prompt.visible = (_nearest != null or _chest != null) and _open_npc == null
+	_stall = _find_stall()
+	_prompt.visible = (_nearest != null or _chest != null or _stall >= 0) and _open_npc == null
 	if _nearest == null and _chest:
 		_prompt_text.text = _chest.prompt()
+	elif _nearest == null and _stall >= 0:
+		_prompt_text.text = "Your stall" if GameManager.player_data.is_selling() else "%s's stall" % Net.stalls[_stall].name
 	elif _prompt.visible:
 		_prompt_text.text = "%s  —  %s" % [_nearest.display_name, _nearest.role]
 
@@ -63,6 +67,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_open(_nearest)
 		elif _chest:
 			GameManager.act("chest", _chest.id)
+		elif GameManager.player_data.is_selling():
+			get_node("../StallWindow").open_own()
+		elif _stall >= 0:
+			get_node("../StallWindow").open_stall(_stall)
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_cancel") and _open_npc:
 		_close()
@@ -93,6 +101,17 @@ func _find_chest() -> WorldChest:
 		if not chest.is_open and chest.global_position.distance_to(_player.global_position) < INTERACT_RANGE:
 			return chest
 	return null
+
+
+## The nearest open stall within reach, or -1.
+func _find_stall() -> int:
+	var at := Vector3(_player.global_position.x, 0, _player.global_position.z)
+	var best := -1
+	for place: int in Net.stalls:
+		var gap := Stalls.position_of(place).distance_to(at)
+		if gap < Stalls.REACH and (best < 0 or gap < Stalls.position_of(best).distance_to(at)):
+			best = place
+	return best
 
 
 func _open(npc: Npc) -> void:

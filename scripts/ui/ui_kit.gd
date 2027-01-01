@@ -125,8 +125,8 @@ static func number(value: int) -> String:
 
 
 ## One line of a shop or quest board: a card (or null), a title, words or chips
-## below it, and the button.
-static func row(picture_box: Control, title: String, details: Array, action: String, enabled: bool, on_press: Callable) -> PanelContainer:
+## below it, and the button, unless `action` is "".
+static func row(picture_box: Control, title: String, details: Array, action := "", enabled := false, on_press := Callable()) -> PanelContainer:
 	var plate := PanelContainer.new()
 	var back := flat(Color(1, 1, 1, 0.045), [12, 12, 12, 12])
 	back.set_content_margin_all(8)
@@ -149,6 +149,8 @@ static func row(picture_box: Control, title: String, details: Array, action: Str
 	for detail in details:
 		below.add_child(detail if detail is Control else label(detail, 18, MUTED))
 	line.add_child(middle)
+	if action == "":
+		return plate
 	var button := Button.new()
 	button.text = action
 	button.theme_type_variation = "PrimaryButton"

@@ -68,11 +68,26 @@ func _enter_tree() -> void:
 	$Model.rank = GameManager.player_data.rank
 	$Model.weapon = GameManager.player_data.weapon_id()
 	position = GameManager.spawn
+	_sit_down()
+
+
+## A window is open, or the hero sits at their stall.
+func _is_held() -> bool:
+	return input_locked or GameManager.player_data.is_selling()
+
+
+## PlayerStall shows a hero who sells; this one waits at the same spot.
+func _sit_down() -> void:
+	var selling := GameManager.player_data.is_selling()
+	$Model.visible = not selling
+	if selling:
+		var seat := Stalls.seat_of(GameManager.player_data.stall.place)
+		position = Vector3(seat.x, position.y, seat.z)
 
 
 ## Unhandled, so clicks on buttons and panels don't swing the weapon.
 func _unhandled_input(event: InputEvent) -> void:
-	if input_locked or fainted:
+	if _is_held() or fainted:
 		return
 	if event.is_action_pressed("attack"):
 		_attack_held = true
@@ -103,12 +118,12 @@ func _physics_process(delta: float) -> void:
 		_was_in_town = not _was_in_town
 		if _was_in_town:
 			SaveManager.save_game()
-	var input_dir := Vector2.ZERO if input_locked else Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	var input_dir := Vector2.ZERO if _is_held() else Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var direction := Vector3(input_dir.x, 0.0, input_dir.y).rotated(
 		Vector3.UP, deg_to_rad(CAMERA_YAW_DEGREES)
 	)
 
-	var sprinting := Input.is_action_pressed("sprint") and not input_locked
+	var sprinting := Input.is_action_pressed("sprint") and not _is_held()
 	var speed := MOVE_SPEED * (SPRINT_MULTIPLIER if sprinting else 1.0)
 	_update_combat(delta, direction)
 	if _dodge_left > 0.0:
@@ -150,9 +165,9 @@ func _update_combat(delta: float, direction: Vector3) -> void:
 	_dash_left -= delta
 	_dodge_wait -= delta
 	invulnerable = _dodge_left > 0.0
-	if input_locked or not Input.is_action_pressed("attack"):
+	if _is_held() or not Input.is_action_pressed("attack"):
 		_attack_held = false
-	if input_locked:
+	if _is_held():
 		_attack_buffered = false
 		_dodge_buffered = false
 		_skill_buffered = ""
@@ -304,6 +319,7 @@ func _on_player_changed(result: Dictionary) -> void:
 		model.rank = data.rank
 		model.weapon = data.weapon_id()
 		model.set_character(data.character_id)
+	_sit_down()
 	if result.get("level_ups", 0) > 0:
 		_show_level_up()
 

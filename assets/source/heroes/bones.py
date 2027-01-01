@@ -11,7 +11,7 @@ import tailor
 # * after the name: it goes round and round
 CLIPS = {"2H_Ranged_Aiming*": (0, 0), "Idle*": (0, 0), "2H_Melee_Idle*": (0, 0), "Walking_A*": (2, 0), "Running_A*": (6, 0), "Running_B*": (6, 0), "1H_Melee_Attack_Slice_Horizontal": (0, .6), "1H_Melee_Attack_Stab": (4, .5),
          "2H_Melee_Attack_Chop": (0, .9), "2H_Melee_Attack_Spin": (0, .6), "2H_Melee_Attack_Spinning": (0, .6), "Dualwield_Melee_Attack_Chop": (0, .6), "Block_Attack": (0, .5), "Spellcast_Shoot": (0, .6),
-         "Spellcast_Long": (0, 1.1), "Throw": (0, .6), "Dodge_Forward": (7, .35), "Dodge_Backward": (-7, .4), "Jump_Full_Short": (0, .5), "Cheer": (0, 0), "Death_A": (0, 0)}
+         "Spellcast_Long": (0, 1.1), "Throw": (0, .6), "Dodge_Forward": (7, .35), "Dodge_Backward": (-7, .4), "Jump_Full_Short": (0, .5), "Cheer": (0, 0), "Death_A": (0, 0), "Sit_Floor_Idle*": (0, 0)}
 # Shots with the bow, made here: how high he aims, how far the bow is tipped over (degrees)
 SHOTS = {"Bow_Shoot": (0, 8), "Bow_Fan": (0, 62), "Bow_Up": (52, 5)}
 STANDS = {"Idle_Staff": (".r", -1, (.22, .05, -.97), (.30, -.86, -.42), (0, .06, 1)), "Idle_Bow": (".l", 1, (.26, .16, -.95), (.24, -.46, -.86), (.10, -.80, .55))}      # see stand()

@@ -16,9 +16,10 @@ signal failed(reason: String)
 signal chatted(channel: String, player_name: String, text: String)
 signal party_changed
 signal party_invited(player_name: String)
+signal stalls_changed
 signal monster_event(id: int, event: String, value: Variant)
 
-const PROTOCOL := 20
+const PROTOCOL := 21
 const DEFAULT_PORT := 24565
 const MAX_PLAYERS := 4095  # the most ENet can take: no limit of our own yet
 const SEND_RATE := 15.0
@@ -79,6 +80,10 @@ var monsters := {}
 ## Client: our party, leader first: {id, name, level, hp, max_hp,
 ## where}; `where` is empty for members in the same room. Empty if none.
 var party: Array = []
+## Client, in Ravenfall: place on the plaza -> {name, character, rank, weapon, look, sign, goods}, see Stalls.
+var stalls := {}
+## Client: what our stall had sold when it closed ({sold, earned}), until it has been shown.
+var stall_report := {}
 var zone := "ravenfall"
 ## Client: what the hero hunted while logged out, until it has been shown.
 var hunted := {}
@@ -90,6 +95,9 @@ var online := false
 var _heroes := {}  # peer id -> NetHero
 var _rooms: Array[Room] = []
 var _next_monster := 1
+## Place on the plaza -> {account, name, data}, whether its owner is playing or not. While a stall is
+## open everyone uses this one `data`, or a sale could be forgotten.
+var _stalls := {}
 var _world: Node
 
 var _store_db := AccountStore.new()
@@ -136,6 +144,7 @@ func _process(delta: float) -> void:
 		if _party_wait <= 0.0:
 			_party_wait = 0.5
 			_close_empty_maps()
+			_close_old_stalls()
 			for hero: NetHero in _heroes.values():
 				_send_party(hero)
 	else:
@@ -182,6 +191,8 @@ func leave() -> void:
 	_known = false
 	players.clear()
 	monsters.clear()
+	stalls.clear()
+	stall_report = {}
 	party = []
 	_moves = 0
 	_credentials = []
@@ -252,6 +263,7 @@ func _entered(new_zone: String, at: Vector3, moves: int) -> void:
 	zone = new_zone
 	players.clear()
 	monsters.clear()
+	stalls.clear()
 	var first := _moves == 0
 	_moves = moves
 	if not first:  # the start screen opens the world after a login
@@ -264,6 +276,7 @@ func _entered(new_zone: String, at: Vector3, moves: int) -> void:
 func _switched() -> void:
 	players.clear()
 	monsters.clear()
+	stalls.clear()
 
 
 @rpc("authority", "reliable")
@@ -316,6 +329,35 @@ func _monster_snapshot(states: Array) -> void:
 		if monsters.has(state[0]):
 			monsters[state[0]].position = state[1]
 			monsters[state[0]].yaw = state[2]
+
+
+## Puts goods out: [item id, how many, price of one] each. player_changed follows.
+func open_stall(sign: String, offers: Array) -> void:
+	_open_stall.rpc_id(1, sign, offers)
+
+
+func close_stall() -> void:
+	_close_stall.rpc_id(1)
+
+
+## `price` is what was shown for one; if it is another one by now, nothing is bought.
+func buy_from_stall(place: int, id: String, qty: int, price: int) -> void:
+	_buy_from_stall.rpc_id(1, place, id, qty, price)
+
+
+## A stall opened, sold something or closed ({}).
+@rpc("authority", "reliable")
+func _stall(place: int, info: Dictionary) -> void:
+	if info:
+		stalls[place] = info
+	else:
+		stalls.erase(place)
+	stalls_changed.emit()
+
+
+@rpc("authority", "reliable")
+func _stall_closed(report: Dictionary) -> void:
+	stall_report = report
 
 
 ## Asks the server to do something with our hero: see GameManager.perform().
@@ -391,6 +433,7 @@ func _start_server(port: int, bind: String, folder: String) -> void:
 		printerr("[Net] Could not set up encryption")
 		get_tree().quit(1)
 		return
+	_bring_back_stalls()
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.multiplayer_peer = peer
 	is_server = true
@@ -489,6 +532,9 @@ func _finish_login(id: int, create: bool, player_name: String, account: Dictiona
 				return
 			data = PlayerData.new()
 			data.from_dict(saved)
+			for stall: Dictionary in _stalls.values():
+				if stall.account == account_id:
+					data = stall.data
 	_waiting[id] = {"account": account_id, "name": player_name, "data": data}
 	_account.rpc_id(id, data.to_dict() if data else {})
 
@@ -525,7 +571,17 @@ func _enter(id: int, hunt: Dictionary) -> void:
 		"name": _waiting[id].name, "character": data.character_id, "rank": data.rank, "weapon": data.weapon_id(), "look": data.look,
 		"position": Player.WAKE_SPAWN, "yaw": 0.0, "anim": "Idle", "action_id": 0, "action_time": 0.5,
 	}
+	var at := Player.WAKE_SPAWN
+	var report := {}
+	if data.is_selling():
+		at = Stalls.seat_of(data.stall.place)
+	elif data.stall:  # closed while they were away
+		report = data.stall
+		data.stall = {}
+		_store_db.save_hero(account_id, data.to_dict())
 	_welcome.rpc_id(id, data.to_dict(), hunt)
+	if report:
+		_stall_closed.rpc_id(id, report)
 	_waiting.erase(id)
 	info["seen"] = 0
 	players[id] = info
@@ -534,7 +590,7 @@ func _enter(id: int, hunt: Dictionary) -> void:
 	hero.account = account_id
 	hero.data = data
 	_heroes[id] = hero
-	_put(hero, "ravenfall", Player.WAKE_SPAWN)
+	_put(hero, "ravenfall", at)
 	print("[Net] %s joined (%d online)" % [info.name, players.size()])
 
 
@@ -597,6 +653,9 @@ func _enter_room(hero: NetHero, room: Room) -> void:
 		_player_joined.rpc_id(other, hero.peer, player)
 	for id in room.monsters:
 		_monster_added.rpc_id(hero.peer, id, _monster_info(room.monsters[id]))
+	if _has_plaza(room):
+		for place in _stalls:
+			_stall.rpc_id(hero.peer, place, _stall_info(place))
 	if room.heroes.is_empty():
 		room.set_awake(true)
 	room.heroes[hero.peer] = hero
@@ -630,7 +689,7 @@ func _may_try(address: String) -> bool:
 @rpc("any_peer", "reliable")
 func _act(action: String, id: String) -> void:
 	var hero: NetHero = _heroes.get(multiplayer.get_remote_sender_id())
-	if not hero or hero.fainted or action in TOWN_ACTIONS and not TownNpcs.serves(action, id, hero):
+	if not hero or hero.fainted or hero.data.is_selling() or action in TOWN_ACTIONS and not TownNpcs.serves(action, id, hero):
 		return
 	if action == "chest":
 		var spec := ForestRegion.chest_spec(id)
@@ -663,7 +722,7 @@ func _report(moves: int, position: Vector3, yaw: float, anim: String, action_id:
 	if not position.is_finite() or not is_finite(yaw) or not is_finite(action_time) or not (anim in LOOPS or anim in ACTIONS):
 		return
 	var hero: NetHero = _heroes[multiplayer.get_remote_sender_id()]
-	if hero.fainted or moves != hero.moves:
+	if hero.fainted or hero.data.is_selling() or moves != hero.moves:
 		return
 	# Too far for the time since the last good report: ignore it.
 	var now := Time.get_ticks_msec()
@@ -685,7 +744,7 @@ func _report(moves: int, position: Vector3, yaw: float, anim: String, action_id:
 @rpc("any_peer", "reliable")
 func _swing(ids: Array, skill: String) -> void:
 	var hero: NetHero = _heroes.get(multiplayer.get_remote_sender_id())
-	if not hero or ids.size() > MAX_TARGETS or not (hero.may_swing() if skill == "" else hero.may_use(skill)):
+	if not hero or hero.data.is_selling() or ids.size() > MAX_TARGETS or not (hero.may_swing() if skill == "" else hero.may_use(skill)):
 		return
 	if skill == "":
 		skill = Skills.basic(hero.data.character_id)
@@ -705,6 +764,144 @@ func _swing(ids: Array, skill: String) -> void:
 			monster.take_hit(damage, hero)
 	if struck and spec.has("guard"):
 		hero.guard(spec.guard)
+
+
+# --- Server: stalls on the plaza ---
+
+## Those that were open when the server stopped.
+func _bring_back_stalls() -> void:
+	for row in _store_db.sellers():
+		var data := PlayerData.new()
+		data.from_dict(row.data)
+		var place: int = data.stall.place
+		if place >= Stalls.count() or _stalls.has(place):  # the plaza has changed since
+			Stalls.close(data)
+			_store_db.change_hero(row.id, data.to_dict())
+		else:
+			_stalls[place] = {"account": row.id, "name": row.name, "data": data}
+
+
+func _close_old_stalls() -> void:
+	for place in _stalls.keys():
+		if _stalls[place].data.stall.until <= Time.get_unix_time_from_system():
+			_end_stall(place)
+
+
+func _has_plaza(room: Room) -> bool:
+	return room.zone == "ravenfall" and room.owner_account == Room.TOWN
+
+
+func _stall_info(place: int) -> Dictionary:
+	var data: PlayerData = _stalls[place].data
+	return {"name": _stalls[place].name, "character": data.character_id, "rank": data.rank, "weapon": data.weapon_id(), "look": data.look,
+		"sign": data.stall.sign, "goods": data.stall.goods}
+
+
+## Everyone in town sees it, and can search what it offers.
+func _tell_stall(place: int) -> void:
+	for room in _rooms:
+		if _has_plaza(room):
+			for id in room.heroes:
+				_stall.rpc_id(id, place, _stall_info(place) if _stalls.has(place) else {})
+
+
+## The playing hero of an account, or null.
+func _hero_of(account: int) -> NetHero:
+	for hero: NetHero in _heroes.values():
+		if hero.account == account:
+			return hero
+	return null
+
+
+## Answers a request: words to show, and how they sound.
+func _answer(hero: NetHero, text: String, sound := "ui_error") -> void:
+	_changed.rpc_id(hero.peer, hero.data.to_dict(), {"found": text, "sound": sound})
+
+
+@rpc("any_peer", "reliable")
+func _open_stall(sign: String, offers: Array) -> void:
+	var hero: NetHero = _heroes.get(multiplayer.get_remote_sender_id())
+	if not hero or hero.fainted or hero.data.is_selling() or not Stalls.on_plaza(hero.room.zone, hero.global_position):
+		return
+	if not hero.may_talk():
+		_answer(hero, "Wait a moment")
+		return
+	var place := Stalls.free_place(_stalls, hero.global_position)
+	var problem := "Every place on the plaza is taken" if place < 0 else Stalls.open(hero.data, place, _clean_chat(sign.left(Stalls.SIGN_LENGTH)), offers)
+	if problem != "":
+		_answer(hero, problem)
+		return
+	var player: Dictionary = players[hero.peer]
+	_store_db.save_hero(hero.account, hero.data.to_dict())
+	_stalls[place] = {"account": hero.account, "name": player.name, "data": hero.data}
+	player.position = Stalls.seat_of(place)
+	player.yaw = Stalls.yaw_of(place)
+	player.anim = "Idle"
+	hero.global_position = player.position
+	_answer(hero, "Your stall is open", "coins")
+	_tell_stall(place)
+
+
+@rpc("any_peer", "reliable")
+func _close_stall() -> void:
+	var hero: NetHero = _heroes.get(multiplayer.get_remote_sender_id())
+	if hero and hero.data.is_selling():
+		_end_stall(hero.data.stall.place)
+
+
+## Its owner gets the rest of the goods and hears what was sold, now or at the next login.
+func _end_stall(place: int) -> void:
+	var stall: Dictionary = _stalls[place]
+	var data: PlayerData = stall.data
+	_stalls.erase(place)
+	Stalls.close(data)
+	var hero := _hero_of(stall.account)
+	if hero:
+		var report := data.stall
+		data.stall = {}
+		_store_db.save_hero(stall.account, data.to_dict())
+		players[hero.peer].seen = Time.get_ticks_msec()
+		_changed.rpc_id(hero.peer, data.to_dict(), {})
+		_stall_closed.rpc_id(hero.peer, report)
+	else:
+		_store_db.change_hero(stall.account, data.to_dict())
+	_tell_stall(place)
+
+
+@rpc("any_peer", "reliable")
+func _buy_from_stall(place: int, id: String, qty: int, price: int) -> void:
+	var hero: NetHero = _heroes.get(multiplayer.get_remote_sender_id())
+	if not hero or hero.fainted or hero.data.is_selling():
+		return
+	if not _stalls.has(place):
+		_answer(hero, "That stall has closed")
+		return
+	if hero.room.zone != "ravenfall" or hero.global_position.distance_to(Stalls.position_of(place)) > Stalls.REACH + REACH_SLACK:
+		return
+	var seller: PlayerData = _stalls[place].data
+	var problem := Stalls.problem(hero.data, seller, id, qty, price)
+	if problem != "":
+		_answer(hero, problem)
+		return
+	var before := [hero.data.to_dict(), seller.to_dict()]
+	var plus: int = seller.stall.goods[id].plus
+	var buyer_name: String = players[hero.peer].name
+	Stalls.sell(hero.data, seller, buyer_name, id, qty)
+	var got := Stalls.income(qty * price)
+	if not _store_db.trade(_stalls[place].account, seller.to_dict(), hero.account, hero.data.to_dict(), [id, plus, qty, price, qty * price - got]):
+		hero.data.from_dict(before[0])
+		seller.from_dict(before[1])
+		_answer(hero, "The sale failed. Nothing was taken")
+		return
+	var item := PlayerData.find_item(id)
+	_answer(hero, "+%d %s" % [qty, item.display_name], "coins")
+	var owner := _hero_of(_stalls[place].account)
+	if owner:
+		_answer(owner, "%s bought %d × %s   +%d Gold" % [buyer_name, qty, item.display_name, got], "coins")
+	if seller.stall.goods.is_empty():
+		_end_stall(place)
+	else:
+		_tell_stall(place)
 
 
 ## Called by monsters as they appear on the server.

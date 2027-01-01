@@ -85,6 +85,11 @@ func toggle() -> void:
 	Sound.play("ui_open" if is_open() else "ui_close")
 
 
+func _leave_for(window: Callable) -> void:
+	toggle()
+	window.call()
+
+
 func _with(service: String) -> bool:
 	return Npc.is_near(get_tree(), service)
 
@@ -495,6 +500,11 @@ func _build_header() -> HBoxContainer:
 	_count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(_count)
+	var window := get_node_or_null("../StallWindow")
+	var stall: String = window.offer_of(get_tree().get_first_node_in_group("player")) if window else ""
+	if stall:
+		header.add_child(_button("Search stalls", _leave_for.bind(window.open_search)))
+		header.add_child(_button(stall, _leave_for.bind(window.open_own)))
 	var purse := PanelContainer.new()
 	var pill := UiKit.flat(Color(0.05, 0.07, 0.12, 0.85), [24, 24, 24, 24])
 	pill.content_margin_left = 14

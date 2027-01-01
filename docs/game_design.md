@@ -457,7 +457,7 @@ All streets and buildings are data in `scripts/world/town_layout.gd`; the townsp
 - **Axis:** gate, High Street, fountain, guild hall at the head.
 - **Shops** on High Street, first thing a newcomer passes: General Store, then Magic Shop.
 - **Smith Lane** (left of the plaza): smithy and inn. **Church court** and the park on the right. Homes in the south and the Old Quarter.
-- **The plaza is for players:** it stays as it was, and the townspeople work in their buildings, so that players can sell things there once that is built ([draft](#players-stalls-draft-2027-01-01-not-built)).
+- **The plaza is for players:** it stays as it was, and the townspeople work in their buildings, so that players can [sell things there](#players-stalls-2027-01-01).
 - Fronts face +x or +z, the sides the camera sees. The test checks that no building stands on a street or in another and that everybody can be walked to.
 - **Buildings** are modelled in Blender from shared pieces (`assets/source/town_kit.py`) and get their surfaces in the game (`scripts/world/building_model.gd`).
 
@@ -472,46 +472,36 @@ All streets and buildings are data in `scripts/world/town_layout.gd`; the townsp
 - **Coming back to town:** the town is built once and kept while the hero is in another zone (`scripts/world/world.gd`), so leaving a building takes about 0.14 s instead of 1.55 s. Monsters forget a hero who left. Another hero gets a town of their own.
 - Tests: `tests/rooms_test.tscn` (doors, a conversation), `tests/net_zone_test.tscn` (the server sells only at the right counter).
 
-## Players' stalls (draft 2027-01-01, not built)
+## Players' stalls (2027-01-01)
 
-A player opens a stall on the fountain plaza and sells to other players. Nothing here is built; the questions at the end are for the user.
+A player opens a stall on the fountain plaza and sells to other players, online only. Rules: `scripts/systems/stalls.gd`; server: `scripts/net/net.gd`; windows: `scripts/ui/stall_window.gd`; the stall itself: `scripts/world/player_stall.gd`. Test: `tests/stall_test.tscn`.
 
 **Selling**
 
-1. On the plaza, the bag gets "Open a stall". The seller picks up to 8 kinds of things, how many of each, and the price of one.
-2. The hero sits down behind a small stall with a sign that the seller writes. They can't walk or fight until they close it. The six market stalls that stand there now stay as decoration.
-3. Sold things leave the bag at once and the gold arrives at once; a short list shows who bought what.
+1. On the plaza the bag (F2) has "Open a stall", from Lv. 10 on. The seller writes a sign (up to 30 letters) and picks up to 8 kinds of things, how many of each, and the price of one.
+2. The hero sits down behind a small table at the free place nearest to them: first come, first served, one stall per account. They can't walk, fight, shop or drink until they close it, but can chat. The six market stalls are decoration.
+3. The stall stays open for 8 hours, also while its owner is logged out; the hero stays sitting there. Offline hunting goes on as well. It closes by itself when the time is up or everything is sold, and the rest goes back into the bag.
+4. The gold arrives at once. The owner's window lists the last 20 sales. If the stall closed while they were away, they read it at the next login.
 
 **Buying**
 
-1. Within 3 m of a stall, F opens it: things, prices, and the usual price at the store for comparison.
-2. A search on the plaza lists every open stall that has the item, cheapest first, and shows the way to it.
+1. Within 3 m of a stall, F opens it: things, prices, and the usual price for comparison.
+2. "Search stalls" in the bag, or the button in any stall's window, lists what all stalls offer, cheapest first. "Show me" puts an arrow beside the hero that points to the stall.
 
-**What may be sold:** monster materials and potions. Not the starting weapons, nor the weapon in the hand, nor things from chests (they are given once per hero). Rare weapons can only be forged so far, by those who gathered the materials; whether they may be traded is question 3.
+**What may be sold:** materials, potions and forged (rare) weapons, which keep their upgrades. Not the weapon in hand, nor first weapons, which every hero is given. Only a hero who can wear a weapon and has none of that kind can buy it. Chests give nothing but potions that the shops sell too, so those are not kept apart; quests give no things yet.
 
 **Safety, all on the server**
 
 - A sale is one step in the database: thing and gold change hands together, or nothing does. A crash can neither lose nor double anything.
-- What is offered is locked: it can't be sold to the store, drunk or used by the smith meanwhile.
+- What is offered leaves the bag and lies in the stall (`PlayerData.stall`), so nothing else can use it.
+- While a stall is open, the server has one copy of its owner's data, which the owner's login uses too.
 - The buyer sends the price they saw; if it has changed, the sale is refused.
-- Every sale is written down (who, what, how many, price), so that cheating and sales for real money can be found.
-- A price lies between 1 gold and 100 times the store's price. The sign goes through the same cleaning as chat, and later the word filter.
+- Every sale is written down (table `sales`: seller, buyer, thing, how many, price, tax), so that cheating and sales for real money can be found.
+- A price lies between 1 gold and 100 times `ItemData.price`. The sign goes through the same cleaning as chat, and later the word filter.
 
-**A tax takes gold out of the game:** 5% of each sale. Without it gold only grows, since monsters keep making it, and prices would rise for ever.
+**A tax takes gold out of the game:** 5% of each sale, rounded (`Stalls.TAX_PERCENT`).
 
-**Room:** the plaza is 32 × 32 m and holds about 24 stalls in rings round the fountain with ways between them. When town channels come, each has its own plaza and the search covers them all.
-
-**The size of the work:** (1) selling and buying with the database step and tests, (2) the stall, the sign and the window, (3) the search. Each can be tried on its own.
-
-**To decide first**
-
-| # | Question | Suggestion |
-|---|---|---|
-| 1 | Does a stall stay open while its owner is logged out? | Yes, up to 8 hours, with the hero left sitting there: it keeps the plaza lively, like Yulgang and Ragnarok. The plaza fills sooner, though |
-| 2 | Who gets a place when the plaza is full? | First come, first served; one stall per account |
-| 3 | May weapons be traded? | Not yet. Selling a finished weapon lets a new player skip the monsters whose materials it needs |
-| 4 | From which level? | Lv. 10, once a job is chosen: it keeps throwaway accounts from flooding the plaza |
-| 5 | Is 5% tax right? | Yes to begin with; it is one number |
+**Room:** 20 places in two rings round the fountain, clear of the streets. With all taken a frame takes 13.6 ms instead of 12.2. When town channels come, each has its own plaza and the search should cover them all.
 
 ## Ravenfall city spec
 

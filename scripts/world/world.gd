@@ -4,7 +4,7 @@ extends Node3D
 
 ## What every zone needs. The rest of the scene is Ravenfall.
 const SHARED := ["WorldEnvironment", "Sun", "Player", "TownNPCs", "CameraRig", "Inventory", "WorldMap", "MapGrid", "OcclusionFader",
-	"MinimapLayer", "NpcInteraction", "NavBar", "HeroHud", "RemotePlayers", "RemoteMonsters", "SocialHud"]
+	"MinimapLayer", "NpcInteraction", "NavBar", "HeroHud", "RemotePlayers", "RemoteMonsters", "SocialHud", "StallWindow"]
 
 const TOWN_GRASS := [Color(0.38, 0.56, 0.28), Color(0.47, 0.64, 0.34)]
 

@@ -3,7 +3,7 @@
 
 Uses the tools of make_forest.py, but painted: vertex colours carry the real (sRGB) colours, so one
 material does for wood, iron and flowers alike. Parts: "body"; "glow" (lamp glass); and on the market
-stall "cloth", the stripes that the game colours. Metres, Z up; the front is -Y (Godot's +Z).
+stall and the booth "cloth", the stripes that the game colours. Metres, Z up; the front is -Y (Godot's +Z).
 """
 import math, os, random, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -339,6 +339,26 @@ def stall(g, cloth, rng):
                 geo.tri(tri, [out] * 3, col, 0.5, out)
 
 
+def booth(g, cloth, rng):
+    """A player's stall: a low table under a striped cloth (top at 0.55 m, 1.8 m wide), a cushion to sit on behind it, and wares about it."""
+    for x in (-0.78, 0.78):
+        for y in (-0.28, 0.28):
+            box(g, (x, y, 0.25), (0.09, 0.09, 0.50), WOOD_DARK, 0.02)
+    box(g, (0, 0, 0.49), (1.76, 0.74, 0.06), WOOD, 0.015)
+    for i in range(9):      # the cloth: stripes over the top, hanging down in scallops
+        geo = cloth if i % 2 == 0 else g
+        color = (1, 1, 1) if i % 2 == 0 else (0.97, 0.94, 0.86)
+        x = -0.80 + i * 0.20
+        box(geo, (x, 0, 0.535), (0.201, 0.80, 0.03), color, 0.008)
+        for k, drop in ((-0.066, 0.24), (0.0, 0.29), (0.066, 0.24)):
+            box(geo, (x + k, -0.405, 0.545 - drop / 2), (0.068, 0.025, drop), color, 0.008)
+    for s in (-1, 1):
+        box(cloth, (s * 0.905, 0, 0.44), (0.025, 0.80, 0.21), (1, 1, 1), 0.008)
+    lathe(cloth, (0, 0.85, 0.0), [(0.0, 0.0), (0.30, 0.0), (0.37, 0.05), (0.36, 0.10), (0.28, 0.14), (0.0, 0.15)], (1, 1, 1), 16)
+    sack(g, (-0.98, 0.72, 0), 0.8, rng)
+    crate(g, (1.02, 0.66, 0), 0.42, 0.35, rng)
+
+
 def fountain(g, glow, rng):
     """Water levels: 0.77 (radius 2.7), 2.37 (1.15) and 3.24 (0.42). Darker stone than the rest: it lies in full sun."""
     STONE, STONE_DARK = (0.64, 0.61, 0.56), (0.52, 0.50, 0.47)
@@ -361,7 +381,7 @@ def kerb(g, glow, rng):
     box(g, (0, 0, 0.0), (0.42, 0.85, 0.18), (1, 1, 1), 0.045)
 
 
-MODELS = [lamp_post, wall_lantern, bench, barrels, crates, planter, pot_a, pot_b, pot_c, cart, signpost, stall, fountain, kerb]
+MODELS = [lamp_post, wall_lantern, bench, barrels, crates, planter, pot_a, pot_b, pot_c, cart, signpost, stall, fountain, kerb, booth]
 
 
 def main():
@@ -370,7 +390,7 @@ def main():
         bpy.ops.wm.read_factory_settings(use_empty=True)
         body, other = Paint(), Paint()
         make(body, other, random.Random(seed + 5))
-        for part, geo in (("body", body), ("cloth" if make is stall else "glow", other)):
+        for part, geo in (("body", body), ("cloth" if make in (stall, booth) else "glow", other)):
             if geo.tris:
                 geo.build(part, (1, 1, 1)).select_set(True)
         bpy.ops.export_scene.gltf(filepath="%s/%s.glb" % (OUT, make.__name__), export_format="GLB", use_selection=True, export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_animations=False)

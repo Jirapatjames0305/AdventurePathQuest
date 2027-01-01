@@ -55,7 +55,7 @@ const CHARACTERS := {
 	},
 }
 
-const LOOPING := ["Idle", "Idle_Staff", "Idle_Bow", "Running_A", "Running_B", "Walking_A", "2H_Melee_Idle"]
+const LOOPING := ["Idle", "Idle_Staff", "Idle_Bow", "Running_A", "Running_B", "Walking_A", "2H_Melee_Idle", "Sit_Floor_Idle"]
 const BLEND_TIME := 0.2
 ## How fast the running clips play, so that the feet keep up with the ground.
 const RUN_RATE := {"Running_A": 1.6, "Running_B": 2.6}

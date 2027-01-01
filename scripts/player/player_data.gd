@@ -45,6 +45,8 @@ var opened_chests: Dictionary = {}
 var quests: Dictionary = {}
 ## The monster (display_name) to hunt while logged out, or "".
 var hunting := ""
+## The stall on the plaza, or what it brought; empty if there is none. See Stalls.
+var stall: Dictionary = {}
 
 
 ## A new hero without a job, holding one of ShopManager's beginner weapons.
@@ -55,6 +57,11 @@ static func beginner(weapon: String, new_look: Dictionary) -> PlayerData:
 	data.add_item(find_item(weapon))
 	data.equip_weapon(find_item(weapon))
 	return data
+
+
+## Sitting at the stall: the hero can do nothing else.
+func is_selling() -> bool:
+	return stall.has("place")
 
 
 func may_choose_job() -> bool:
@@ -87,7 +94,7 @@ func to_dict() -> Dictionary:
 	var dict := {
 		"character": character_id, "rank": rank, "look": look.duplicate(), "items": {}, "weapon": weapon.id if weapon else "",
 		"kills": kills.duplicate(), "owed_power": owed_power.duplicate(), "chests": opened_chests.keys(), "quests": quests.duplicate(true),
-		"hunting": hunting, "upgrades": upgrades.duplicate(),
+		"hunting": hunting, "upgrades": upgrades.duplicate(), "stall": stall.duplicate(true),
 	}
 	for key in NUMBERS:
 		dict[key] = get(key)
@@ -127,8 +134,23 @@ func from_dict(dict: Dictionary) -> void:
 	quests = {}
 	for id in dict.quests:
 		quests[id] = {"state": int(dict.quests[id].state), "progress": int(dict.quests[id].progress)}
+	stall = _whole(dict.get("stall", {}))  # missing in older saves
 	if character_id != "beginner":
 		_swap_old_swords()
+
+
+## Every number in a stall is a whole one.
+static func _whole(value: Variant) -> Variant:
+	if value is float:
+		return int(value)
+	if value is Array:
+		return value.map(_whole)
+	if value is Dictionary:
+		var whole := {}
+		for key in value:
+			whole[key] = _whole(value[key])
+		return whole
+	return value
 
 
 ## In saves from before 2027 every job carried the two swords, at any level: one

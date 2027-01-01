@@ -27,7 +27,9 @@ func open(path: String) -> bool:
 		salt BLOB NOT NULL, hash BLOB NOT NULL, iterations INTEGER NOT NULL,
 		created INTEGER NOT NULL);""") and _db.query("""CREATE TABLE IF NOT EXISTS heroes (
 		account_id INTEGER PRIMARY KEY REFERENCES accounts(id),
-		data TEXT NOT NULL, updated INTEGER NOT NULL);""")
+		data TEXT NOT NULL, updated INTEGER NOT NULL);""") and _db.query("""CREATE TABLE IF NOT EXISTS sales (
+		id INTEGER PRIMARY KEY, at INTEGER NOT NULL, seller INTEGER NOT NULL, buyer INTEGER NOT NULL,
+		item TEXT NOT NULL, plus INTEGER NOT NULL, qty INTEGER NOT NULL, price INTEGER NOT NULL, tax INTEGER NOT NULL);""")
 
 
 func close() -> void:
@@ -71,6 +73,30 @@ func seconds_away(account: int) -> int:
 func save_hero(account: int, hero: Dictionary) -> bool:
 	return _db.query_with_bindings("INSERT INTO heroes (account_id, data, updated) VALUES (?, ?, ?) ON CONFLICT(account_id) DO UPDATE SET data = excluded.data, updated = excluded.updated;",
 		[account, JSON.stringify(hero, "", false), int(Time.get_unix_time_from_system())])
+
+
+## Changes the hero of someone who isn't playing, which leaves seconds_away() as it was.
+func change_hero(account: int, hero: Dictionary) -> bool:
+	return _db.query_with_bindings("UPDATE heroes SET data = ? WHERE account_id = ?;", [JSON.stringify(hero, "", false), account])
+
+
+## Every hero with an open stall: [{id, name, data}].
+func sellers() -> Array:
+	_db.query("SELECT a.id, a.name, h.data FROM heroes h JOIN accounts a ON a.id = h.account_id WHERE json_extract(h.data, '$.stall.place') IS NOT NULL;")
+	return _db.query_result.map(func(row: Dictionary) -> Dictionary: return {"id": row.id, "name": row.name, "data": JSON.parse_string(row.data)})
+
+
+## A sale: both heroes and a line in the book, or nothing at all.
+## `sale`: [item id, plus, how many, price of one, tax].
+func trade(seller: int, seller_hero: Dictionary, buyer: int, buyer_hero: Dictionary, sale: Array) -> bool:
+	if not _db.query("BEGIN IMMEDIATE;"):
+		return false
+	if change_hero(seller, seller_hero) and change_hero(buyer, buyer_hero) and _db.query_with_bindings(
+			"INSERT INTO sales (at, seller, buyer, item, plus, qty, price, tax) VALUES (?, ?, ?, ?, ?, ?, ?, ?);",
+			[int(Time.get_unix_time_from_system()), seller, buyer] + sale) and _db.query("COMMIT;"):
+		return true
+	_db.query("ROLLBACK;")
+	return false
 
 
 ## PBKDF2-HMAC-SHA256, 32 bytes. Slow on purpose: run it off the main thread.
