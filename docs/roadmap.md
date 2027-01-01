@@ -109,6 +109,7 @@ all tests. Not planned: outdoor light shafts, motion blur, realism.
 - [x] Theme: navy glass, thin cream lines, cream pills for the main button of a window
 - [x] Inventory page (F2): hero, weapon and stats; tiles with tabs, search and sort; the chosen item compared with the weapon in hand; equip, use, upgrade and sell
 - [x] Our own icons instead of emoji everywhere: menus, skills, shops, quests, start screens
+- [x] Painted pictures for all 16 skills, and an explosion for every skill — 2027-01-01
 - [x] Item icons drawn anew; rarity (common, rare, epic, legendary) colours the card of an item and does nothing else yet
 
 ### Menu, big map and a new Ravenfall — 2026-12-31

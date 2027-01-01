@@ -22,7 +22,7 @@ static func icon(name: String) -> Texture2D:
 
 
 static func skill_icon(id: String) -> Texture2D:
-	return load("res://assets/icons/skills/%s.svg" % id)
+	return load("res://assets/icons/skills/%s.png" % id)
 
 
 ## A picture `side` pixels wide and high.
@@ -66,10 +66,6 @@ static func picture_card(texture: Texture2D, colour: Color, side: int) -> ColorR
 	inside.position = Vector2.ONE * side * 0.1
 	box.add_child(inside)
 	return box
-
-
-static func skill_card(id: String, job: String, side: int) -> ColorRect:
-	return picture_card(skill_icon(id), JOB_COLOURS[job], side)
 
 
 ## Corners: top left, top right, bottom right, bottom left.

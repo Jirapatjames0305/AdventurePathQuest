@@ -9,7 +9,7 @@ const SETTINGS := "user://settings.cfg"
 ## Sounds with several takes, <name>_1.ogg and up: one is picked at random.
 const TAKES := {"hit": 3, "swing": 3, "step": 4}
 ## Files all peak at the same level; these are the ones that should be quieter.
-const VOLUMES := {"step": -20.0, "swing": -8.0, "dodge": -8.0, "hit": -4.0, "coins": -10.0, "ui_click": -8.0, "ui_open": -6.0, "ui_close": -6.0, "chat": -8.0}
+const VOLUMES := {"step": -20.0, "swing": -8.0, "dodge": -8.0, "hit": -4.0, "coins": -10.0, "blast": -6.0, "blast_great": -1.0, "ui_click": -8.0, "ui_open": -6.0, "ui_close": -6.0, "chat": -8.0}
 ## The same sound again within this time is dropped: a skill that hits five
 ## monsters at once is one blow, not five times as loud.
 const REPEAT_MS := 50

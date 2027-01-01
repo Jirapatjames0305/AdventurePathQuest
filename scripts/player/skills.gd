@@ -91,12 +91,6 @@ const ALL := {
 		"second": {"damage": 6.0, "area": 5.0}},
 }
 
-const FIRE := Color(1.0, 0.5, 0.15)
-const ARCANE := Color(0.75, 0.5, 1.0)
-const STEEL := Color(0.6, 0.9, 1.0)
-const WIND := Color(0.6, 1.0, 0.7)
-
-
 ## The normal attack of a class.
 static func basic(character: String) -> String:
 	return "shot" if character == "archer" else "strike"
@@ -133,21 +127,32 @@ static func spot(aimed: Dictionary) -> Vector3:
 	return aimed.at
 
 
-## What flies towards its target before the blow lands, `impact` seconds from now.
+## What is seen before the blow lands, `impact` seconds from now.
 static func show_start(id: String, move: Dictionary, hero: Node3D, aimed: Dictionary, impact: float) -> void:
+	var world := hero.get_parent()
 	match id:
-		"fireball": Vfx.missile(hero.get_parent(), hero.global_position + hero.global_basis.z * 0.6, spot.bind(aimed), aimed, impact, 0.45, 0.35)
-		"meteor": Vfx.missile(hero.get_parent(), spot(aimed) + Vector3(-4, 11, -4), spot.bind(aimed), aimed, impact, 0.6, 0.9)
+		"fireball": SkillVfx.missile(world, hero.global_position + hero.global_basis.z * 0.6, spot.bind(aimed), aimed, impact, 0.45, 0.45, SkillVfx.FIRE)
+		"meteor":
+			SkillVfx.omen(world, aimed, move.area, SkillVfx.FIRE, impact)
+			SkillVfx.missile(world, spot(aimed) + Vector3(-4, 11, -4), spot.bind(aimed), aimed, impact, 0.6, 1.3, SkillVfx.FIRE, true)
+		"charge": SkillVfx.trail(hero, 0.5, SkillVfx.STEEL, impact)
+		"shadow": SkillVfx.trail(hero, 0.6, SkillVfx.ARCANE, impact)
+		"leap": SkillVfx.trail(hero, 0.5, SkillVfx.FIRE, impact)
 		"shot": Vfx.arrow(hero, func() -> Vector3: return spot(aimed) + Vector3.UP * 0.8, aimed, impact, 0.12)
 		"volley", "evade":
 			for i in 5:
-				var way := hero.global_basis.z.rotated(Vector3.UP, deg_to_rad(move.half_arc) * (i - 2) / 2.0)
-				var to: Vector3 = hero.global_position + way * move.reach
+				var to: Vector3 = hero.global_position + _way(hero.global_basis.z, move, i) * move.reach
 				Vfx.arrow(hero, func() -> Vector3: return to, aimed, impact + 0.05, 0.14)
 		"rain":
+			SkillVfx.omen(world, aimed, move.area, SkillVfx.WIND, impact)
 			for i in 16:
 				var off: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, i * 2.4) * move.area * sqrt(i / 16.0)
 				Vfx.arrow(hero, func() -> Vector3: return spot(aimed) + off, aimed, impact + (i % 4) * 0.05, 0.25, Vector3(-3, 9, -3))
+
+
+## The way of the `i`-th of the five arrows of a fan.
+static func _way(ahead: Vector3, move: Dictionary, i: int) -> Vector3:
+	return ahead.rotated(Vector3.UP, deg_to_rad(move.half_arc) * (i - 2) / 2.0)
 
 
 ## The look of a blow landing, for this hero and for other players' heroes.
@@ -157,31 +162,88 @@ static func show_impact(id: String, move: Dictionary, hero: Node3D, aimed: Dicti
 	var feet := at - Vector3(0, 0.8, 0)
 	var ahead := hero.global_basis.z
 	match id:
-		"sweep", "whirlwind": Vfx.shockwave(world, feet, move.reach, Color(0.5, 0.85, 1.0))
 		"heavy":
-			Sound.play_at("golem_slam", at)
-			Vfx.hit_spark(world, at + ahead * 1.2)
-		"charge", "shadow": Vfx.hit_spark(world, at + ahead, STEEL)
+			SkillVfx.slash(world, at, ahead, 2.2, 0.5, 70.0, SkillVfx.GOLD)
+			SkillVfx.blast(world, feet + ahead * 1.5, 1.4, SkillVfx.GOLD)
+			SkillVfx.rocks(world, feet + ahead * 1.5, 7, 1.0)
+			SkillVfx.shake(hero, 0.12)
+		"sweep":
+			SkillVfx.slash(world, at - Vector3(0, 0.2, 0), ahead, move.reach, 1.0, 0.0, SkillVfx.STEEL, 0.45)
+			SkillVfx.slash(world, at + Vector3(0, 0.2, 0), ahead, move.reach * 0.75, 1.0, 22.0, SkillVfx.STEEL, 0.4)
+			SkillVfx.light(world, feet, SkillVfx.RING, move.reach * 1.1, SkillVfx.STEEL, 0.5)
+			SkillVfx.pops_round(world, feet, move.reach * 0.85, 0.9, 14, SkillVfx.STEEL)
+			SkillVfx.sparks(world, at, move.reach, 24, SkillVfx.STEEL)
+			Sound.play_at("blast", at)
+			SkillVfx.shake(hero, 0.1)
+		"charge":
+			SkillVfx.slash(world, at, ahead, 2.4, 0.45, 0.0, SkillVfx.STEEL)
+			SkillVfx.blast(world, feet + ahead * 1.3, move.reach * 0.75, SkillVfx.STEEL)
+			SkillVfx.shake(hero, 0.15)
 		"finisher":
 			Sound.play_at("skill_finisher", at)
-			Vfx.shockwave(world, feet + ahead * 1.5, move.reach * 0.75, Vfx.GOLD)
-			Vfx.hit_spark(world, at + ahead * 1.5)
-		"fireball": Vfx.explosion(world, spot(aimed), move.area, FIRE)
+			SkillVfx.slash(world, at, ahead, move.reach * 0.9, 0.55, 72.0, SkillVfx.GOLD, 0.45)
+			SkillVfx.great_blast(world, feet + ahead * move.reach * 0.5, move.reach * 0.6, SkillVfx.GOLD)
+			SkillVfx.shake(hero, 0.35)
+		"fireball":
+			SkillVfx.blast(world, spot(aimed), move.area, SkillVfx.FIRE)
+			SkillVfx.shake(hero, 0.12)
 		"burst":
 			Sound.play_at("skill_magic", at)
-			Vfx.explosion(world, feet, move.reach, ARCANE)
+			SkillVfx.light(world, feet, SkillVfx.CIRCLE, move.reach, SkillVfx.ARCANE, 0.9)
+			SkillVfx.blast(world, feet, move.reach * 0.8, SkillVfx.ARCANE)
+			SkillVfx.pillar(world, feet, 1.1, 6.0, SkillVfx.ARCANE, 0.6)
+			SkillVfx.lightning(world, at, move.reach, 7, SkillVfx.ARCANE)
+			SkillVfx.shake(hero, 0.15)
 		"meteor":
 			Sound.play_at("skill_finisher", spot(aimed))
-			Vfx.explosion(world, spot(aimed), move.area, FIRE)
-		"knives": Vfx.knives(world, at, ahead, move.reach, move.half_arc)
-		"rain": Vfx.explosion(world, spot(aimed), move.area, WIND)
+			SkillVfx.great_blast(world, spot(aimed), move.area, SkillVfx.FIRE)
+			SkillVfx.pops_round(world, spot(aimed), move.area * 0.9, 1.1, 12, SkillVfx.FIRE, 0.35)
+			SkillVfx.shake(hero, 0.45)
+		"knives":
+			SkillVfx.knives(world, at, ahead, move.reach, move.half_arc, SkillVfx.TEAL)
+			SkillVfx.slash(world, at, ahead, 2.2, 0.4, 0.0, SkillVfx.TEAL)
+		"shadow":
+			for steep in [40.0, -40.0]:
+				SkillVfx.slash(world, at + ahead * 0.5, ahead, move.reach, 0.55, steep, SkillVfx.ARCANE, 0.4)
+			SkillVfx.blast(world, feet + ahead, move.reach * 0.7, SkillVfx.ARCANE)
+			SkillVfx.shake(hero, 0.12)
 		"assassinate":
 			Sound.play_at("skill_finisher", at)
-			Vfx.hit_spark(world, at + ahead * 1.2, Color(1.0, 0.3, 0.45))
+			for steep in [50.0, -50.0]:
+				SkillVfx.slash(world, at, ahead, 3.2, 0.6, steep, SkillVfx.BLOOD, 0.5)
+			SkillVfx.shake(hero, 0.3)
+			SkillVfx.later(world, 0.12, func() -> void: SkillVfx.great_blast(world, feet + ahead * 1.5, 1.8, SkillVfx.BLOOD))
+		"whirlwind":
+			SkillVfx.twister(world, feet, move.reach * 0.75, 4.5, SkillVfx.GOLD, 0.9)
+			SkillVfx.slash(world, at - Vector3(0, 0.3, 0), ahead, move.reach, 1.0, 0.0, SkillVfx.GOLD, 0.45)
+			SkillVfx.pops_round(world, feet, move.reach * 0.8, 0.9, 12, SkillVfx.FIRE, 0.35)
+			SkillVfx.rocks(world, feet, 14, move.reach)
+			SkillVfx.smoke(world, feet, move.reach * 0.8)
+			Sound.play_at("blast", at)
+			SkillVfx.shake(hero, 0.15)
 		"leap":
 			Sound.play_at("golem_slam", at)
-			Vfx.shockwave(world, feet, move.reach, FIRE)
+			SkillVfx.blast(world, feet, move.reach * 0.8, SkillVfx.FIRE)
+			SkillVfx.rocks(world, feet, 14, move.reach)
+			SkillVfx.shake(hero, 0.25)
 		"quake":
 			Sound.play_at("golem_slam", at)
-			Vfx.shockwave(world, feet, move.reach * 0.6, FIRE)
-			Vfx.explosion(world, feet, move.reach, FIRE)
+			SkillVfx.great_blast(world, feet + ahead * 1.2, move.reach * 0.4, SkillVfx.FIRE)
+			SkillVfx.light(world, feet, SkillVfx.CRACKS, move.reach * 1.1, SkillVfx.FIRE, 2.2)
+			SkillVfx.pops_round(world, feet, move.reach * 0.55, 1.1, 10, SkillVfx.FIRE, 0.2)
+			SkillVfx.later(world, 0.18, func() -> void:
+				SkillVfx.pops_round(world, feet, move.reach * 0.9, 1.3, 16, SkillVfx.FIRE, 0.35)
+				SkillVfx.rocks(world, feet, 24, move.reach * 1.6)
+				Sound.play_at("blast", feet))
+			SkillVfx.shake(hero, 0.45)
+		"volley", "evade":
+			if id == "evade":
+				SkillVfx.blast(world, feet, 1.6, SkillVfx.WIND)
+			SkillVfx.slash(world, at, ahead, 1.8, 0.4, 0.0, SkillVfx.WIND)
+			SkillVfx.later(world, 0.05, func() -> void:
+				for i in 5:
+					SkillVfx.pop(world, at + _way(ahead, move, i) * move.reach * (0.6 if i % 2 else 0.9) - Vector3(0, 0.4, 0), 1.2, SkillVfx.WIND))
+		"rain":
+			SkillVfx.great_blast(world, spot(aimed), move.area * 0.7, SkillVfx.WIND)
+			SkillVfx.pops_round(world, spot(aimed), move.area * 0.8, 0.9, 14, SkillVfx.WIND, 0.4)
+			SkillVfx.shake(hero, 0.3)

@@ -1,4 +1,4 @@
-"""Makes the sounds we could not find: level-up chime and fountain loop.
+"""Makes the sounds we could not find: level-up chime, explosions and fountain loop.
 Run from the project folder: python3 assets/source/make_sounds.py  (needs: pip install soundfile)"""
 import math, os, random
 import numpy, soundfile
@@ -46,5 +46,23 @@ def fountain(seconds=8, blend=1):
     save(out[:size], "/audio/ambience/fountain.ogg")
 
 
+def blast(name, seconds, deep, seed):
+    """An explosion: a crack, a boom that falls in pitch and a rumble that gets duller."""
+    rng = numpy.random.default_rng(seed)
+    n = int(RATE * seconds)
+    t = numpy.arange(n) / RATE
+    out = numpy.zeros(n)
+    hiss = numpy.fft.rfft(rng.normal(size=n))
+    f = numpy.fft.rfftfreq(n, 1 / RATE)
+    for cut, fade, loud in ((6000, 28, .5), (1400, 9, .9), (350, 4.5, 1.6), (110, 2.6, 2.4)):  # the high parts die first
+        part = numpy.fft.irfft(hiss / (1 + (f / cut) ** 4), n)
+        out += part / abs(part).max() * loud * numpy.exp(-t * fade / seconds)
+    pitch = deep * (1 + 3 * numpy.exp(-t * 18))
+    out += 2.2 * numpy.sin(math.tau * numpy.cumsum(pitch) / RATE) * numpy.exp(-t * 5 / seconds)
+    save(numpy.tanh(out * .9) * numpy.minimum(1, t / .002) * numpy.minimum(1, (seconds - t) / .1), f"/audio/sfx/{name}.ogg")
+
+
 level_up()
+blast("blast", .8, 62, 3)
+blast("blast_great", 1.9, 42, 5)
 fountain()

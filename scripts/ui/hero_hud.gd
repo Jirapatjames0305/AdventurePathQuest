@@ -92,7 +92,7 @@ func _build_skills() -> void:
 		slot.custom_minimum_size = Vector2(80, 80)
 		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(slot)
-		var card := UiKit.skill_card(id, job, 72)
+		var card := UiKit.picture(UiKit.skill_icon(id), 72)
 		card.position = Vector2(4, 4)
 		slot.add_child(card)
 		var shade := Panel.new()
@@ -104,7 +104,7 @@ func _build_skills() -> void:
 		var key := UiKit.key_cap(Skills.ALL[id].key, 16)
 		key.position = Vector2(-4, -6)
 		slot.add_child(key)
-		_slots[id] = {"icon": card.get_child(0), "shade": shade, "text": text}
+		_slots[id] = {"icon": card, "shade": shade, "text": text}
 
 
 func _slot_label(slot: Panel, text: String, size: int, horizontal: HorizontalAlignment, vertical: VerticalAlignment) -> Label:

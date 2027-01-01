@@ -59,6 +59,7 @@ func _ready() -> void:
 	add_to_group("player")
 	add_to_group("hero")
 	GameManager.player_changed.connect(_on_player_changed)
+	SkillVfx.warm_up.call_deferred(get_parent(), position - Vector3(0, 3, 0))
 
 
 func _enter_tree() -> void:

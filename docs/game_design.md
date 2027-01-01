@@ -128,6 +128,11 @@ Damage is in normal hits; all are starting values.
 | **Archer**, from afar | **Arrow Fan** 1.4×, 9 m in front | **Evasive Shot** 1.8×, 8 m in front, jumps 5 m back | **Rain of Arrows** 4.5× on 4 m round the nearest monster, up to 11 m away |
 
 - Classes differ in skills only, with the same stats and the same normal attack; a Mage still fights close up between skills. The one exception is the Archer (2026-12-31): a normal attack is a shot at the first monster in line up to 9 m away, for 0.85× (`Skills.basic`). Whether that is a fair price for the distance needs playtesting.
+- **Every skill ends in an explosion (2027-01-01):** only the look and sound changed, no number did. `skills.gd` says what each skill shows, `scripts/vfx/skill_vfx.gd` holds the parts: lumps of fire that burn out, shock ring, cracks in the ground, magic circle, arc of the blade, pillar of light, whirlwind, rocks, sparks, smoke, lightning.
+  - Each class has its colours: Knight blue and gold, Mage fire and violet, Rogue teal, violet and red, Barbarian fire and rocks, Archer green. R is always the biggest: a pillar of light, rocks and a second ring.
+  - Meteor and Rain of Arrows draw a magic circle where they will land.
+  - Sizes follow `reach` and `area`, so class 2 explodes wider. The picture shakes only for the player who used the skill.
+  - All parts are drawn once out of sight when the first world opens (`SkillVfx.warm_up`), so that the first skill does not stop the game.
 - Weapons in the hand differ too: the Knight carries a sword and no shield, the Barbarian axe and shield, the Rogue two knives, the Mage a staff, the Archer a bow.
 - Fireball and Meteor follow their target until they land. With no monster in reach they come down 5 m ahead.
 - A new hero is a Beginner with one skill: **Heavy Blow** (Q, 1.8×, 2.6 m in front, 5 s) from Lv. 3 (2026-12-31). The look and, once chosen, the job can't be changed later.
