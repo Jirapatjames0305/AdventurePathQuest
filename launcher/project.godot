@@ -1,0 +1,31 @@
+config_version=5
+
+[application]
+
+config/name="THE FRONTIER Launcher"
+config/description="Installs, updates and starts THE FRONTIER"
+run/main_scene="res://launcher.tscn"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="THE FRONTIER Launcher"
+config/features=PackedStringArray("4.7")
+config/icon="res://icon.png"
+run/low_processor_mode=true
+
+[display]
+
+window/size/viewport_width=1100
+window/size/viewport_height=620
+window/size/resizable=false
+
+[frontier]
+
+release_url="http://127.0.0.1:8060"
+
+[gui]
+
+theme/custom="res://theme.tres"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"

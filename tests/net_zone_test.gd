@@ -102,7 +102,7 @@ func _test_skills() -> void:
 			treant = id
 	_check(treant != 0, "the treant should appear")
 	# The key still refuses: this client doesn't know about level 30 yet.
-	await _tap(KEY_Q)
+	await _tap(KEY_1)
 	await _wait(0.6)
 	_check(Net.monsters[treant].hp == 120, "a locked skill should do nothing")
 	Net.request("job", "beginner")  # not a job
@@ -114,25 +114,26 @@ func _test_skills() -> void:
 	Net.request("equip", "beginner_sword")
 	await _wait(0.4)
 	_check(data.equipped_weapon().id == "rusty_sword", "a Knight can't take up the beginner's sword again")
-	await _tap(KEY_Q)
+	await _tap(KEY_1)
 	await _wait(0.7)
-	_check(Net.monsters[treant].hp == 100, "Sweep should do 20 damage, left %d HP" % Net.monsters[treant].hp)
-	Net._swing.rpc_id(1, [treant], "sweep")
+	_check(Net.monsters[treant].hp == 98, "Sword Flurry should do 22 damage, left %d HP" % Net.monsters[treant].hp)
+	Net._swing.rpc_id(1, [treant], "flurry")
+	Net._swing.rpc_id(1, [treant], "finisher")  # takes a greatsword
 	Net._swing.rpc_id(1, [treant], "no such skill")
 	Net._swing.rpc_id(1, [treant], "assassinate")  # another class's
 	await _wait(0.4)
-	_check(Net.monsters[treant].hp == 100, "the server should refuse a skill during its cooldown or of another class")
-	await _tap(KEY_R)
+	_check(Net.monsters[treant].hp == 98, "the server should refuse a skill during its cooldown, of another weapon or of another class")
+	await _tap(KEY_5)
 	await _wait(1.0)
-	_check(Net.monsters[treant].hp == 22, "Finisher should do 78 damage, left %d HP" % Net.monsters[treant].hp)
+	_check(Net.monsters[treant].hp == 36, "Sword Storm should do 62 damage, left %d HP" % Net.monsters[treant].hp)
 	# Dash from 7 m away.
 	var hero: Player = get_tree().get_first_node_in_group("player")
 	for i in 24:
 		hero.global_position.x -= 0.2
 		await _wait(0.03)
-	await _tap(KEY_E)
+	await _tap(KEY_3)
 	await _wait(0.8)
-	_check(Net.monsters[treant].hp == 2, "Shoulder Charge should do 20 damage, left %d HP" % Net.monsters[treant].hp)
+	_check(Net.monsters[treant].hp == 16, "Shoulder Charge should do 20 damage, left %d HP" % Net.monsters[treant].hp)
 	var hp := GameManager.player_data.hp
 	Net.request("accept", "boar_trouble")  # struck for 20, see net_server.gd
 	await _wait(0.5)
@@ -172,6 +173,7 @@ func _test_magic_shop() -> void:
 	await _stride(Zones.ALL.ravenfall.warps.filter(func(warp: Dictionary) -> bool: return warp.to == "magic")[0].at)
 	await _wait(1.0)
 	_check(Net.zone == "magic" and Net.monsters.is_empty(), "the door should lead into the shop: %s" % Net.zone)
+	_check(get_tree().current_scene.has_node("SkillWindow"), "the skills should open there too")
 	await _stride(Vector3(4400, 0, -1.2))
 	Net.request("accept", "wolf_cull")
 	Net.request("buy", "greater_potion")
@@ -208,9 +210,23 @@ func _test_mage() -> void:
 	Net.request("claim", "trial_2")
 	await _wait(0.4)
 	_check(GameManager.player_data.rank == 2 and hero.model.rank == 2, "the Mage should be a Runeweaver now")
-	await _tap(KEY_Q)
+	var marks := []  # the target itself stands still, so it doesn't burn down
+	var on_event := func(_id: int, event: String, value: Variant) -> void:
+		if event == "afflict":
+			marks.append(value)
+	Net.monster_event.connect(on_event)
+	await _tap(KEY_1)
 	await _wait(0.9)
-	_check(gap > 7.0 and target.hp == hp - 26, "Fireball of class 2 should do 26 from %.1f m, did %d" % [gap, hp - target.hp])
+	var left := target.hp  # before the burn
+	var data := GameManager.player_data
+	var points := data.skill_points()
+	Net.request("skill", "fireball,fireball_wide,fireball")  # the second isn't open yet: the rest waits
+	Net.request("skill", "sweep")  # a Knight's
+	await _wait(0.7)
+	Net.monster_event.disconnect(on_event)
+	_check(marks == [["burn", 3.0]], "the server should tell of the burn: %s" % [marks])
+	_check(data.skills == {"fireball": 1} and data.skill_points() == points - 1, "the server should raise Fireball only: %s, %d points" % [data.skills, data.skill_points()])
+	_check(gap > 7.0 and left == hp - 26, "Fireball of class 2 should do 26 from %.1f m, did %d" % [gap, hp - left])
 
 
 ## A normal shot hits from there too, but the server allows it only one target.

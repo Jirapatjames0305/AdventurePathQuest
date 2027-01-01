@@ -1,11 +1,12 @@
 extends SceneTree
 ## Builds the project-wide UI theme (roadmap V6, chosen 2026-10-20):
-## "Dark glass, gold rim" with Godot's default font; since 2026-12-31 navy
-## glass, thin cream lines and cream pills.
+## "Dark glass, gold rim"; since 2026-12-31 navy glass, thin cream lines and
+## cream pills; since 2027-01-01 the font Itim, which has Thai letters.
 ## Run: Godot --headless --path . --script res://scripts/tools/build_theme.gd
 ## Writes res://themes/frontier_theme.tres (set as gui/theme/custom).
 
 const OUT := "res://themes/frontier_theme.tres"
+const FONT := "res://assets/fonts/Itim-Regular.ttf"
 
 const GLASS := Color(0.07, 0.098, 0.165, 0.93)
 const CREAM := Color(0.945, 0.918, 0.843)
@@ -88,6 +89,10 @@ func _button_kind(theme: Theme, kind: String, normal: Color, hover: Color, line:
 
 
 func _text(theme: Theme) -> void:
+	var font := FontVariation.new()
+	font.base_font = load(FONT)
+	font.variation_embolden = 0.35  # Itim alone is thin at the sizes of the HUD
+	theme.default_font = font
 	theme.set_color("font_color", "Label", TEXT)
 	theme.set_color("font_outline_color", "Label", Color(0, 0, 0, 0.75))
 	# Thin dark outline keeps cream text readable over bright 3D scenes too.

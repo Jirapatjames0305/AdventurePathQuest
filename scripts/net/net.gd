@@ -19,7 +19,7 @@ signal party_invited(player_name: String)
 signal stalls_changed
 signal monster_event(id: int, event: String, value: Variant)
 
-const PROTOCOL := 21
+const PROTOCOL := 23
 const DEFAULT_PORT := 24565
 const MAX_PLAYERS := 4095  # the most ENet can take: no limit of our own yet
 const SEND_RATE := 15.0
@@ -65,12 +65,6 @@ const INVITE_SECONDS := 30.0
 ## Party members this close to a kill share its reward.
 const SHARE_RANGE := 50.0
 const LOOPS := ["Idle", "Running_A", "Running_B", "Death_A"]
-const ACTIONS := ["1H_Melee_Attack_Slice_Horizontal", "Dodge_Forward",
-	"2H_Melee_Attack_Spin", "Block_Attack", "2H_Melee_Attack_Chop",
-	"Spellcast_Shoot", "Dodge_Backward", "Spellcast_Long",
-	"Throw", "1H_Melee_Attack_Stab", "Dualwield_Melee_Attack_Chop",
-	"2H_Melee_Attack_Spinning", "Jump_Full_Short",
-	"Bow_Shoot", "Bow_Fan", "Bow_Up"]
 
 ## Everyone else in the same room (client) or everyone (server): peer id -> {name, character,
 ## rank, weapon, look, position, yaw, anim, action_id, action_time}
@@ -303,7 +297,7 @@ func _snapshot(states: Array) -> void:
 
 ## The local hero's swing or skill landed on these monsters; the server decides.
 func swing(struck: Array[Monster], skill: String) -> void:
-	if not struck.is_empty():
+	if not struck.is_empty() or Skills.ALL.get(skill, {}).has("self"):
 		_swing.rpc_id(1, struck.map(func(monster: Monster) -> int: return monster.net_id), skill)
 
 
@@ -719,7 +713,7 @@ func _report(moves: int, position: Vector3, yaw: float, anim: String, action_id:
 	var player: Dictionary = players.get(multiplayer.get_remote_sender_id(), {})
 	if not is_server or player.is_empty():
 		return
-	if not position.is_finite() or not is_finite(yaw) or not is_finite(action_time) or not (anim in LOOPS or anim in ACTIONS):
+	if not position.is_finite() or not is_finite(yaw) or not is_finite(action_time) or not (anim in LOOPS or anim == "Dodge_Forward" or Skills.ALL.has(anim)):
 		return
 	var hero: NetHero = _heroes[multiplayer.get_remote_sender_id()]
 	if hero.fainted or hero.data.is_selling() or moves != hero.moves:
@@ -747,13 +741,12 @@ func _swing(ids: Array, skill: String) -> void:
 	if not hero or hero.data.is_selling() or ids.size() > MAX_TARGETS or not (hero.may_swing() if skill == "" else hero.may_use(skill)):
 		return
 	if skill == "":
-		skill = Skills.basic(hero.data.character_id)
-	var spec := Skills.spec(skill, hero.data.rank)
+		skill = Skills.basic(hero.data.weapon_kind())
+	var spec := Skills.spec(skill, hero.data.rank, hero.data.skills)
 	var reach := Skills.full_reach(spec)
-	var damage := Skills.damage(skill, hero.data)
 	var first: Monster = null
 	var struck := {}
-	for id in ids.slice(0, spec.get("targets", MAX_TARGETS)):
+	for id in ids.slice(0, spec.get("targets", MAX_TARGETS)) if not spec.has("self") else []:
 		var monster: Monster = hero.room.monsters.get(id) if id is int else null
 		if monster and not struck.has(id) and monster.global_position.distance_to(hero.global_position) < reach + REACH_SLACK:
 			# An area skill can't hit monsters on opposite sides of the hero.
@@ -761,8 +754,10 @@ func _swing(ids: Array, skill: String) -> void:
 				continue
 			first = first if first else monster
 			struck[id] = true
-			monster.take_hit(damage, hero)
-	if struck and spec.has("guard"):
+			Skills.strike(monster, skill, spec, hero.data, hero)
+	if spec.has("rouse"):
+		hero.data.rouse(spec.rouse)
+	if (struck or spec.has("self")) and spec.has("guard"):
 		hero.guard(spec.guard)
 
 

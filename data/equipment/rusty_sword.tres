@@ -9,5 +9,6 @@ display_name = "Iron Sword"
 type = "weapon"
 value = 30
 job = "knight"
+kind = "sword"
 price = 10
 description = "Old but trusty."

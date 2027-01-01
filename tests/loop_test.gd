@@ -199,7 +199,7 @@ func _ready() -> void:
 	GameManager.act("equip", "beginner_knife")
 	GameManager.act("equip", "rusty_sword")
 	stock = ShopManager.get_stock("smith").map(func(item: ItemData) -> String: return item.id)
-	if p.character_id != "mage" or p.weapon_id() != "staff_common" or stock != ["staff_common", "staff_rare"]:
+	if p.character_id != "mage" or p.weapon_id() != "staff_common" or stock != ["staff_common", "tidestaff_common", "stormstaff_common", "staff_rare", "tidestaff_rare", "stormstaff_rare"]:
 		printerr("[TEST] FAIL: should be a Mage with only staves, once: %s, %s" % [p.character_id, p.equipped_weapon().id])
 		ok = false
 	# --- Class 2: a trial from Lv. 30 on, stronger skills, a rare weapon out of the first one ---

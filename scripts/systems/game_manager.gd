@@ -77,7 +77,7 @@ func apply_victory_rewards(enemy: EnemyData, share := 1.0, people := 1) -> Dicti
 	var reward := {
 		"counts": counts,
 		"power": power,
-		"gold": maxi(1, roundi(enemy.gold_reward * part)),
+		"gold": maxi(1, roundi(enemy.gold_reward * part * (1.0 + player_data.bonus("gold")))),
 		"exp": maxi(1, roundi(enemy.exp_reward * part * (1.0 + PARTY_BONUS * (people - 1)) * enemy.exp_factor(player_data.level))),
 		"drops": enemy.drops.keys().filter(func(id: String) -> bool: return randf() < enemy.drops[id] * part),
 	}
@@ -87,6 +87,7 @@ func apply_victory_rewards(enemy: EnemyData, share := 1.0, people := 1) -> Dicti
 	player_data.gold += reward.gold
 	reward["level_ups"] = player_data.gain_exp(reward.exp)
 	if counts:
+		player_data.heal(ceili(player_data.max_hp * player_data.bonus("leech")))
 		player_data.kills[enemy.display_name] = kills + 1
 		QuestManager.record_kill(enemy.display_name)
 		enemy_defeated.emit(enemy)
@@ -128,6 +129,17 @@ func perform(action: String, id: String) -> Dictionary:
 		"equip":
 			if player_data.has_item(id) and player_data.can_wear(player_data.inventory[id].item):
 				player_data.equip_weapon(player_data.inventory[id].item)
+				return {"sound": "equip"}
+		"skill":
+			# One name for each point, in the order they are spent: "sweep,sweep,might"
+			var raised := false
+			for skill in id.split(","):
+				if not player_data.may_raise(skill):
+					break
+				player_data.raise_skill(skill)
+				raised = true
+			if raised:
+				SaveManager.save_game()
 				return {"sound": "equip"}
 		"job":
 			if player_data.may_choose_job() and id in CharacterModel.jobs():

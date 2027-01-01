@@ -16,11 +16,23 @@ const BLACKSMITH_STOCK: Array[String] = [
 	"res://data/equipment/dagger_common.tres",
 	"res://data/equipment/axe_common.tres",
 	"res://data/equipment/bow_common.tres",
+	"res://data/equipment/greatsword_common.tres",
+	"res://data/equipment/tidestaff_common.tres",
+	"res://data/equipment/stormstaff_common.tres",
+	"res://data/equipment/katar_common.tres",
+	"res://data/equipment/hammer_common.tres",
+	"res://data/equipment/crossbow_common.tres",
 	"res://data/equipment/reinforced_sword.tres",
 	"res://data/equipment/staff_rare.tres",
 	"res://data/equipment/dagger_rare.tres",
 	"res://data/equipment/axe_rare.tres",
 	"res://data/equipment/bow_rare.tres",
+	"res://data/equipment/greatsword_rare.tres",
+	"res://data/equipment/tidestaff_rare.tres",
+	"res://data/equipment/stormstaff_rare.tres",
+	"res://data/equipment/katar_rare.tres",
+	"res://data/equipment/hammer_rare.tres",
+	"res://data/equipment/crossbow_rare.tres",
 ]
 
 const MAGIC_SHOP_STOCK: Array[String] = [

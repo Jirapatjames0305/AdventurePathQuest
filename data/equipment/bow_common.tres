@@ -9,5 +9,6 @@ display_name = "Ash Bow"
 type = "weapon"
 value = 30
 job = "archer"
+kind = "bow"
 price = 10
 description = "Light, springy and true."

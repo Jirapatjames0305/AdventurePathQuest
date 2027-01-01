@@ -3,12 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-path="res://.godot/imported/booth.glb-39b9020e1d6159813543a1358deb735f.scn"
+uid="uid://dowk03mqvuy5n"
+path="res://.godot/imported/booth.glb-9e6b79953453adf57464ec20027baf6e.scn"
 
 [deps]
 
 source_file="res://assets/environments/town/booth.glb"
-dest_files=["res://.godot/imported/booth.glb-39b9020e1d6159813543a1358deb735f.scn"]
+dest_files=["res://.godot/imported/booth.glb-9e6b79953453adf57464ec20027baf6e.scn"]
 
 [params]
 

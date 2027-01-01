@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "stormstaff_common"
+display_name = "Copper Rod"
+type = "weapon"
+value = 30
+job = "mage"
+kind = "lightning"
+price = 10
+description = "Hold it away from your face."

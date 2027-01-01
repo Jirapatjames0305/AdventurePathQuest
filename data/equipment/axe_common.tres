@@ -9,5 +9,6 @@ display_name = "Hunter's Axe"
 type = "weapon"
 value = 30
 job = "barbarian"
+kind = "axe"
 price = 10
 description = "Hacked iron on a stout handle."

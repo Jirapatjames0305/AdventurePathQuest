@@ -11,6 +11,7 @@ rarity = "rare"
 value = 90
 job = "barbarian"
 level = 30
+kind = "axe"
 price = 800
 materials = {
 "axe_common": 1,

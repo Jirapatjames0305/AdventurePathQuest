@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/character_select.gd" id="1_cs"]
+[ext_resource type="FontFile" path="res://assets/fonts/CinzelDecorative-Black.ttf" id="2_title"]
 
 [ext_resource type="Texture2D" path="res://assets/environments/evening_sky.hdr" id="31_sky"]
 
@@ -86,6 +87,8 @@ anchor_right = 1.0
 offset_top = 40.0
 offset_bottom = 110.0
 grow_horizontal = 2
+theme_override_colors/font_color = Color(1, 0.86, 0.5, 1)
+theme_override_fonts/font = ExtResource("2_title")
 theme_override_constants/outline_size = 14
 theme_override_font_sizes/font_size = 48
 text = "Choose Your Hero"

@@ -96,9 +96,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("dodge") and _dodge_wait <= 0.0:
 		_dodge_buffered = true
 	else:
-		for id in Skills.OF[GameManager.player_data.character_id]:
-			var key: Dictionary = Skills.KEYS[Skills.ALL[id].key]
-			if event.is_action_pressed(key.action):
+		for id in Skills.bar(GameManager.player_data):
+			if event.is_action_pressed("skill_%d" % Skills.ALL[id].slot):
 				if GameManager.player_data.level < Skills.level(id):
 					get_tree().call_group("toaster", "show_toast", "%s unlocks at Lv.%d" % [Skills.ALL[id].name, Skills.level(id)])
 					Sound.play("ui_error")
@@ -125,7 +124,7 @@ func _physics_process(delta: float) -> void:
 	)
 
 	var sprinting := Input.is_action_pressed("sprint") and not _is_held()
-	var speed := MOVE_SPEED * (SPRINT_MULTIPLIER if sprinting else 1.0)
+	var speed := MOVE_SPEED * (SPRINT_MULTIPLIER if sprinting else 1.0) * (1.0 + GameManager.player_data.bonus("feet"))
 	_update_combat(delta, direction)
 	if _dodge_left > 0.0:
 		direction = _dodge_direction
@@ -201,22 +200,22 @@ func _start_dodge(direction: Vector3) -> void:
 
 
 func _start_swing(direction: Vector3) -> void:
-	_skill = Skills.basic(GameManager.player_data.character_id)
+	_skill = Skills.basic(GameManager.player_data.weapon_kind())
 	var spec := _spec()
 	_swing_left = GameManager.player_data.swing_time()
 	_impact_left = _swing_left * spec.impact
 	_aim(nearest_monster(self, spec.reach + TARGET_SLACK), direction)
 	_show_start()
-	model.play_timed(spec.anim, _swing_left)
+	model.play_timed(spec.anim, _swing_left, _skill)
 
 
 ## The current move, see Skills.spec().
 func _spec() -> Dictionary:
-	return Skills.spec(_skill, GameManager.player_data.rank)
+	return Skills.spec(_skill, GameManager.player_data.rank, GameManager.player_data.skills)
 
 
 func _is_basic() -> bool:
-	return _skill == Skills.basic(GameManager.player_data.character_id)
+	return not Skills.ALL.get(_skill, {}).has("slot")
 
 
 func _show_start() -> void:
@@ -242,7 +241,7 @@ static func skill_wait(id: String) -> float:
 func _start_skill(id: String, direction: Vector3) -> void:
 	_skill = id
 	var spec := _spec()
-	skill_ready[id] = Time.get_ticks_msec() + int(Skills.KEYS[spec.key].cooldown * 1000)
+	skill_ready[id] = Time.get_ticks_msec() + int(Skills.cooldown(id, GameManager.player_data) * 1000)
 	_dash_sign = 1.0
 	if spec.has("dash"):
 		var target := nearest_monster(self, spec.dash + spec.reach)
@@ -260,7 +259,7 @@ func _start_skill(id: String, direction: Vector3) -> void:
 			_dash_left = spec.retreat / Skills.DASH_SPEED
 			_dash_sign = -1.0
 	_show_start()
-	model.play_timed(spec.anim, _swing_left)
+	model.play_timed(spec.anim, _swing_left, id)
 
 
 func _land_blow() -> void:
@@ -271,7 +270,7 @@ func _land_blow() -> void:
 	Skills.show_impact(_skill, spec, self, _aimed)
 	var facing := Vector3(sin(_swing_yaw), 0.0, cos(_swing_yaw))
 	var struck: Array[Monster] = []
-	for monster: Monster in get_tree().get_nodes_in_group("monster"):
+	for monster: Monster in get_tree().get_nodes_in_group("monster") if not spec.has("self") else []:
 		var offset := monster.global_position - centre
 		offset.y = 0.0
 		if offset.length() > reach or offset.length() > 0.5 and facing.angle_to(offset) > half_arc:
@@ -280,20 +279,23 @@ func _land_blow() -> void:
 	if struck.size() > spec.get("targets", INF):
 		struck.sort_custom(func(a: Monster, b: Monster) -> bool: return _flat_to(a).length() < _flat_to(b).length())
 		struck.resize(spec.targets)
-	if struck and spec.has("guard"):
+	if spec.has("rouse"):
+		GameManager.player_data.rouse(spec.rouse)
+	if (struck or spec.has("self")) and spec.has("guard"):
 		_guard_until = Time.get_ticks_msec() + int(spec.guard * 1000)
 		Vfx.guard(self, spec.guard)
 	if Net.online:
 		Net.swing(struck, "" if _is_basic() else _skill)
 		return
 	for monster in struck:
-		monster.take_hit(Skills.damage(_skill, GameManager.player_data), self)
+		Skills.strike(monster, _skill, spec, GameManager.player_data, self)
 
 
 ## A monster's strike connects.
 func take_hit(damage: int) -> void:
 	if invulnerable or fainted:
 		return
+	damage = GameManager.player_data.soften(damage)
 	if Time.get_ticks_msec() < _guard_until:
 		damage = ceili(damage / 2.0)
 	GameManager.player_data.take_damage(damage)

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "tidestaff_rare"
+display_name = "Tide Caller"
+type = "weapon"
+rarity = "rare"
+value = 90
+job = "mage"
+level = 30
+kind = "water"
+price = 800
+materials = {
+"tidestaff_common": 1,
+"golem_core": 1,
+"crystal_shard": 10
+}
+description = "A wave that has been rolling up for a hundred years."

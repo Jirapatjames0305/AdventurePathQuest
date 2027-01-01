@@ -43,10 +43,14 @@ var owed_power: Dictionary = {}
 var opened_chests: Dictionary = {}
 ## quest id -> {"state": QuestManager.State, "progress": int}
 var quests: Dictionary = {}
+## skill id -> how many skill points are in it
+var skills: Dictionary = {}
 ## The monster (display_name) to hunt while logged out, or "".
 var hunting := ""
 ## The stall on the plaza, or what it brought; empty if there is none. See Stalls.
 var stall: Dictionary = {}
+
+var _roused_until := 0  # ms, never saved
 
 
 ## A new hero without a job, holding one of ShopManager's beginner weapons.
@@ -64,6 +68,21 @@ func is_selling() -> bool:
 	return stall.has("place")
 
 
+## Of the weapon in hand, else of the job's first one.
+func weapon_kind() -> String:
+	var weapon := equipped_weapon()
+	return weapon.kind if weapon else Skills.BARS[character_id].keys()[0]
+
+
+## For some seconds the hero deals more damage.
+func rouse(seconds: float) -> void:
+	_roused_until = Time.get_ticks_msec() + int(seconds * 1000)
+
+
+func is_roused() -> bool:
+	return Time.get_ticks_msec() < _roused_until
+
+
 func may_choose_job() -> bool:
 	return character_id == "beginner" and level >= JOB_LEVEL
 
@@ -71,6 +90,7 @@ func may_choose_job() -> bool:
 ## For good. The job's first weapon is a gift; the beginner's stays in the bag.
 func take_job(job: String) -> void:
 	character_id = job
+	skills = {}  # the beginner's tree is gone, its points are not
 	_give_first_weapon()
 
 
@@ -94,7 +114,7 @@ func to_dict() -> Dictionary:
 	var dict := {
 		"character": character_id, "rank": rank, "look": look.duplicate(), "items": {}, "weapon": weapon.id if weapon else "",
 		"kills": kills.duplicate(), "owed_power": owed_power.duplicate(), "chests": opened_chests.keys(), "quests": quests.duplicate(true),
-		"hunting": hunting, "upgrades": upgrades.duplicate(), "stall": stall.duplicate(true),
+		"hunting": hunting, "upgrades": upgrades.duplicate(), "skills": skills.duplicate(), "stall": stall.duplicate(true),
 	}
 	for key in NUMBERS:
 		dict[key] = get(key)
@@ -122,6 +142,9 @@ func from_dict(dict: Dictionary) -> void:
 	upgrades = {}
 	for id in dict.get("upgrades", {}):  # missing in older saves
 		upgrades[id] = int(dict.upgrades[id])
+	skills = {}
+	for id in dict.get("skills", {}):  # missing in older saves
+		skills[id] = int(dict.skills[id])
 	kills = {}
 	for kind in dict.kills:
 		kills[kind] = int(dict.kills[kind])
@@ -202,7 +225,7 @@ func hit_damage() -> int:
 
 ## Seconds per swing: higher Speed swings faster (0.7 s at Speed 50).
 func swing_time() -> float:
-	return clampf(35.0 / speed, 0.35, 1.0) * pace()
+	return clampf(35.0 / speed, 0.35, 1.0) * pace() / (1.0 + bonus("haste"))
 
 
 ## See ItemData.pace.
@@ -233,6 +256,50 @@ func gain_exp(amount: int) -> int:
 	if level == MAX_LEVEL:
 		experience = 0
 	return level_ups
+
+
+# --- Skills ---
+
+## Skills are known from level 1; upgrades and passives start at 0.
+func skill_level(id: String) -> int:
+	return skills.get(id, 0) + (1 if Skills.ALL.has(id) else 0)
+
+
+## What a passive adds, as a part: 0.15 for 15%.
+func bonus(passive: String) -> float:
+	return Skills.gain(passive, skills) / 100.0
+
+
+## What is left of a monster's blow.
+func soften(damage: int) -> int:
+	return ceili(damage * (1.0 - bonus("armour")))
+
+
+## Points not spent yet: every level after the first brings one.
+func skill_points() -> int:
+	return skills.values().reduce(func(left: int, spent: int) -> int: return left - spent, level - 1)
+
+
+func may_raise(id: String) -> bool:
+	return skill_points() > 0 and Skills.needs(character_id).has(id) \
+		and level >= Skills.level(id) and skill_level(id) < Skills.info(id).max and has_needs(id)
+
+
+func has_needs(id: String) -> bool:
+	var before: Dictionary = Skills.needs(character_id)[id]
+	return before.keys().all(func(other: String) -> bool: return skill_level(other) >= before[other])
+
+
+func can_raise_any() -> bool:
+	return skill_points() > 0 and Skills.needs(character_id).keys().any(may_raise)
+
+
+func raise_skill(id: String) -> void:
+	skills[id] = skills.get(id, 0) + 1
+	if id == "tough":
+		var more := int(Skills.PASSIVES.tough.each)
+		max_hp += more
+		hp += more
 
 
 # --- Inventory ---

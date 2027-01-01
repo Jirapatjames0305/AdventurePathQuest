@@ -50,14 +50,14 @@ func _process(_delta: float) -> void:
 		_refresh()
 
 
-## Every key stays here, or Q and E would cast skills.
+## Every key stays here, or Q would drink a potion.
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_open() or not event is InputEventKey:
 		return
 	get_viewport().set_input_as_handled()
-	if event.is_action_pressed("skill_q"):
+	if event.is_action_pressed("use_potion"):
 		_show_tab(posmod(_tab - 1, TABS.size()))
-	elif event.is_action_pressed("skill_e"):
+	elif event.is_action_pressed("next_tab"):
 		_show_tab((_tab + 1) % TABS.size())
 	elif event.is_action_pressed("interact"):
 		var item := PlayerData.find_item(_chosen)
@@ -271,6 +271,8 @@ func _fill_weapon(item: ItemData, body: VBoxContainer, buttons: HBoxContainer) -
 	body.add_child(_line("ATK", "+%d" % _attack(item), gain))
 	body.add_child(_line("Power with it", UiKit.number(data.attack_power() + gain), gain))
 	body.add_child(_line("Hit damage", UiKit.number(_hit_with(item)), _hit_change(item)))
+	if item.kind:
+		body.add_child(_line("Kind", ItemData.KINDS[item.kind].name))
 	body.add_child(_line("One swing takes", "%.2f s" % (data.swing_time() / data.pace() * item.pace)))
 	_main = ["Equipped" if equipped else "Equip" if data.can_wear(item) else "Needs Lv. %d" % item.level if item.job == data.character_id else "Only for %s" % CharacterModel.a_name(item.job), not equipped and data.can_wear(item), GameManager.act.bind("equip", item.id)]
 	var cost := ShopManager.next_upgrade()

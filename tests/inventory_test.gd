@@ -26,8 +26,8 @@ func _ready() -> void:
 	await _tap(KEY_F2)
 	_check(_page.is_open() and Player.input_locked, "F2 should open the bag and hold the hero")
 	_check(_tiles() == ["reinforced_sword", "rusty_sword", "small_potion", "bat_wing", "slime_gel"], "all items by kind and price, got %s" % [_tiles()])
-	await _tap(KEY_R)
-	_check(_page.is_open() and Player.skill_wait(Skills.OF[data.character_id][2]) == 0.0, "R should not cast a skill")
+	await _tap(KEY_5)
+	_check(_page.is_open() and Player.skill_wait(Skills.bar(data)[4]) == 0.0, "5 should not cast a skill")
 
 	# Equip with F; the better weapon shows its gain first.
 	_check(_page._gain(PlayerData.find_item("reinforced_sword")) == 60, "the better sword should gain 60 ATK")

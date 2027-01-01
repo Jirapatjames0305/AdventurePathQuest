@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "katar_rare"
+display_name = "Viper Claws"
+type = "weapon"
+rarity = "rare"
+value = 90
+job = "rogue"
+level = 30
+kind = "katar"
+pace = 0.8
+price = 800
+materials = {
+"katar_common": 1,
+"golem_core": 1,
+"crystal_shard": 10
+}
+description = "Green steel. They always bite twice."

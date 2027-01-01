@@ -9,5 +9,6 @@ display_name = "Oak Staff"
 type = "weapon"
 value = 30
 job = "mage"
+kind = "fire"
 price = 10
 description = "A crooked branch that has caught a crystal."

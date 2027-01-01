@@ -11,6 +11,7 @@ rarity = "rare"
 value = 90
 job = "mage"
 level = 30
+kind = "fire"
 price = 800
 materials = {
 "staff_common": 1,

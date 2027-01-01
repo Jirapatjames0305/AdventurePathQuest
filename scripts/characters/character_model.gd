@@ -6,7 +6,7 @@ extends Node3D
 const BASE_PATH := "res://assets/characters/hero/"
 const MATERIAL := preload("res://materials/hero.tres")
 
-## id -> display data, the names of its classes, the way of standing (else "Idle") and the first weapon
+## id -> display data, the names of its classes and the first weapon
 ## (item id). The outfit is <id>_<class>.glb, until heroes have more equipment than a weapon.
 const CHARACTERS := {
 	"beginner": {
@@ -29,7 +29,6 @@ const CHARACTERS := {
 		"blurb": "A curious scholar of arcane staves.",
 		"classes": ["Mage", "Runeweaver"],
 		"weapon": "staff_common",
-		"idle": "Idle_Staff",
 	},
 	"rogue": {
 		"name": "Rogue",
@@ -51,7 +50,6 @@ const CHARACTERS := {
 		"blurb": "A keen eye who strikes from afar and never stands still.",
 		"classes": ["Archer", "Strider"],
 		"weapon": "bow_common",
-		"idle": "Idle_Bow",
 	},
 }
 
@@ -103,6 +101,7 @@ static var _body: Array[MeshInstance3D] = []
 static var _skin: Skin
 
 var _anim: AnimationPlayer
+var _stand := "Idle"  # see ItemData.KINDS
 var _dust: GPUParticles3D
 var _foot := 0
 
@@ -160,6 +159,7 @@ func set_character(id: String) -> void:
 	var skeleton: Skeleton3D = model.find_children("*", "Skeleton3D", true, false)[0]
 	var file := "%s_%d" % [character_id, rank]
 	var held: String = weapon if weapon else data.weapon
+	_stand = ItemData.KINDS[PlayerData.find_item(held).kind].idle
 	var worn := "%s %s%s" % [file, held, "" if headgear else " bare"]
 	var files := [file, held]
 	if outfit:
@@ -185,22 +185,18 @@ func play(anim_name: String) -> void:
 	current = anim_name
 	_dust.emitting = anim_name.begins_with("Running")
 	if anim_name == "Idle":
-		anim_name = _idle()
+		anim_name = _stand  # to everyone else it is "Idle"
 	if _anim.current_animation == anim_name and anim_name in LOOPING:
 		return
 	_anim.play(anim_name, BLEND_TIME, RUN_RATE.get(anim_name, 1.0))
 	if anim_name not in LOOPING and not anim_name.begins_with("Death"):
-		_anim.queue(_idle())
-
-
-## Everyone calls it "Idle", but each job stands in its own way.
-func _idle() -> String:
-	return info(character_id).get("idle", "Idle")
+		_anim.queue(_stand)
 
 
 ## Plays a one-shot from the start, sped up or slowed down to last `duration`.
-func play_timed(anim_name: String, duration: float) -> void:
-	current = anim_name
+## Others are told of the `move` (Skills.ALL) it belongs to, if any.
+func play_timed(anim_name: String, duration: float, move := "") -> void:
+	current = move if move else anim_name
 	action_id += 1
 	action_time = duration
 	_dust.emitting = false

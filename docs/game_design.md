@@ -30,7 +30,7 @@ stand** — no separate combat screen, no clicking an enemy card.
 
 ### Real-time combat rules (first version)
 
-- **Controls:** WASD move (existing), Shift sprint (existing), **left click / J = attack** (hold to keep swinging; the hero turns to the nearest monster), **Space = dodge roll** (short invulnerable dash, cooldown), **1 = drink potion**.
+- **Controls:** WASD move (existing), Shift sprint (existing), **left click / J = attack** (hold to keep swinging; the hero turns to the nearest monster), **Space = dodge roll** (short invulnerable dash, cooldown), **Q = drink potion**.
 - **Stats carry over** from `PlayerData` / `EnemyData` so balance work isn't lost:
   - Damage per hit = attacker Power × 10% (same `DAMAGE_FACTOR`), weapon ATK still adds to the hero's Power.
   - Speed sets attack rate and move speed (higher Speed → shorter swing cooldown).
@@ -108,37 +108,86 @@ All numbers are starting values to tune by playtesting.
 
 **Skills (after OW3, once monsters gang up on the hero):** pressed by hand, usable while attack is held, aimed at the current target.
 
-| Key | Use | Cooldown | Unlock |
+| Key | What it is | Cooldown | Unlock |
 |---|---|---|---|
-| Q | Several monsters at once | 5 s | Lv.10 |
-| E | Move: open a fight, or get out of one | 8 s | Lv.15 |
-| R | Bosses, elites, big groups | 30 s | Lv.22 |
+| 1 | Plain attack skill of the weapon in hand | 5 s | Lv.10 |
+| 2 | Second skill of the weapon | 7 s | Lv.12 |
+| 3 | Shared by the job: move, open a fight or get out of one | 8 s | Lv.15 |
+| 4 | Shared by the job: help or control | 18 s | Lv.18 |
+| 5 | Great skill of the weapon, for bosses and big groups | 30 s | Lv.22 |
 
+- **Keys 1 to 5 and weapon paths (2027-01-01, asked for by the user):** they replace Q, E and R; the potion moved from 1 to Q. Every job has two kinds of weapon, the Mage three elements. The weapon in hand decides which five skills are on the keys, so a change of weapon is a change of skills (`Skills.BARS`, `ItemData.kind`). Greatsword and hammer are slow and heavy, katars and crossbows quick and light, all about equal in damage per second.
+  - Burn (also poison and bleeding) costs 15% of the blow every second; slow halves the speed; stun stops a monster. A boss can't be stunned and is slowed by a quarter only. `Monster.afflict()`, run by the server.
+  - The gift at the job change is the first kind; the smith sells the other common ones for 10 gold and forges the rare ones at Lv. 30.
+  - Not built: choosing freely which skills go on which key.
 - Cooldowns only, no MP. Farming without skills must work, just slower.
 - **Built 2026-12-28** with one set for all heroes; **each class got its own set 2026-12-29**. `scripts/player/skills.gd` holds the numbers, `player.gd` plays them, `hero_hud.gd` shows them at the bottom of the screen. Tests: `tests/skill_test.tscn`, `tests/net_zone_test.tscn`.
 
 Damage is in normal hits; all are starting values.
 
-| Class | Q | E | R |
+| Job and weapon | 1 | 2 | 5 |
 |---|---|---|---|
-| **Knight**, holds the line | **Sweep** 1.5×, 3.5 m all round | **Shoulder Charge** 1.5×, dashes up to 6 m, hits within 2.5 m; if it hits, half damage taken for 3 s | **Finisher** 6×, 4 m in front |
-| **Mage**, from afar | **Fireball** 1.5×, 2.5 m around a monster up to 9 m away | **Arcane Burst** 2×, 3.5 m all round, then jumps 5 m back | **Meteor** 5×, 3.5 m around a monster up to 10 m away |
-| **Rogue**, one target and speed | **Fan of Knives** 1.5×, 7 m ahead in a 70° fan | **Shadow Dash** 2×, dashes up to 9 m, hits within 2.5 m | **Assassinate** 8×, the nearest monster within 3.5 m only |
-| **Barbarian**, big groups | **Whirlwind** 1.3×, 4.5 m all round | **Leap Slam** 1.6×, leaps up to 6 m, hits within 3.5 m | **Earthquake** 4.5×, 6 m all round |
-| **Archer**, from afar | **Arrow Fan** 1.4×, 9 m in front | **Evasive Shot** 1.8×, 8 m in front, jumps 5 m back | **Rain of Arrows** 4.5× on 4 m round the nearest monster, up to 11 m away |
+| Knight, sword | **Sword Flurry** 1.7×: three quick cuts at all in front of you | **Piercing Thrust** 2×: a lunge through everything in a line | **Sword Storm** 4.8×: blades of light fly out all round you |
+| Knight, greatsword | **Sweep** 1.5×: cuts everything around you | **Ground Cleaver** 1.9×, slow 2 s: splits the ground far ahead and slows | **Finisher** 6×: a huge blow to all in front of you |
+| Mage, fire staff | **Fireball** 1.5×, burn 3 s: explodes on a monster and burns all beside it | **Flame Wave** 1.8×, burn 4 s: a wall of fire rolls out ahead and burns | **Meteor** 5×, burn 4 s: falls on a monster and burns all around it |
+| Mage, water staff | **Water Orb** 1.6×, slow 2.5 s: bursts on a monster and slows all beside it | **Geyser** 2.1×, slow 3 s: water shoots up under a monster and slows | **Tidal Wave** 4.8×, slow 4 s: a great wave sweeps away all ahead of you |
+| Mage, lightning staff | **Lightning Bolt** 2.4×, stun 0.6 s: strikes the nearest monster and stuns it | **Chain Lightning** 2×: leaps between four monsters | **Thunderstorm** 4.6×, stun 1.2 s: lightning rains on a monster and stuns all around it |
+| Rogue, dagger | **Fan of Knives** 1.5×: throws knives in a wide fan | **Venom Stab** 2.2×, burn 6 s: poisons the nearest monster for a long time | **Storm of Knives** 4.5×: knives fly out all round you |
+| Rogue, katar | **Cross Claws** 1.8×: two crossing cuts at all in front of you | **Frenzy** 3×: a storm of cuts at the nearest monster | **Assassinate** 8×: one deadly blow to the nearest monster |
+| Barbarian, axe | **Whirlwind** 1.3×: spins through everything around you | **Flying Axe** 2.1×: an axe of light cuts through a line | **Blood Storm** 4.4×, burn 4 s: a red storm of blades; all it cuts keep bleeding |
+| Barbarian, hammer | **Hammer Smash** 1.7×, stun 0.8 s: crushes all in front of you and stuns | **Tremor** 1.9×, slow 3 s: a wave of broken ground runs ahead and slows | **Earthquake** 4.5×: breaks the ground far around you |
+| Archer, bow | **Arrow Fan** 1.4×: five arrows in a fan | **Piercing Arrow** 2.3×: one arrow through everything in its way | **Rain of Arrows** 4.5×: arrows fall on a monster and all around it |
+| Archer, crossbow | **Rapid Bolts** 2.4×: three bolts at the nearest monster | **Explosive Bolt** 1.9×, burn 3 s: blows up on a monster and burns | **Bolt Barrage** 4.6×: countless bolts at everything ahead |
 
-- Classes differ in skills only, with the same stats and the same normal attack; a Mage still fights close up between skills. The one exception is the Archer (2026-12-31): a normal attack is a shot at the first monster in line up to 9 m away, for 0.85× (`Skills.basic`). Whether that is a fair price for the distance needs playtesting.
+| Job | 3 | 4 |
+|---|---|---|
+| Knight | **Shoulder Charge** 1.5×: dashes at a monster; a hit halves the damage you take | **Battle Cry**: you deal 25% more damage for a while |
+| Mage | **Arcane Burst** 2×: blasts all around you, then jumps back | **Mana Shield**: you take half damage for a while |
+| Rogue | **Shadow Dash** 2×: dashes far to a monster and cuts | **Smoke Bomb** 0.8×, slow 4 s: slows all around you; a hit halves the damage you take |
+| Barbarian | **Leap Slam** 1.6×: leaps at a monster and hits all around | **Savage Roar** 0.6×, stun 1.5 s: stuns every monster around you |
+| Archer | **Evasive Shot** 1.8×: shoots ahead while jumping back | **Snare Trap** 0.8×, stun 2 s: catches a monster and all beside it |
+
+- Classes have the same stats. The normal attack follows the weapon (`Skills.basic`). The Archer's (2026-12-31) is a shot at the first monster in line up to 9 m away, for 0.85×. Whether that is a fair price for the distance needs playtesting.
+- **Skill points and skill trees (2027-01-01):** each level after the first brings 1 point, spent in the skill window (K, or the book in the menu, which shows how many wait). `scripts/ui/skill_window.gd`; the trees and every number are in `scripts/player/skills.gd` (`BARS`, `UPGRADES`, `PASSIVES`).
+  - Each job has one page for each kind of weapon (its three skills and the mastery of that weapon) and one for what all its weapons share. A row opens from left to right: the one before needs half its levels, at most 5 (Sweep Lv. 5 opens Wide Sweep). The last shared passive also needs the one above it. The Beginner has a small tree of 4.
+  - **Skills** start at Lv. 1 and go to 20, each level 5% of the first damage, so 95% at most (Battle Cry and Mana Shield last longer instead). They also need the hero level that unlocks them.
+  - **Upgrades** change one skill, two for each, 5 levels: Wide (range +6%), Quick (cooldown -6%), Far (dash +0.5 m), Steady (guard +0.6 s), Lasting (burn, slow, stun or Battle Cry +12%), Twin (one more monster, 2 levels).
+  - **Passives** always work, 10 levels:
+
+| Passive | Each level | Jobs |
+|---|---|---|
+| Mastery of a weapon | all damage with it in hand +2% | each weapon path |
+| Might | all damage +1.5% | all |
+| Weapon Mastery | normal attacks +4% | Knight, Archer |
+| Swift Hands | attack speed +2% | Rogue, Barbarian, Archer, Beginner |
+| Clear Mind | all cooldowns -1.5% | Mage |
+| Toughness | max HP +30 | Knight, Mage, Barbarian |
+| Iron Skin | damage taken -2% | Knight, Barbarian |
+| Second Wind | a kill heals 0.5% of max HP | Knight, Mage, Barbarian |
+| Giant Slayer | damage to bosses +2% | Knight, Mage, Archer |
+| First Strike | damage to unhurt monsters +4% | Mage, Rogue, Archer |
+| Executioner | damage to monsters below 30% HP +3% | Rogue |
+| Fury | damage while below half HP +3% | Barbarian |
+| Light Feet | move speed +1% | Rogue, Archer |
+| Scavenger | gold from monsters +2% | Rogue |
+
+  - One weapon path with the shared page takes over 200 points and Lv. 80 brings 79, so players choose a path and a way within it.
+  - Points are laid out first; Reset takes them back, Apply spends them for good. Only taking a job brings back those of the Beginner.
+  - Points aren't stored: they are the level minus what is spent, so heroes made earlier have all of theirs. Online the server checks each point (`GameManager.perform("skill")`) and works out damage, cooldown and range itself.
+  - Other players see a skill at its first size, without the Wide of its owner.
+  - The monsters' HP was set for skills without levels; playtest whether bosses fall too fast.
+  - Idea, not built: paying gold to get all points back.
 - **Every skill ends in an explosion (2027-01-01):** only the look and sound changed, no number did. `skills.gd` says what each skill shows, `scripts/vfx/skill_vfx.gd` holds the parts: lumps of fire that burn out, shock ring, cracks in the ground, magic circle, arc of the blade, pillar of light, whirlwind, rocks, sparks, smoke, lightning.
-  - Each class has its colours: Knight blue and gold, Mage fire and violet, Rogue teal, violet and red, Barbarian fire and rocks, Archer green. R is always the biggest: a pillar of light, rocks and a second ring.
+  - Each class has its colours: Knight blue and gold, Mage fire and violet, Rogue teal, violet and red, Barbarian fire and rocks, Archer green; water is aqua, lightning pale violet. Key 5 is always the biggest: a pillar of light, rocks and a second ring.
   - Meteor and Rain of Arrows draw a magic circle where they will land.
   - Sizes follow `reach` and `area`, so class 2 explodes wider. The picture shakes only for the player who used the skill.
   - All parts are drawn once out of sight when the first world opens (`SkillVfx.warm_up`), so that the first skill does not stop the game.
-- Weapons in the hand differ too: the Knight carries a sword and no shield, the Barbarian axe and shield, the Rogue two knives, the Mage a staff, the Archer a bow.
+- Weapons in the hand differ too: the Knight carries a sword and no shield, the Barbarian axe and shield, the Rogue two knives, the Mage a staff, the Archer a bow. Since 2027-01-01 also greatsword, katars, hammer, a pair of hand crossbows, and a staff for each element.
 - Fireball and Meteor follow their target until they land. With no monster in reach they come down 5 m ahead.
-- A new hero is a Beginner with one skill: **Heavy Blow** (Q, 1.8×, 2.6 m in front, 5 s) from Lv. 3 (2026-12-31). The look and, once chosen, the job can't be changed later.
+- A new hero is a Beginner with one skill: **Heavy Blow** (key 1, 1.8×, 2.6 m in front, 5 s) from Lv. 3 (2026-12-31). The look and, once chosen, the job can't be changed later.
 
 - A skill cuts a normal swing short. A dodge cancels a skill, and its cooldown is still spent. The dash gives no invulnerability.
-- Online the server checks class, level, cooldown, reach, number of targets and damage, and halves the damage a guarding Knight takes; other players see the move and its effect. Cooldowns carry over between zones.
+- Online the server checks weapon, level, cooldown, reach, number of targets and damage, and halves the damage a guarding Knight takes; other players see the move and its effect. Cooldowns carry over between zones.
 
 **Save (after OW4, part of the MVP):**
 
@@ -175,7 +224,7 @@ Damage is in normal hits; all are starting values.
 
 - **Attack:** reach 2.4 m, 150° arc, turns to the nearest monster within 3.5 m. One swing takes 35 / Speed seconds (0.7 s at Speed 50, limited to 0.35–1.0 s). The hero moves at 40% speed while swinging.
 - **Dodge:** about 4 m in 0.35 s, 0.9 s between rolls, cancels a swing. Monster strikes miss during the roll (`Player.invulnerable`).
-- **Potion (1):** drinks the weakest potion that heals fully, otherwise the strongest one owned.
+- **Potion (Q):** drinks the weakest potion that heals fully, otherwise the strongest one owned.
 
 ### Monster AI (OW3, built 2026-12-28)
 
@@ -449,7 +498,7 @@ The text sits on a dark plate so it reads on grass, dirt and shade, and the symb
 
 ## Menu and big map (2026-12-31)
 
-- **Menu:** one button in the bottom-right corner folds out Bag (F2), Map (M), Party (F6) and Settings (F12). `scripts/ui/nav_bar.gd`.
+- **Menu:** one button in the bottom-right corner folds out Bag (F2), Skills (K), Map (M), Party (F6) and Settings (F12). `scripts/ui/nav_bar.gd`.
 - **Settings:** volumes, and what the screen shows: small map, compass, coordinates, grid. Remembered on this computer (`user://settings.cfg`).
 - **Big map:** M, the menu, or a click on the small map. Three sheets: the place the hero is in (drawn from the live scene, so it is always right), the continent and the world (painted, `assets/source/make_maps.py`). The wheel zooms through all three, dragging moves. Lands not yet in the game say so. `scripts/ui/world_map.gd`.
 - One window at a time: each holds the hero still and stays shut while another is open.
@@ -612,7 +661,7 @@ Asked for by the user: everyone starts without a job; class 1 at Lv. 10, class 2
 | Axe | Beginner | Barbarian | Ravager | Warbringer | Sunbreaker |
 | Bow | Beginner | Archer | Strider | Hawkeye | Skypiercer |
 | Outfit | made: the bare hero's linen and plain shoes | made | made | made | to make |
-| Skills | one plain blow (Q) at Lv. 3 | Q at 10, E at 15, R at 22 | stronger Q, E, R | again | again |
+| Skills | one plain blow (key 1) at Lv. 3 | keys 1 to 5 at 10, 12, 15, 18 and 22 | the same, stronger | again | again |
 | Weapons | the three beginner ones | common | rare | epic | legendary |
 
 **Weapons.** A job wears only its own kind, from the level of the class. Power without a weapon is 190 at Lv. 10, 390 at 30, 590 at 50 and 790 at 70.

@@ -52,7 +52,7 @@ func _ready() -> void:
 				_check(reached.has(Vector2i(corner)), "%s is blocked at %s" % [street[0], corner])
 
 	var menu = world.get_node("NavBar")
-	_check(menu._buttons.keys() == ["bag", "minimap", "party", "settings", "menu"], "the menu should hold no service, got %s" % [menu._buttons.keys()])
+	_check(menu._buttons.keys() == ["bag", "skills", "minimap", "party", "settings", "menu"], "the menu should hold no service, got %s" % [menu._buttons.keys()])
 	_check(not menu._row.visible, "the menu should start folded")
 	menu._buttons["menu"].button_pressed = true
 	_check(menu._row.visible, "the menu button should fold it out")

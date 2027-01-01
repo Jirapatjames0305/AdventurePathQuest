@@ -11,6 +11,8 @@ const STEEL := [Color(0.65, 0.9, 1.0), Color(0.12, 0.42, 1.0), Color(0.05, 0.12,
 const ARCANE := [Color(0.95, 0.65, 1.0), Color(0.5, 0.12, 1.0), Color(0.18, 0.04, 0.5)]
 const TEAL := [Color(0.6, 1.0, 0.92), Color(0.03, 0.65, 0.65), Color(0.02, 0.25, 0.32)]
 const BLOOD := [Color(1.0, 0.55, 0.45), Color(1.0, 0.04, 0.12), Color(0.35, 0.0, 0.07)]
+const WATER := [Color(0.8, 1.0, 1.0), Color(0.05, 0.6, 0.95), Color(0.03, 0.25, 0.5)]
+const STORM := [Color(1.0, 1.0, 0.75), Color(0.75, 0.55, 1.0), Color(0.25, 0.15, 0.55)]
 const WIND := [Color(0.85, 1.0, 0.5), Color(0.15, 0.8, 0.22), Color(0.03, 0.35, 0.14)]
 
 enum {RING, CIRCLE, CRACKS, SLASH, PILLAR, TWISTER}
@@ -53,7 +55,7 @@ static func blast(world: Node, at: Vector3, radius: float, colours: Array) -> vo
 	Vfx._flash_light(world, at + Vector3.UP * 1.5, colours[1], 4.0, 0.45)
 
 
-## The big one of an R skill: also a pillar of light, rocks and a shaking ground.
+## The big one of the fifth skills: also a pillar of light, rocks and a shaking ground.
 static func great_blast(world: Node, at: Vector3, radius: float, colours: Array) -> void:
 	Sound.play_at("blast_great", at)
 	blast(world, at, radius, colours)

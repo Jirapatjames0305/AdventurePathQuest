@@ -11,6 +11,7 @@ rarity = "rare"
 value = 90
 job = "knight"
 level = 30
+kind = "sword"
 price = 800
 materials = {
 "rusty_sword": 1,

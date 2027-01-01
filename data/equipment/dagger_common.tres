@@ -9,5 +9,6 @@ display_name = "Twin Knives"
 type = "weapon"
 value = 30
 job = "rogue"
+kind = "dagger"
 price = 10
 description = "A pair of them: one to show, one to use."

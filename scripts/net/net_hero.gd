@@ -64,9 +64,9 @@ func may_swing() -> bool:
 ## True if the hero knows the skill and its cooldown is over (with a little
 ## slack for uneven lag).
 func may_use(skill: String) -> bool:
-	if fainted or skill not in Skills.OF[data.character_id] or data.level < Skills.level(skill) or _now() < _skill_ready.get(skill, 0.0):
+	if fainted or skill not in Skills.bar(data) or data.level < Skills.level(skill) or _now() < _skill_ready.get(skill, 0.0):
 		return false
-	_skill_ready[skill] = _now() + Skills.KEYS[Skills.ALL[skill].key].cooldown - 0.5
+	_skill_ready[skill] = _now() + Skills.cooldown(skill, data) - 0.5
 	return true
 
 
@@ -78,6 +78,7 @@ func guard(seconds: float) -> void:
 func take_hit(amount: int) -> void:
 	if invulnerable or fainted:
 		return
+	amount = data.soften(amount)
 	if _now() < _guard_until:
 		amount = ceili(amount / 2.0)
 	data.take_damage(amount)

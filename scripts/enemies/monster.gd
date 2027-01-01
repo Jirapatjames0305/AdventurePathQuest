@@ -28,6 +28,8 @@ const KNOCKBACK := 5.0
 ## Monsters have their own physics layer: they bump into the world, the hero
 ## and each other, but the hero can push past, so a pack can't box them in.
 const LAYER := 2
+## How fast a slowed monster still is; a boss only loses half as much, and can't be stunned.
+const SLOWED := 0.5
 
 var data: EnemyData
 var boss := false
@@ -55,6 +57,10 @@ var _knockback := Vector3.ZERO
 var _target: Node3D
 ## Hero -> damage dealt since the monster was last at full HP.
 var _damage_by := {}
+var _slow_left := 0.0
+var _stun_left := 0.0
+## Burning, poisoned or bleeding: {left, next (seconds), damage, hero}, or empty.
+var _burn := {}
 var _bar: MeshInstance3D
 var _alert: Label3D
 var _tag: MonsterTag
@@ -113,6 +119,9 @@ func _process(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if state == State.DEAD or puppet:
 		return
+	_suffer(delta)
+	if state == State.DEAD:
+		return
 	if state == State.WANDER:
 		_asleep -= delta
 		if _asleep > 0.0:
@@ -125,7 +134,7 @@ func _physics_process(delta: float) -> void:
 	var to_hero := _flat(_target.global_position - global_position) if is_instance_valid(_target) else Vector3.INF
 	_attack_wait -= delta
 	velocity = Vector3.ZERO
-	match state:
+	match state if _stun_left <= 0.0 else -1:
 		State.WANDER: _wander(delta)
 		State.CHASE: _chase(to_hero)
 		State.WINDUP: _wind_up(delta, to_hero)
@@ -169,22 +178,56 @@ func _hero_within(distance: float) -> bool:
 
 
 ## Called when a hero's weapon lands.
-func take_hit(damage: int, hero: Node3D) -> void:
+func take_hit(damage: int, hero: Node3D, push := true) -> void:
 	if state == State.DEAD:
 		return
 	# Damage beyond the HP left doesn't count toward the reward.
 	_damage_by[hero] = _damage_by.get(hero, 0) + mini(damage, hp)
 	hp = maxi(hp - damage, 0)
 	# A blow doesn't interrupt the wind-up, or one monster could never fight back.
-	_tell("hurt", [hp, damage, state != State.WINDUP])
+	_tell("hurt", [hp, damage, push and state != State.WINDUP])
 	if hp == 0:
 		_die()
 		return
-	if state != State.WINDUP and not boss:
+	if push and state != State.WINDUP and not boss:
 		_knockback = _flat(global_position - hero.global_position).normalized() * KNOCKBACK
 	if state == State.WANDER:
 		_target = hero
 		state = State.CHASE
+
+
+## Left behind by a skill: "burn" costs `damage` every second, "slow" and "stun"
+## explain themselves. A new one replaces the old one if it lasts longer.
+func afflict(what: String, seconds: float, damage: int, hero: Node3D) -> void:
+	if state == State.DEAD:
+		return
+	if boss and what == "stun":
+		what = "slow"
+	match what:
+		"burn":
+			if _burn and _burn.left > seconds and _burn.damage >= damage:
+				return
+			_burn = {"left": seconds, "next": 1.0, "damage": damage, "hero": hero}
+		"slow": _slow_left = maxf(_slow_left, seconds)
+		"stun": _stun_left = maxf(_stun_left, seconds)
+	_tell("afflict", [what, seconds])
+
+
+func _suffer(delta: float) -> void:
+	_slow_left -= delta
+	_stun_left -= delta
+	if not _burn:
+		return
+	_burn.left -= delta
+	_burn.next -= delta
+	if _burn.next <= 0.0:
+		_burn.next += 1.0
+		if not is_instance_valid(_burn.hero):
+			_burn = {}
+			return
+		take_hit(_burn.damage, _burn.hero, false)
+	if _burn and _burn.left <= 0.0:
+		_burn = {}
 
 
 ## Shows something here or, from the server, on every player's screen.
@@ -211,6 +254,8 @@ func show_event(event: String, value: Variant) -> void:
 			Sound.play_at("hit", at)
 			Vfx.hit_spark(get_parent(), at)
 			Vfx.damage_number(get_parent(), at + Vector3.UP * 0.8, "-%d" % value[1])
+		"afflict":
+			SkillVfx.trail(self, 0.3, {"burn": SkillVfx.FIRE, "slow": SkillVfx.WATER, "stun": SkillVfx.STORM}[value[0]], value[1])
 		"heal":
 			_alert.hide()
 			hp = value
@@ -332,6 +377,7 @@ func _calm_down() -> void:
 	state = State.WANDER
 	collision_mask = 1 | LAYER
 	_damage_by.clear()
+	_burn = {}
 	hp = data.max_hp
 	_tell("heal", hp)
 	_goal = _home
@@ -384,7 +430,7 @@ func _face(direction: Vector3) -> void:
 
 ## Always slower than the hero's walk (6 m/s), so running away works.
 func _move_speed() -> float:
-	return minf(2.5 + data.speed * 0.05, 5.5)
+	return minf(2.5 + data.speed * 0.05, 5.5) * (1.0 if _slow_left <= 0.0 else SLOWED if not boss else (1.0 + SLOWED) / 2.0)
 
 
 ## Centre-to-centre distance at which a strike connects.

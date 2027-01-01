@@ -1,12 +1,13 @@
 extends CanvasLayer
 ## The menu, tucked into the bottom-right corner: one button that folds out the
-## bag, the map, the party and the settings, each with a key of its own. What
+## bag, the skills, the map, the party and the settings, each with a key of its own. What
 ## the townspeople do (rest, shops, smith) is not here: go and see them.
 ## The settings window holds the volumes and what is shown on the screen.
 
 ## [key, what it opens (also its icon), tip]
 const ITEMS := [
 	[KEY_F2, "bag", "Hero and bag"],
+	[KEY_K, "skills", "Skills"],
 	[KEY_M, "minimap", "Map"],
 	[KEY_F6, "party", "Players and party"],
 	[KEY_F12, "settings", "Settings"],
@@ -17,6 +18,7 @@ const SIDE := 60.0
 
 @onready var _inventory = get_node("../Inventory")
 @onready var _social = get_node("../SocialHud")
+@onready var _skills = get_node("../SkillWindow")
 @onready var _map = get_node("../WorldMap")
 @onready var _grid = get_node("../MapGrid")
 @onready var _minimap: Control = get_node("../MinimapLayer/Minimap")
@@ -26,6 +28,7 @@ var _buttons := {}
 var _row: HBoxContainer
 var _settings: PanelContainer
 var _switches := {}
+var _points: Array[Label] = []  # how many skill points wait, on two buttons
 var _toast: Label
 var _toast_time := 0.0
 
@@ -39,6 +42,10 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	var points := GameManager.player_data.skill_points() if GameManager.player_data.can_raise_any() else 0
+	for badge in _points:
+		badge.text = str(points)
+		badge.visible = points > 0
 	if _toast_time > 0.0:
 		_toast_time -= delta
 		_toast.modulate.a = clampf(_toast_time / 0.4, 0.0, 1.0)
@@ -59,6 +66,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _run(action: String) -> void:
 	match action:
 		"bag": _inventory.toggle()
+		"skills": _skills.toggle()
 		"minimap": _map.toggle()
 		"party":
 			if not Net.online:
@@ -127,6 +135,12 @@ func _build_menu() -> void:
 	menu.toggled.connect(func(open: bool) -> void: _row.visible = open)
 	line.add_child(menu)
 	_buttons["menu"] = menu
+	for name in ["skills", "menu"]:
+		var badge := UiKit.key_cap("", 13)
+		(badge.get_theme_stylebox("normal") as StyleBoxFlat).bg_color = UiKit.GOLD
+		badge.position = Vector2(SIDE - 20, -6)
+		_buttons[name].add_child(badge)
+		_points.append(badge)
 
 
 func _button(picture: String, tip: String) -> Button:

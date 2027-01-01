@@ -86,9 +86,9 @@ func _ready() -> void:
 	data.add_item(load("res://data/items/small_potion.tres"))
 	data.add_item(load("res://data/items/elixir.tres"))
 	data.hp = 80
-	await _tap(KEY_1)
-	_check(data.hp == 100 and not data.has_item("small_potion") and data.has_item("elixir"), "1 should drink the small potion")
-	await _tap(KEY_1)
+	await _tap(KEY_Q)
+	_check(data.hp == 100 and not data.has_item("small_potion") and data.has_item("elixir"), "Q should drink the small potion")
+	await _tap(KEY_Q)
 	_check(data.has_item("elixir"), "no potion should be used at full HP")
 
 	# Nothing happens while a shop / quest window is open.
@@ -97,7 +97,7 @@ func _ready() -> void:
 	await _wait(1.0)
 	await _tap(KEY_J)
 	await _tap(KEY_SPACE)
-	await _tap(KEY_1)
+	await _tap(KEY_Q)
 	_check(hero._swing_left <= 0.0 and not hero.invulnerable and data.hp == 50, "combat keys should be off while a window is open")
 	Player.input_locked = false
 

@@ -1,6 +1,6 @@
 extends CanvasLayer
-## Hero HUD. Bottom-left: level, HP bar, EXP bar and the potion hotkey (1).
-## Bottom middle: the skills (Q, E, R) with their cooldowns.
+## Hero HUD. Bottom-left: level, HP bar, EXP bar and the potion hotkey (Q).
+## Bottom middle: the skills of the weapon in hand (1 to 5) with their cooldowns.
 
 var _level: Label
 var _bar: ProgressBar
@@ -21,12 +21,12 @@ func _ready() -> void:
 	GameManager.player_changed.connect(_on_player_changed)
 
 
-## A new job brings new skills; a rest or a potion glows.
+## A new job or kind of weapon brings new skills; a rest or a potion glows.
 func _on_player_changed(result: Dictionary) -> void:
 	var hero: Node3D = get_tree().get_first_node_in_group("player")
 	if hero and result.get("healed", false):
 		Vfx.heal_glow(hero.get_parent(), hero.global_position - Vector3(0, 0.8, 0))
-	if _slots.keys() != Skills.OF[GameManager.player_data.character_id]:
+	if _slots.keys() != Skills.bar(GameManager.player_data):
 		_skill_row.queue_free()
 		_slots.clear()
 		_build_skills()
@@ -45,6 +45,8 @@ func _process(_delta: float) -> void:
 	_hp.text = "%d / %d" % [player.hp, player.max_hp]
 	_potions.text = "×%d" % count
 	_skill_row.visible = not _npc_window.is_open()  # a long window reaches down here
+	if _level_seen < player.level:
+		get_tree().call_group("toaster", "show_toast", "+%d skill point%s  [K]" % [player.level - _level_seen, "s" if player.level - _level_seen > 1 else ""])
 	for id in _slots:
 		_update_slot(id, player.level)
 	if player.may_choose_job() and _level_seen < PlayerData.JOB_LEVEL:
@@ -56,16 +58,15 @@ func _process(_delta: float) -> void:
 
 func _update_slot(id: String, level: int) -> void:
 	var skill: Dictionary = Skills.ALL[id]
-	var key: Dictionary = Skills.KEYS[skill.key]
 	var slot: Dictionary = _slots[id]
 	var unlock := Skills.level(id)
 	var locked := level < unlock
 	var wait := Player.skill_wait(id)
-	slot.shade.anchor_top = 0.0 if locked else 1.0 - wait / key.cooldown
+	slot.shade.anchor_top = 0.0 if locked else 1.0 - wait / Skills.cooldown(id, GameManager.player_data)
 	slot.icon.modulate.a = 0.35 if locked else 1.0
 	slot.text.text = "Lv.%d" % unlock if locked else ("%d" % ceili(wait) if wait > 0.0 else "")
 	if not locked and _level_seen < unlock:
-		get_tree().call_group("toaster", "show_toast", "New skill: %s  [%s]" % [skill.name, skill.key])
+		get_tree().call_group("toaster", "show_toast", "New skill: %s  [%d]" % [skill.name, skill.slot])
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -86,8 +87,7 @@ func _build_skills() -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(row)
 	_skill_row = row
-	var job := GameManager.player_data.character_id
-	for id in Skills.OF[job]:
+	for id in Skills.bar(GameManager.player_data):
 		var slot := Panel.new()
 		slot.custom_minimum_size = Vector2(80, 80)
 		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -101,7 +101,7 @@ func _build_skills() -> void:
 		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(shade)
 		var text := _slot_label(slot, "", 26, HORIZONTAL_ALIGNMENT_CENTER, VERTICAL_ALIGNMENT_CENTER)
-		var key := UiKit.key_cap(Skills.ALL[id].key, 16)
+		var key := UiKit.key_cap(str(Skills.ALL[id].slot), 16)
 		key.position = Vector2(-4, -6)
 		slot.add_child(key)
 		_slots[id] = {"icon": card, "shade": shade, "text": text}
@@ -139,7 +139,7 @@ func _build() -> void:
 	_level = Label.new()
 	_level.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_level)
-	row.add_child(UiKit.key_cap("1", 14))
+	row.add_child(UiKit.key_cap("Q", 14))
 	row.add_child(UiKit.picture(preload("res://assets/icons/items/small_potion.png"), 28))
 	_potions = Label.new()
 	row.add_child(_potions)

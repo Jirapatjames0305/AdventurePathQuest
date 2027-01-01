@@ -11,6 +11,7 @@ rarity = "rare"
 value = 90
 job = "rogue"
 level = 30
+kind = "dagger"
 price = 800
 materials = {
 "dagger_common": 1,

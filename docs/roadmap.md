@@ -110,6 +110,8 @@ all tests. Not planned: outdoor light shafts, motion blur, realism.
 - [x] Inventory page (F2): hero, weapon and stats; tiles with tabs, search and sort; the chosen item compared with the weapon in hand; equip, use, upgrade and sell
 - [x] Our own icons instead of emoji everywhere: menus, skills, shops, quests, start screens
 - [x] Painted pictures for all 16 skills, and an explosion for every skill — 2027-01-01
+- [x] Skill trees (K): 1 skill point per level; skills, upgrades and passives — 2027-01-01
+- [x] Keys 1 to 5 and weapon paths: 28 new skills and 12 new weapons (greatsword, katars, hammer, crossbows, water and lightning staves); burn, slow and stun — 2027-01-01
 - [x] Item icons drawn anew; rarity (common, rare, epic, legendary) colours the card of an item and does nothing else yet
 
 ### Menu, big map and a new Ravenfall — 2026-12-31
@@ -127,6 +129,12 @@ all tests. Not planned: outdoor light shafts, motion blur, realism.
 - [ ] The user's anime pictures of the five townspeople ([prompts](npc_portraits.md))
 - [ ] New 3D models of the townspeople after those pictures
 - [x] Players' stalls on the plaza, open while their owner is away, with a search ([design](game_design.md#players-stalls-2027-01-01))
+
+### Launcher — 2027-01-01
+- ✅ A small launcher installs the game, updates it at every start and repairs it; a patch downloads only what changed ([launcher.md](launcher.md)). `tools/build_release.py` builds the game and the launcher for macOS and Windows, `tools/test_launcher.py` plays a player's visits.
+- ✅ 37 buildings and the plaza's booth got the import records they lacked: every fresh copy of the project imported them anew, which also made patches bigger.
+- ✅ The icon: the winged sword on a compass, chosen by the user from six.
+- Waiting for the user: the three opening pictures ([opening_art.md](opening_art.md)), and where to host the files.
 
 ### Planned, not started
 
