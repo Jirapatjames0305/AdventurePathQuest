@@ -28,14 +28,14 @@ python tools/build_release.py --version 0.1.0 --url https://<where the files wil
 python tools/test_launcher.py <Godot>
 ```
 
-1. Python needs numpy. The templates are the official export templates of the same Godot version.
+1. To play online, add `--server <address> --cert <server.crt>` ([server.md](server.md)); without them the game looks for a server on the player's own computer. Python needs numpy. The templates are the official export templates of the same Godot version.
 2. Upload everything in `release/`, the `pieces` first and the two lists last, always to the same address. Keep the pieces of older releases for players who are in the middle of a download.
 3. Give players what is in `launcher/` once, zipped per system; on a Mac use `ditto -c -k --keepParent "THE FRONTIER Launcher.app" launcher_mac.zip`, which keeps the signature. The players' guide is [guide/install_th.html](guide/install_th.html), one file with its pictures and fonts inside: put the download link where it says `DOWNLOAD LINK`, then print it from a browser to `install_th.pdf` (A4, background graphics on). The address is built into it, so choose one that can stay.
 4. Keep the `--out` folder between releases: a fresh one makes Godot import everything again and the next patch bigger.
 
 ## Before players get it
 
-- **Where to host:** not decided. Any web server with https works.
+- **Where to host:** not decided. Any web server with https works; the machine of the game server can do it too.
 - **Signing:** without an Apple Developer ID and notarization, and a Windows certificate, both systems warn players that the program is from an unknown maker.
 - **Windows:** the files are built but have not been run on a Windows computer.
 - The launcher trusts its web address. Signing the lists with a key of our own would also protect players if the host is broken into.

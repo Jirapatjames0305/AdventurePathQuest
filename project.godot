@@ -33,6 +33,10 @@ window/size/window_width_override=1440
 window/size/window_height_override=810
 window/stretch/mode="canvas_items"
 
+[frontier]
+
+server_address="127.0.0.1"
+
 [gui]
 
 theme/custom="res://themes/frontier_theme.tres"

@@ -1,0 +1,7 @@
+[Unit]
+Description=Backup of THE FRONTIER's accounts and heroes
+
+[Service]
+Type=oneshot
+User=frontier
+ExecStart=/opt/frontier/backup.sh

@@ -213,7 +213,7 @@ func _build_start(save: Dictionary) -> void:
 	_password_field.secret = true
 	_password_field.text_submitted.connect(func(_text: String) -> void: _on_online_pressed(false))
 	row.add_child(_password_field)
-	_address_field = _field("Server address", "127.0.0.1", 64)
+	_address_field = _field("Server address", ProjectSettings.get_setting("frontier/server_address"), 64)
 	row.add_child(_address_field)
 	row = _row(box)
 	row.add_child(_main_button("Log in", _on_online_pressed.bind(false), 300))

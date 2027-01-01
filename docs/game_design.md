@@ -423,7 +423,7 @@ All but the boss also drop a Pearl (10%). 51 monsters in 13 camps; 4 chests: cra
 - **The server owns** level, EXP, Power, HP, gold, items, quests and chests. Menus and hotkeys go through `GameManager.act()`: offline it applies the rule at once, online it asks the server, which runs the same rule (`GameManager.perform()`) and sends the hero back. Shops, resting and quests need the hero in town; chests need it nearby.
 - **Saving:** after every reward and every request, and on leaving. A server crash loses at most HP changes.
 - **Encryption:** DTLS. On its first start the server makes `server.key` and `server.crt` in its data folder (`user://server`, or `--data=folder`).
-- **To play from another computer,** copy `server.crt` into the project folder as `res://server.crt` for the clients. Without it a client only connects to a server on its own computer, because it couldn't tell a fake server from the real one. **Never share or commit `server.key` or `server.db`.**
+- **To play from another computer,** copy `server.crt` into the project folder as `res://server.crt` for the clients. `tools/build_release.py --cert` does that for a release, and [server.md](server.md) is how to run the server on the internet. Without it a client only connects to a server on its own computer, because it couldn't tell a fake server from the real one. **Never share or commit `server.key` or `server.db`.**
 - **Add-on:** `addons/godot-sqlite` 4.9 (MIT, third-party binaries for macOS, Windows x86_64 and Linux x86_64). Only the server uses it.
 - **Before a public launch:** password reset (there is no e-mail address on file), database backups, limits on how often a player may send requests, and a test with real lag and many players. The facing of a swing and walking through walls are not checked by the server.
 
@@ -717,7 +717,6 @@ Ideas only: nothing here is built or decided beyond what is written. New feature
 | Two real computers | Online play has only run on one computer; the slow connection was simulated (160 ms there and back, 2% loss) |
 | Load test | At most 2 people have fought together so far; a town has no limit yet |
 | Password reset | There is no e-mail address on file, so a forgotten password loses the hero |
-| Database backups | All heroes are in one file |
 | Chat: mute, report, word filter | Players can't protect themselves from abuse |
 | Request limit | One client could flood the server |
 | Login limit | 10 logins a minute per internet address, successful ones included, so an internet café or school could be locked out |
