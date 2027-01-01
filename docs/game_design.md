@@ -467,7 +467,9 @@ All streets and buildings are data in `scripts/world/town_layout.gd`; the townsp
 - **Who is where:** Astrid in the guild hall, Tilda in the inn, Elowen in the magic shop, Mira in the general store. Borin works at his open smithy.
 - **How a room is made:** `scripts/world/interior.gd` closes it in; `inside_<zone>.gd` adds the model from `assets/source/make_inside_<zone>.py`, its lamps and what stands in the way. Only the two far walls are built, so the camera sees in.
 - **Conversation:** F shows the townsperson large before the blurred, dark world, with their words in a box and up to three answers: their service, a question, goodbye. F shows the whole line, then takes the lit answer, so F three times opens the shop. W and S or the mouse choose, Esc leaves. `scripts/ui/talk_view.gd`; the words are in `scripts/world/town_npcs.gd`.
-- **Pictures:** `assets/ui/portraits/<name>.png`, painted by the user ([prompts](npc_portraits.md)). Whoever has none yet is shown as their 3D model.
+- **Pictures:** `assets/ui/portraits/<name>.png`, painted by the user ([prompts](npc_portraits.md)). All five have theirs, for now cut out of screenshots of about 900 × 900. Whoever has none is shown as their 3D model.
+- **Models after the pictures:** all five wear clothes of their own (`npc_<name>.glb`, made by `assets/source/heroes/townsfolk.py`; "outfit" in `scripts/world/town_npcs.gd`). 24,000 to 27,000 triangles each. Their skirts hang from the hips and hardly follow the legs ("gown" in `tailor.py`), since they only stand. Elowen and Borin have hair colours of their own, which players are not offered.
+- **Coming back to town:** the town is built once and kept while the hero is in another zone (`scripts/world/world.gd`), so leaving a building takes about 0.14 s instead of 1.55 s. Monsters forget a hero who left. Another hero gets a town of their own.
 - Tests: `tests/rooms_test.tscn` (doors, a conversation), `tests/net_zone_test.tscn` (the server sells only at the right counter).
 
 ## Players' stalls (draft 2027-01-01, not built)

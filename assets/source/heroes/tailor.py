@@ -40,7 +40,7 @@ JOINTS = {"hips": ((0, 0, .80), None), "spine": ((0, 0, .98), "hips"), "chest": 
           "string": ((GRIP.x - STRING, 0, GRIP.z), "handslot"), "arrow": (ARROW, "chest")}
 def sided(n): return JOINTS[n][0][0] > 0      # has a left and a right one
 # What may be given as `bone` besides a joint; each spreads over its bones by place. cape: down the back; apron, train: a cloth hanging in front, behind;
-# robe: a long skirt all round; scarf: loose ends flying to the hero's right; wing: both sides; plume: soft tip on a hat or helm. "float" is a joint that bobs, "halo" one behind the head;
+# hair: grows with the head; robe: a long skirt all round; scarf: loose ends flying to the hero's right; wing: both sides; plume: soft tip on a hat or helm. "float" is a joint that bobs, "halo" one behind the head;
 # "shield" is held in the hand but stays upright. "string" is the middle of a bow's string, which the clips draw; "arrow" the one arrow they take from the quiver to the string.
 CLOTH = ("cape", "apron", "train", "robe", "scarf", "wing", "plume")
 
@@ -111,7 +111,7 @@ class Part:
     bone: None bends with the body; a joint name ("chest", "upperarm") moves stiffly with it; arms, hands, legs and feet take their own side."""
     def __init__(s, slot, body=None, hides=()):
         s.slot, s.body, s.hides = slot, body, list(hides); s.at, s.mat, s.bone, s._twin = Matrix.Identity(4), "matte", None, False
-        s.P, s.F, s.C, s.M, s.B, s.S = [], [], [], [], [], []
+        s.P, s.F, s.C, s.M, s.B, s.S = [], [], [], [], [], []; s.thin = set()      # thin: faces too slight to throw a shade on what is under them
     @contextmanager
     def use(s, at=None, mat=None, bone=None, both=False):
         """with g.use(mat="metal", both=True): ... -- `at` goes on top of the current one; both also makes the mirror image."""
@@ -254,6 +254,9 @@ class Part:
 def weigh(p, spec):
     side = ".l" if p.x >= 0 else ".r"
     if spec in CLOTH: return drape(p, spec, side)
+    if spec == "hair":       # long hair of an outfit: as loosen() in body.py, from the neck on it goes with the chest in front and like a cape behind
+        q = V((p.x, p.y, 1.60 + (p.z - 1.60) * HEAD / .85)); h = ease(1.42, 1.64, q.z); back = ease(-.06, .08, p.y); out = {n: (1 - h) * w * back for n, w in drape(q, "cape", "").items()}; out["head"] = h; out["chest"] = out.get("chest", 0) + (1 - h) * (1 - back); return out
+    if spec == "gown": out = {n: w * .35 for n, w in drape(p, "robe", side).items()}; out["hips"] = out.get("hips", 0) + .65; return out      # the skirt of one who only stands: hangs down, whatever the legs do
     if spec: return {spec + (side if sided(spec) else ""): 1.0}
     x, z = abs(p.x), p.z; out = {}
     def chain(names, w):
@@ -305,7 +308,7 @@ def grown(p, bone=None):
     """From the body as drawn to the one shown. bone: what the point is fixed to; None goes by place."""
     if HEAD == 1: return V(p)        # body.blend stays as drawn
     p = V(p); side = -1 if p.x < 0 else 1; x, y, z = abs(p.x), p.y, p.z; neck = steps(TALL, 1.60)
-    if bone in ("head", "halo", "plume"): return V((p.x * HEAD, y * HEAD, neck + (z - 1.60) * HEAD))
+    if bone in ("head", "halo", "plume", "hair"): return V((p.x * HEAD, y * HEAD, neck + (z - 1.60) * HEAD))
     if bone in HANGS:
         n = HANGS[bone]; a = V(JOINTS[n][0]); b = NOCK if n == "arrow" else grown(a, "hand" if n == "handslot" else None)
         if side < 0 and sided(n): a.x, b.x = -a.x, -b.x
@@ -328,7 +331,7 @@ def make(part, body=None, dark=.50):
     sharp = [False] * len(me.edges)
     for e in me.edges: fs = ef.get(e.key, []); sharp[e.index] = len(fs) == 2 and fs[0].normal.angle(fs[1].normal, 0) > math.radians(min(part.S[fs[0].index], part.S[fs[1].index]))
     me.attributes.new("sharp_edge", "BOOLEAN", "EDGE").data.foreach_set("value", sharp)
-    P, F = list(part.P), [list(f) for f in part.F]
+    P, F = list(part.P), [list(f) for i, f in enumerate(part.F) if i not in part.thin]
     if body and part.slot not in ("main", "off"): n = len(P); P += body.P; F += [[n + i for i in f] for f in body.F]
     tree = BVHTree.FromPolygons(P, F); glow = {i for f, m in zip(part.F, part.M) if m == "glow" for i in f}; col = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER"); C = np.ones((len(me.loops), 4), np.float32); cache = {}
     for f in me.polygons:

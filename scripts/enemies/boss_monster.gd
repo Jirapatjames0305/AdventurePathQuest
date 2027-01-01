@@ -187,9 +187,9 @@ func show_event(event: String, value: Variant) -> void:
 			var hero: Player = get_tree().get_first_node_in_group("player")
 			if hero and hero.global_position.distance_to(global_position) < Sound.BOSS_RANGE:
 				Sound.victory()
-	if event == "die":
+	if event in ["die", "heal"]:
 		_clear_spikes()
-	if event in ["slam", "charge", "attack", "erupt", "wave", "die"]:
+	if event in ["slam", "charge", "attack", "erupt", "wave", "die", "heal"]:
 		_alert.hide()
 		_slam_mark.hide()
 		_charge_mark.hide()

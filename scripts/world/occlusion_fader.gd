@@ -28,9 +28,13 @@ var _player: Node3D
 var _occluders: Array[Dictionary] = []
 
 
-func _ready() -> void:
+## Each time the hero is back in town, as there is a new hero and camera.
+func _enter_tree() -> void:
 	_camera = get_node(camera_path)
 	_player = get_node(player_path)
+
+
+func _ready() -> void:
 	# Buildings build their meshes in their own _ready; collect after them.
 	_collect.call_deferred()
 

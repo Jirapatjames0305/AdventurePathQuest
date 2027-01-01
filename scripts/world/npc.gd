@@ -11,6 +11,8 @@ const TURN_SPEED := 6.0
 @export var character_id := "knight"
 ## Face, hair and colours, see Look.
 var look := Look.DEFAULT
+## Clothes of their own, see CharacterModel; else those of character_id.
+var outfit := ""
 @export var display_name := "Villager"
 @export var role := ""
 ## What pressing F opens: "quests", "store", "magic", "smith" or "rest" (see NpcInteraction).
@@ -34,6 +36,7 @@ func _ready() -> void:
 	var model := CharacterModel.new()
 	model.character_id = character_id
 	model.look = look
+	model.outfit = outfit
 	model.simple = true
 	model.scale = Vector3.ONE * 0.85
 	add_child(model)

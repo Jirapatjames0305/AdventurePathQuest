@@ -245,13 +245,14 @@ func _build_lair_ring(center: Vector3) -> void:
 		add_child(piece)
 
 
+## Also heard while the hero is in another zone and this land is put away.
 func _on_enemy_defeated(enemy: EnemyData) -> void:
 	var waiting := _boss == null
 	_refresh_lair()
 	if waiting and _boss:
-		get_tree().call_group("toaster", "show_toast", "The %s has come to its lair!" % _lair_name)
+		GameManager.get_tree().call_group("toaster", "show_toast", "The %s has come to its lair!" % _lair_name)
 	elif enemy.display_name == _lair_name:
-		get_tree().call_group("toaster", "show_toast", "The %s is defeated!" % _lair_name)
+		GameManager.get_tree().call_group("toaster", "show_toast", "The %s is defeated!" % _lair_name)
 
 
 ## Locked (sign shows what is left) → boss present → defeated for good.

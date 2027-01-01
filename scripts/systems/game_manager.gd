@@ -20,6 +20,9 @@ var player_data := PlayerData.new()
 ## The zone the world scene shows, and where in it the hero appears.
 var zone := "ravenfall"
 var spawn := Player.WAKE_SPAWN
+## Ravenfall as `town_of` left it, for the way back. See world.gd.
+var town: Array[Node] = []
+var town_of: PlayerData
 
 
 func _ready() -> void:
@@ -31,6 +34,16 @@ func _ready() -> void:
 		player_data.speed,
 		player_data.gold,
 	])
+
+
+func _exit_tree() -> void:
+	forget_town()
+
+
+func forget_town() -> void:
+	for part in town:
+		part.free()
+	town.clear()
 
 
 func goto_ravenfall() -> void:

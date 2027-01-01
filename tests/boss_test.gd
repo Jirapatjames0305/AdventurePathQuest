@@ -79,6 +79,7 @@ func _ready() -> void:
 
 	# Both stay that way when the world is loaded again.
 	world.free()
+	GameManager.forget_town()
 	world = load("res://scenes/main.tscn").instantiate()
 	add_child(world)
 	_check(world.get_node("ForestRegion")._boss == null, "a defeated boss should not come back")

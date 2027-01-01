@@ -341,7 +341,7 @@ func _build_create() -> void:
 		else:
 			row.add_theme_constant_override("separation", 6)
 			_look_rows[key] = []
-			for i in CHOICES[key][1].size():
+			for i in Look.COUNTS[key]:
 				var swatch := _swatch(Color(CHOICES[key][1][i]))
 				swatch.pressed.connect(_set_look.bind(key, i))
 				row.add_child(swatch)

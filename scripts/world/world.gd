@@ -8,11 +8,19 @@ const SHARED := ["WorldEnvironment", "Sun", "Player", "TownNPCs", "CameraRig", "
 
 const TOWN_GRASS := [Color(0.38, 0.56, 0.28), Color(0.47, 0.64, 0.34)]
 
+var _in_town := false
+
 
 func _enter_tree() -> void:
+	if GameManager.town_of != GameManager.player_data:
+		GameManager.forget_town()  # another hero's: other chests and lairs are open
 	if GameManager.zone == "ravenfall":
-		$Floor/FloorMesh.material_override = GroundMaterial.create("grass", TOWN_GRASS[0], TOWN_GRASS[1])
+		_in_town = true
 		$Player.add_child(AmbientMotes.create(Color(1.0, 0.85, 0.5)))
+		if not GameManager.town.is_empty():
+			_take_town_back()
+			return
+		$Floor/FloorMesh.material_override = GroundMaterial.create("grass", TOWN_GRASS[0], TOWN_GRASS[1])
 		return
 	for child in get_children():
 		if not String(child.name) in SHARED:
@@ -35,7 +43,34 @@ func _enter_tree() -> void:
 		$Player.add_child(AmbientMotes.create(Color(1.0, 0.98, 0.85)))
 
 
+## Building the town takes over a second, so it is kept for the way back. By now
+## its parts have left the tree: they stand still until they return.
+func _exit_tree() -> void:
+	if not _in_town or $OcclusionFader._occluders.is_empty():  # or left before it was finished
+		return
+	GameManager.forget_town()
+	GameManager.town_of = GameManager.player_data
+	for part in _town_parts():
+		remove_child(part)
+		GameManager.town.append(part)
+
+
+func _take_town_back() -> void:
+	for part in _town_parts():
+		part.free()
+	for part in GameManager.town:
+		add_child(part)
+	GameManager.town.clear()
+
+
+## The fader belongs to the town: it knows the buildings' shapes.
+func _town_parts() -> Array[Node]:
+	return get_children().filter(func(child: Node) -> bool: return not String(child.name) in SHARED or child.name == "OcclusionFader")
+
+
 func _ready() -> void:
+	if _in_town:
+		get_tree().call_group("monster", "go_home")  # some were after the hero who left
 	get_tree().call_group("toaster", "show_toast", Zones.ALL[GameManager.zone].name)
 
 

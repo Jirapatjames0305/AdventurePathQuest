@@ -75,6 +75,8 @@ const FOOTFALL := 0.12
 var look := Look.DEFAULT
 ## The class within the job, whose outfit is worn.
 var rank := 1
+## The clothes of a townsperson (npc_<outfit>.glb) instead of those of a job; no weapon.
+var outfit := ""
 ## Item id of the weapon in hand; empty for the job's first one.
 var weapon := ""
 ## False takes off whatever covers the hair.
@@ -159,8 +161,12 @@ func set_character(id: String) -> void:
 	var file := "%s_%d" % [character_id, rank]
 	var held: String = weapon if weapon else data.weapon
 	var worn := "%s %s%s" % [file, held, "" if headgear else " bare"]
+	var files := [file, held]
+	if outfit:
+		files = ["npc_" + outfit]
+		worn = files[0]
 	if not _meshes.has(worn):
-		_dress(worn, [file, held], skeleton)
+		_dress(worn, files, skeleton)
 	_add_mesh(skeleton, _meshes[worn])
 	_add_mesh(skeleton, _head_mesh("face", look.face, _hidden[worn], skeleton), false)
 	_add_mesh(skeleton, _head_mesh("hair", look.hair, _hidden[worn], skeleton))

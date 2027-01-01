@@ -12,6 +12,8 @@ For each person, two pictures:
 Names: `astrid.png`, `astrid_sheet.png`, and so on for `mira`, `elowen`, `borin`, `tilda`.
 Make the portrait first. When you like it, use it as the reference picture for the sheet, so both show the same person.
 
+Received so far: the portraits of all five, as screenshots of about 900 × 900. They are in the game; the original files would be sharper, and Elowen's hat and the hair of Astrid and Mira are cut off at the top. No model sheets yet: the backs of the 3D models are guessed.
+
 ## Shared by all: put this after every portrait prompt
 
 > adult character, mature face and adult proportions, confident and charismatic, elegant fully clothed fantasy outfit, high quality anime game character art, clean line art, soft cel shading, detailed eyes, warm rim light, three-quarter view, looking at the viewer, cowboy shot from the thighs up, hands visible, centered, plain light grey background, no text, no logo

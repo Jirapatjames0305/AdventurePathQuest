@@ -212,6 +212,7 @@ func show_event(event: String, value: Variant) -> void:
 			Vfx.hit_spark(get_parent(), at)
 			Vfx.damage_number(get_parent(), at + Vector3.UP * 0.8, "-%d" % value[1])
 		"heal":
+			_alert.hide()
 			hp = value
 			_refresh_bar()
 		"die":

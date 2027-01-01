@@ -123,6 +123,7 @@ func _pose(npc: Npc) -> void:
 	_model = CharacterModel.new()
 	_model.character_id = npc.character_id
 	_model.look = npc.look
+	_model.outfit = npc.outfit
 	_model.rotation.y = 0.25
 	_stage.add_child(_model)
 	_stage.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -162,7 +163,7 @@ func _build() -> void:
 	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_place(_portrait, 0.1, 0.03, 0.72, 1.0)
+	_place(_portrait, 0.1, 0.0, 0.72, 1.0)
 	add_child(_portrait)
 	_build_box()
 
