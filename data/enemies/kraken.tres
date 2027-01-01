@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+model = "kraken"
+boss = true
+display_name = "Kraken"
+level = 30
+power = 320
+max_hp = 45000
+speed = 35
+gold_reward = 200
+exp_reward = 2500
+drops = {
+"tide_heart": 1.0,
+"pearl": 1.0
+}
+description = "Pulled the ships down one by one and wears the best of them."

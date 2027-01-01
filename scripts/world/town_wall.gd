@@ -136,7 +136,7 @@ func _tower(at: Vector3) -> void:
 	var piece := _piece("Tower")
 	_cylinder(TOWER_RADIUS, TOWER_RADIUS + 0.2, TOWER_HEIGHT, _stone, at, 18, piece)
 	_cylinder(TOWER_RADIUS + 0.3, TOWER_RADIUS + 0.3, 0.4, _stone, at + Vector3.UP * TOWER_HEIGHT, 18, piece)
-	_cylinder(0.0, TOWER_RADIUS + 0.5, 4.0, _material("roof"), at + Vector3.UP * (TOWER_HEIGHT + 0.4), 18, piece)
+	_cylinder(0.0, TOWER_RADIUS + 0.5, 4.0, BuildingMaterials.round_roof(ROOF), at + Vector3.UP * (TOWER_HEIGHT + 0.4), 18, piece)
 	var tip := SphereMesh.new()
 	tip.radius = 0.2
 	tip.height = 0.4
@@ -166,11 +166,9 @@ func _gatehouse(center: Vector3, dir: Vector3, width: float) -> void:
 		var at: Vector3 = center + dir * s * (width / 2.0 + GATE_TOWER.x / 2.0)
 		var tower := _box(GATE_TOWER, _stone, at + Vector3.UP * GATE_TOWER.y / 2.0, piece)
 		tower.rotation.y = yaw
-		var roof := PrismMesh.new()
-		roof.size = Vector3(GATE_TOWER.x + 0.6, 3.0, GATE_TOWER.z + 0.6)
-		var roof_node := _mesh(roof, _material("roof"), at + Vector3.UP * (GATE_TOWER.y + 1.5), piece)
-		roof_node.rotation.y = yaw
-		var banner := _box(Vector3(0.05, 3.2, 1.4), _material("banner"), at + outward * (GATE_TOWER.z / 2.0 + 0.05) + Vector3.UP * 6.0, piece)
+		GableRoof.add(piece, Vector3(GATE_TOWER.x + 0.6, 3.0, GATE_TOWER.z + 0.6), at + Vector3.UP * (GATE_TOWER.y + 1.5), yaw,
+			BuildingMaterials.roof(ROOF), _stone, BuildingMaterials.timber(WOOD))
+		var banner := _box(Vector3(0.05, 3.2, 1.4), BuildingMaterials.cloth(BANNER), at + outward * (GATE_TOWER.z / 2.0 + 0.05) + Vector3.UP * 6.0, piece)
 		banner.rotation.y = yaw + PI / 2.0
 		_box(Vector3(0.1, 0.12, 1.6), _material("gold"), at + outward * (GATE_TOWER.z / 2.0 + 0.08) + Vector3.UP * 7.6, piece).rotation.y = yaw + PI / 2.0
 		_collider(GATE_TOWER, at + Vector3.UP * GATE_TOWER.y / 2.0, yaw, piece)
@@ -183,7 +181,7 @@ func _gatehouse(center: Vector3, dir: Vector3, width: float) -> void:
 	# Open doors swung back against the inside of the towers.
 	for s in [-1.0, 1.0]:
 		var hinge: Vector3 = center + dir * s * (width / 2.0) - outward * (THICKNESS / 2.0)
-		var door := _box(Vector3(0.2, HEIGHT - 0.8, width / 2.0), _material("wood"), hinge - outward * (width / 4.0) + Vector3.UP * (HEIGHT - 0.8) / 2.0, piece)
+		var door := _box(Vector3(0.2, HEIGHT - 0.8, width / 2.0), BuildingMaterials.planks(WOOD), hinge - outward * (width / 4.0) + Vector3.UP * (HEIGHT - 0.8) / 2.0, piece)
 		door.rotation.y = yaw + PI / 2.0
 		for y in [1.0, 3.0]:
 			var strap := _box(Vector3(0.24, 0.12, width / 2.0), _material("iron"), hinge - outward * (width / 4.0) + Vector3.UP * y, piece)
@@ -215,14 +213,9 @@ func _material(key: String) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.roughness = 0.85
 	match key:
-		"roof":
-			material.albedo_color = ROOF
-			material.roughness = 0.6
-		"wood": material.albedo_color = WOOD
 		"iron":
 			material.albedo_color = IRON
 			material.metallic = 0.6
-		"banner": material.albedo_color = BANNER
 		"dark": material.albedo_color = Color(0.12, 0.11, 0.1)
 		"gold":
 			material.albedo_color = GOLD

@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Plays a player's visits to the launcher against a web server on this
+computer: install, nothing new, patch, broken downloads, no connection.
+
+  python tools/test_launcher.py /path/to/Godot
+"""
+import functools, http.server, json, os, random, shutil, subprocess, sys, tempfile, threading
+from build_release import ROOT, publish
+
+GODOT = sys.argv[1]
+work = tempfile.mkdtemp(prefix="launcher_test_")
+source, release, home = (os.path.join(work, name) for name in ("source", "release", "home"))
+pack = os.path.join(source, "Game.app", "game.pck")
+os.makedirs(os.path.dirname(pack))
+os.makedirs(home)
+noise = random.Random(7)
+asked, failed = [], []
+
+
+class Server(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+    def do_GET(self):
+        asked.append(self.path)
+        super().do_GET()
+
+
+server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Server, directory=release))
+threading.Thread(target=server.serve_forever, daemon=True).start()
+URL = f"http://127.0.0.1:{server.server_port}"
+
+
+def visit(url=URL):
+    asked.clear()
+    out = subprocess.run([GODOT, "--headless", "--path", os.path.join(ROOT, "launcher"), "res://tests/patch_test.tscn", "--", url, home],
+                         capture_output=True, text=True, timeout=60)
+    line = next((l for l in out.stdout.splitlines() if l.startswith("RESULT ")), None)
+    if "SCRIPT ERROR" in out.stderr or not line:
+        sys.exit(out.stdout + out.stderr)
+    return json.loads(line[7:])
+
+
+def expect(what, truth, seen=""):
+    print("ok  " if truth else "FAIL", what, "" if truth else seen)
+    if not truth:
+        failed.append(what)
+
+
+def same():
+    """The installed game is the source, byte for byte, with nothing left over."""
+    there = {os.path.relpath(os.path.join(b, f), source) for b, _, fs in os.walk(source) for f in fs}
+    here = {os.path.relpath(os.path.join(b, f), home + "/game") for b, _, fs in os.walk(home + "/game") for f in fs}
+    return here == there | {"release.json"} and os.listdir(home) == ["game"] and all(
+        open(os.path.join(source, f), "rb").read() == open(os.path.join(home, "game", f), "rb").read() for f in there)
+
+
+def make(version, data):
+    open(pack, "wb").write(data)
+    publish(source, release, "test", version, "run.sh")
+
+
+def listing(change=None):
+    path = os.path.join(release, "test.json")
+    data = json.load(open(path))
+    if change:
+        change(data)
+        json.dump(data, open(path, "w"))
+    return data
+
+
+with open(os.path.join(source, "run.sh"), "w") as script:
+    script.write("#!/bin/sh\n")
+os.chmod(script.name, 0o755)
+open(os.path.join(source, "empty.txt"), "w").close()
+
+one = noise.randbytes(12 << 20)
+make("1", one)
+seen = visit()
+expect("a first visit installs the game", seen["version"] == "1" and same(), seen)
+expect("the game may be run", os.access(home + "/game/run.sh", os.X_OK))
+
+seen = visit()
+expect("nothing new: nothing is downloaded", seen["newest"] and asked == ["/test.json"], (seen, asked))
+
+two = one[:5 << 20] + noise.randbytes(3000) + one[5 << 20:]
+make("2", two)
+seen = visit()
+expect("a patch brings the new version", seen["version"] == "2" and same(), seen)
+expect("a patch downloads only what changed", 0 < seen["downloaded"] < len(two) / 2, seen)
+
+seen = visit("http://127.0.0.1:1")
+expect("no connection: the game stays playable", not seen["reached"] and seen["version"] == "2" and same(), seen)
+seen = visit("http://example.com")
+expect("an address without encryption is refused", not seen["reached"] and "safe" in seen["problem"], seen)
+
+with open(home + "/game/Game.app/game.pck", "r+b") as file:
+    file.truncate(6 << 20)
+seen = visit()
+expect("a damaged game is repaired", seen["version"] == "2" and same() and 0 < seen["downloaded"] < len(two), seen)
+
+make("3", noise.randbytes(12 << 20))
+bad = os.path.join(release, "pieces", next(f for f in listing()["files"] if f["path"].endswith(".pck"))["pieces"][0][0])
+whole = open(bad, "rb").read()
+open(bad, "wb").write(whole[:-500] + bytes(500))
+seen = visit()
+expect("a damaged piece never reaches the game", not seen["updated"] and seen["version"] == "2", seen)
+open(bad, "wb").write(whole)
+seen = visit()
+expect("the next visit carries on from there", seen["version"] == "3" and same() and seen["downloaded"] < 12 << 20, seen)
+
+os.rename(home + "/game", home + "/game.new")
+seen = visit()
+expect("a swap that was cut off is finished", seen["newest"] and same(), seen)
+
+listing(lambda data: data["files"][0].update(path="../outside.txt"))
+seen = visit()
+expect("a file outside the game's folder is refused", not seen["reached"] and seen["version"] == "3", seen)
+make("3", open(pack, "rb").read())
+listing(lambda data: data.update(format=99))
+seen = visit()
+expect("a newer kind of release asks for a new launcher", "too old" in seen["problem"], seen)
+
+shutil.rmtree(work)
+sys.exit(f"{len(failed)} failed" if failed else 0)

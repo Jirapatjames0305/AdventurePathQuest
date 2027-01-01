@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "crossbow_rare"
+display_name = "Hawk's Talons"
+type = "weapon"
+rarity = "rare"
+value = 90
+job = "archer"
+level = 30
+kind = "crossbow"
+pace = 0.8
+price = 800
+materials = {
+"crossbow_common": 1,
+"golem_core": 1,
+"crystal_shard": 10
+}
+description = "Wings of green and gold, and a very short temper."

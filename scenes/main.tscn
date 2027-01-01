@@ -2,18 +2,11 @@
 
 [ext_resource type="Script" uid="uid://3w20u2hei300" path="res://scripts/player/player.gd" id="1_player"]
 [ext_resource type="Script" uid="uid://cn3q60t01bw0u" path="res://scripts/world/camera_rig.gd" id="2_camrig"]
-[ext_resource type="Script" path="res://scripts/ui/ravenfall_ui.gd" id="3_ui"]
 [ext_resource type="Script" path="res://scripts/characters/character_model.gd" id="4_model"]
 [ext_resource type="Script" path="res://scripts/world/town_square.gd" id="5_square"]
-[ext_resource type="Script" path="res://scripts/world/guild_hall.gd" id="6_guild"]
+[ext_resource type="Script" path="res://scripts/world/town_layout.gd" id="6_town"]
+[ext_resource type="Script" path="res://scripts/world/town_greens.gd" id="34_greens"]
 [ext_resource type="Script" path="res://scripts/debug/map_grid.gd" id="7_grid"]
-[ext_resource type="Script" path="res://scripts/world/stone_path.gd" id="8_path"]
-[ext_resource type="Script" path="res://scripts/world/cottage.gd" id="9_cottage"]
-[ext_resource type="Script" path="res://scripts/world/church.gd" id="10_church"]
-[ext_resource type="Script" path="res://scripts/world/blacksmith.gd" id="11_smith"]
-[ext_resource type="Script" path="res://scripts/world/tavern.gd" id="12_tavern"]
-[ext_resource type="Script" path="res://scripts/world/general_store.gd" id="13_store"]
-[ext_resource type="Script" path="res://scripts/world/magic_shop.gd" id="14_magic"]
 [ext_resource type="Script" path="res://scripts/world/occlusion_fader.gd" id="15_fader"]
 [ext_resource type="Script" path="res://scripts/world/park.gd" id="16_park"]
 [ext_resource type="Script" path="res://scripts/world/town_wall.gd" id="17_wall"]
@@ -21,17 +14,26 @@
 [ext_resource type="Script" path="res://scripts/world/building_planting.gd" id="19_planting"]
 [ext_resource type="Script" path="res://scripts/ui/minimap.gd" id="20_minimap"]
 [ext_resource type="Script" path="res://scripts/ui/compass_rose.gd" id="21_compass"]
-[ext_resource type="Script" path="res://scripts/world/plaza_npcs.gd" id="22_npcs"]
+[ext_resource type="Script" path="res://scripts/world/town_npcs.gd" id="22_npcs"]
 [ext_resource type="Script" path="res://scripts/ui/npc_interaction.gd" id="23_talk"]
 [ext_resource type="Script" path="res://scripts/ui/nav_bar.gd" id="24_nav"]
 [ext_resource type="Script" path="res://scripts/world/forest_region.gd" id="25_forest"]
+[ext_resource type="Script" path="res://scripts/ui/hero_hud.gd" id="26_hud"]
+[ext_resource type="Script" path="res://scripts/net/remote_players.gd" id="27_remote"]
+[ext_resource type="Script" path="res://scripts/net/remote_monsters.gd" id="28_monsters"]
+[ext_resource type="Script" path="res://scripts/ui/social_hud.gd" id="29_social"]
+[ext_resource type="Script" path="res://scripts/world/world.gd" id="30_world"]
+[ext_resource type="Script" path="res://scripts/world/town_props.gd" id="32_props"]
+[ext_resource type="Texture2D" path="res://assets/environments/evening_sky.hdr" id="31_sky"]
+[ext_resource type="Script" path="res://scripts/ui/inventory.gd" id="30_bag"]
+[ext_resource type="Script" path="res://scripts/ui/world_map.gd" id="33_map"]
+[ext_resource type="Script" path="res://scripts/world/player_stalls.gd" id="35_stalls"]
+[ext_resource type="Script" path="res://scripts/ui/stall_window.gd" id="36_stall"]
+[ext_resource type="Script" path="res://scripts/ui/skill_window.gd" id="37_skill"]
 
-[sub_resource type="ProceduralSkyMaterial" id="SkyMat"]
-sky_top_color = Color(0.5, 0.6, 0.8, 1)
-sky_horizon_color = Color(1, 0.8, 0.58, 1)
-ground_bottom_color = Color(0.24, 0.32, 0.22, 1)
-ground_horizon_color = Color(1, 0.8, 0.58, 1)
-sun_angle_max = 40.0
+[sub_resource type="PanoramaSkyMaterial" id="SkyMat"]
+panorama = ExtResource("31_sky")
+energy_multiplier = 0.45
 
 [sub_resource type="Sky" id="Sky"]
 sky_material = SubResource("SkyMat")
@@ -54,7 +56,8 @@ fog_light_color = Color(1, 0.84, 0.64, 1)
 fog_density = 0.0008
 fog_sky_affect = 0.0
 adjustment_enabled = true
-adjustment_saturation = 1.05
+adjustment_contrast = 1.08
+adjustment_saturation = 1.12
 
 [sub_resource type="BoxShape3D" id="FloorShape"]
 size = Vector3(800, 0.2, 800)
@@ -62,15 +65,12 @@ size = Vector3(800, 0.2, 800)
 [sub_resource type="PlaneMesh" id="FloorMesh"]
 size = Vector2(800, 800)
 
-[sub_resource type="StandardMaterial3D" id="FloorMat"]
-albedo_color = Color(0.45, 0.65, 0.35, 1)
-roughness = 0.9
-
 [sub_resource type="CapsuleShape3D" id="PlayerShape"]
 radius = 0.4
 height = 1.6
 
 [node name="Main" type="Node3D" unique_id=1426876577]
+script = ExtResource("30_world")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=898079896]
 environment = SubResource("Env")
@@ -87,7 +87,6 @@ shadow_blur = 1.5
 
 [node name="FloorMesh" type="MeshInstance3D" parent="Floor"]
 mesh = SubResource("FloorMesh")
-surface_material_override/0 = SubResource("FloorMat")
 
 [node name="FloorCollision" type="CollisionShape3D" parent="Floor" unique_id=702463848]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
@@ -96,94 +95,15 @@ shape = SubResource("FloorShape")
 [node name="TownSquare" type="Node3D" parent="."]
 script = ExtResource("5_square")
 
-[node name="GuildHall" type="Node3D" parent="." groups=["fade_occluder", "house"]]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -34.93, 0, -18.81)
-script = ExtResource("6_guild")
+[node name="Town" type="Node3D" parent="."]
+script = ExtResource("6_town")
 
-[node name="GuildPath" type="MeshInstance3D" parent="."]
-script = ExtResource("8_path")
-corners = PackedVector3Array(-26.53, 0, -18.81, -13.0, 0, -18.81, -13.0, 0, -16.0)
-
-[node name="Cottage" type="Node3D" parent="." groups=["fade_occluder", "house"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18, 0, -30)
-script = ExtResource("9_cottage")
-
-[node name="CottagePath" type="MeshInstance3D" parent="."]
-script = ExtResource("8_path")
-corners = PackedVector3Array(-18, 0, -27.0, -18, 0, -20.6)
-width = 2.6
-
-[node name="Church" type="Node3D" parent="." groups=["fade_occluder", "house"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 0, -36)
-script = ExtResource("10_church")
-
-[node name="ChurchPath" type="MeshInstance3D" parent="."]
-script = ExtResource("8_path")
-corners = PackedVector3Array(-2, 0, -22.6, -2, 0, -16.0)
-
-[node name="Blacksmith" type="Node3D" parent="." groups=["fade_occluder", "house"]]
-transform = Transform3D(0, 0, 0.55, 0, 0.55, 0, -0.55, 0, 0, -42.2, 0, 0)
-script = ExtResource("11_smith")
-
-[node name="BlacksmithPath" type="MeshInstance3D" parent="."]
-script = ExtResource("8_path")
-corners = PackedVector3Array(-37.8, 0, 0, -16.0, 0, 0)
-
-[node name="RowHouse1" type="Node3D" parent="." groups=["fade_occluder", "house"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -35.17, 0, 15.41)
-script = ExtResource("9_cottage")
-wall_color = Color(0.93, 0.88, 0.76, 1)
-roof_color = Color(0.62, 0.3, 0.22, 1)
-
-[node name="RowHouse2" type="Node3D" parent="." groups=["fade_occluder", "house"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -28.57, 0, 15.41)
-script = ExtResource("9_cottage")
-wall_color = Color(0.95, 0.9, 0.82, 1)
-roof_color = Color(0.3, 0.42, 0.6, 1)
-
-[node name="RowHouse3" type="Node3D" parent="." groups=["fade_occluder", "house"]]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -21.97, 0, 15.41)
-script = ExtResource("9_cottage")
-wall_color = Color(0.9, 0.84, 0.72, 1)
-roof_color = Color(0.35, 0.5, 0.32, 1)
-
-[node name="RowStreet" type="MeshInstance3D" parent="."]
-script = ExtResource("8_path")
-corners = PackedVector3Array(-40.07, 0, 21.01, -14.0, 0, 21.01, -14.0, 0, 16.0)
-
-[node name="Tavern" type="Node3D" parent="." groups=["fade_occluder", "house"]]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -28.57, 0, 42.0)
-script = ExtResource("12_tavern")
-
-[node name="TavernPath" type="MeshInstance3D" parent="."]
-script = ExtResource("8_path")
-corners = PackedVector3Array(-23.4, 0, 42.0, -14.0, 0, 42.0, -14.0, 0, 23.0)
-
-[node name="GeneralStore" type="Node3D" parent="." groups=["fade_occluder", "house"]]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -6.9, 0, 42)
-script = ExtResource("13_store")
-
-[node name="StorePath" type="MeshInstance3D" parent="."]
-script = ExtResource("8_path")
-corners = PackedVector3Array(3.2, 0, 48.0, 3.2, 0, 16.0)
-
-[node name="MagicShop" type="Node3D" parent="." groups=["fade_occluder", "house"]]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 12.0, 0, 42)
-script = ExtResource("14_magic")
-
-[node name="MagicShopPath" type="MeshInstance3D" parent="."]
-script = ExtResource("8_path")
-corners = PackedVector3Array(17.0, 0, 42.0, 20.0, 0, 42.0, 20.0, 0, 13.0, 16.0, 0, 13.0)
-width = 3.0
+[node name="TownGreens" type="Node3D" parent="."]
+script = ExtResource("34_greens")
 
 [node name="Park" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28, 0, -40)
 script = ExtResource("16_park")
-
-[node name="SouthRoad" type="MeshInstance3D" parent="."]
-script = ExtResource("8_path")
-corners = PackedVector3Array(140, 0, 0, 16, 0, 0)
-width = 5.0
 
 [node name="TownWall" type="Node3D" parent="."]
 script = ExtResource("17_wall")
@@ -194,7 +114,13 @@ script = ExtResource("19_planting")
 [node name="TownTrees" type="Node3D" parent="."]
 script = ExtResource("18_trees")
 
-[node name="PlazaNPCs" type="Node3D" parent="."]
+[node name="TownProps" type="Node3D" parent="."]
+script = ExtResource("32_props")
+
+[node name="PlayerStalls" type="Node3D" parent="."]
+script = ExtResource("35_stalls")
+
+[node name="TownNPCs" type="Node3D" parent="."]
 script = ExtResource("22_npcs")
 
 [node name="ForestRegion" type="Node3D" parent="."]
@@ -205,7 +131,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 1, 0)
 script = ExtResource("1_player")
 
 [node name="Model" type="Node3D" parent="Player"]
-transform = Transform3D(0.7, 0, 0, 0, 0.7, 0, 0, 0, 0.7, 0, -0.8, 0)
+transform = Transform3D(0.85, 0, 0, 0, 0.85, 0, 0, 0, 0.85, 0, -0.8, 0)
 script = ExtResource("4_model")
 
 [node name="PlayerCollision" type="CollisionShape3D" parent="Player" unique_id=1364291242]
@@ -220,145 +146,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 25)
 projection = 1
 size = 18.0
 far = 120.0
-
-[node name="RavenfallUI" type="CanvasLayer" parent="."]
-script = ExtResource("3_ui")
-
-[node name="StatsPanel" type="PanelContainer" parent="RavenfallUI"]
-visible = false
-offset_left = 24.0
-offset_top = 268.0
-offset_right = 280.0
-offset_bottom = 444.0
-
-[node name="StatsMargin" type="MarginContainer" parent="RavenfallUI/StatsPanel"]
-layout_mode = 2
-theme_override_constants/margin_left = 16
-theme_override_constants/margin_top = 12
-theme_override_constants/margin_right = 16
-theme_override_constants/margin_bottom = 12
-
-[node name="StatsLabel" type="Label" parent="RavenfallUI/StatsPanel/StatsMargin"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-text = "stats"
-
-[node name="TownTitle" type="Label" parent="RavenfallUI"]
-visible = false
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -200.0
-offset_top = 72.0
-offset_right = 200.0
-offset_bottom = 128.0
-grow_horizontal = 2
-theme_override_font_sizes/font_size = 40
-text = "🏰 Ravenfall"
-horizontal_alignment = 1
-
-[node name="ActionBar" type="HBoxContainer" parent="RavenfallUI"]
-visible = false
-anchors_preset = 7
-anchor_left = 0.5
-anchor_top = 1.0
-anchor_right = 0.5
-anchor_bottom = 1.0
-offset_left = -640.0
-offset_top = -104.0
-offset_right = 640.0
-offset_bottom = -32.0
-grow_horizontal = 2
-grow_vertical = 0
-theme_override_constants/separation = 16
-
-[node name="RestButton" type="Button" parent="RavenfallUI/ActionBar"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 20
-text = "🛏️ Rest"
-
-[node name="PotionShopButton" type="Button" parent="RavenfallUI/ActionBar"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 20
-text = "🧪 Potion Shop"
-
-[node name="BlacksmithButton" type="Button" parent="RavenfallUI/ActionBar"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 20
-text = "⚒️ Blacksmith"
-
-[node name="BagButton" type="Button" parent="RavenfallUI/ActionBar"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 20
-text = "🎒 Bag"
-
-[node name="ForestButton" type="Button" parent="RavenfallUI/ActionBar"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 20
-text = "🌲 Enter Blackwood"
-
-[node name="ShopPanel" type="PanelContainer" parent="RavenfallUI"]
-unique_name_in_owner = true
-visible = false
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -380.0
-offset_top = -260.0
-offset_right = 380.0
-offset_bottom = 260.0
-grow_horizontal = 2
-grow_vertical = 2
-
-[node name="ShopMargin" type="MarginContainer" parent="RavenfallUI/ShopPanel"]
-layout_mode = 2
-theme_override_constants/margin_left = 24
-theme_override_constants/margin_top = 20
-theme_override_constants/margin_right = 24
-theme_override_constants/margin_bottom = 20
-
-[node name="ShopVBox" type="VBoxContainer" parent="RavenfallUI/ShopPanel/ShopMargin"]
-layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="ShopTitle" type="Label" parent="RavenfallUI/ShopPanel/ShopMargin/ShopVBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 28
-text = "Shop"
-horizontal_alignment = 1
-
-[node name="ShopGold" type="Label" parent="RavenfallUI/ShopPanel/ShopMargin/ShopVBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 18
-text = "Gold"
-horizontal_alignment = 1
-
-[node name="ShopList" type="VBoxContainer" parent="RavenfallUI/ShopPanel/ShopMargin/ShopVBox"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 3
-theme_override_constants/separation = 8
-
-[node name="CloseShopButton" type="Button" parent="RavenfallUI/ShopPanel/ShopMargin/ShopVBox"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 44)
-layout_mode = 2
-text = "✖ Close"
 
 [node name="MapGrid" type="Node3D" parent="."]
 script = ExtResource("7_grid")
@@ -387,3 +174,27 @@ player_path = NodePath("../Player")
 
 [node name="NavBar" type="CanvasLayer" parent="."]
 script = ExtResource("24_nav")
+
+[node name="HeroHud" type="CanvasLayer" parent="."]
+script = ExtResource("26_hud")
+
+[node name="RemotePlayers" type="Node3D" parent="."]
+script = ExtResource("27_remote")
+
+[node name="RemoteMonsters" type="Node3D" parent="."]
+script = ExtResource("28_monsters")
+
+[node name="SocialHud" type="CanvasLayer" parent="."]
+script = ExtResource("29_social")
+
+[node name="Inventory" type="CanvasLayer" parent="."]
+script = ExtResource("30_bag")
+
+[node name="WorldMap" type="CanvasLayer" parent="."]
+script = ExtResource("33_map")
+
+[node name="StallWindow" type="CanvasLayer" parent="."]
+script = ExtResource("36_stall")
+
+[node name="SkillWindow" type="CanvasLayer" parent="."]
+script = ExtResource("37_skill")

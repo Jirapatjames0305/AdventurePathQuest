@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+model = "angler"
+display_name = "Lantern Angler"
+level = 26
+power = 205
+max_hp = 1100
+speed = 40
+gold_reward = 52
+exp_reward = 370
+drops = {
+"glow_lure": 0.35,
+"pearl": 0.1
+}
+description = "Climbed out of the deep to see what makes the light up here."

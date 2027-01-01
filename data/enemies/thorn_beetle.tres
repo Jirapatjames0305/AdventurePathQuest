@@ -6,10 +6,13 @@
 script = ExtResource("1")
 model = "beetle"
 display_name = "Thorn Beetle"
-emoji = "🪲"
+level = 5
 power = 35
 max_hp = 70
 speed = 15
 gold_reward = 10
 exp_reward = 45
+drops = {
+"beetle_shell": 0.35
+}
 description = "Slow, but its shell shrugs off weak blows."

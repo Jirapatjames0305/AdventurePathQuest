@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "bow_rare"
+display_name = "Greenheart Bow"
+type = "weapon"
+rarity = "rare"
+value = 90
+job = "archer"
+level = 30
+kind = "bow"
+price = 800
+materials = {
+"bow_common": 1,
+"golem_core": 1,
+"crystal_shard": 10
+}
+description = "Red wood that remembers the forest it came from."

@@ -6,7 +6,6 @@
 script = ExtResource("1")
 id = "small_potion"
 display_name = "Small Potion"
-emoji = "🧪"
 type = "potion"
 value = 30
 price = 5

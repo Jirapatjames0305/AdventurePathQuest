@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "staff_rare"
+display_name = "Ember Crescent"
+type = "weapon"
+rarity = "rare"
+value = 90
+job = "mage"
+level = 30
+kind = "fire"
+price = 800
+materials = {
+"staff_common": 1,
+"golem_core": 1,
+"crystal_shard": 10
+}
+description = "A silver moon holding a coal that never goes out."

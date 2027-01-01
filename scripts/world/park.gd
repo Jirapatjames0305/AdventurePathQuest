@@ -14,23 +14,20 @@ const LOOP_RADII := Vector2(15.0, 11.0)
 const POND_RADII := Vector2(9.0, 6.0)
 const PATH_WIDTH := 2.8
 ## Footpaths besides the loop, in local coords (straight segments, square corners).
-## The first joins the plaza square's edge.
+## The first joins the plaza square, the second the High Street.
 const PATHS := [
 	[Vector3(-18, 0, 24), Vector3(-18, 0, 0), Vector3(-15, 0, 0)],
-	[Vector3(15, 0, 0), Vector3(28, 0, 0)],
+	[Vector3(15, 0, 0), Vector3(26, 0, 0), Vector3(26, 0, 40)],
 ]
-## World-space boxes (x, z min/max) kept clear of trees: plaza square, church,
+## World-space boxes (x, z min/max) kept clear of trees: plaza square, church, the avenue's shops,
 ## and everything beyond the town wall behind the church (z < -53).
-const KEEP_CLEAR := [Rect2(-17, -17, 34, 34), Rect2(-8, -48, 12, 28), Rect2(-200, -400, 400, 347)]
+const KEEP_CLEAR := [Rect2(-17, -17, 34, 34), Rect2(-7, -52, 14, 36), Rect2(16, -20, 36, 19), Rect2(-200, -400, 400, 347)]
 const SEED := 4242
 
 const STONE := Color(0.7, 0.68, 0.63)
-const WOOD := Color(0.5, 0.33, 0.2)
-const IRON := Color(0.15, 0.15, 0.17)
 const LEAVES := [Color(0.3, 0.55, 0.25), Color(0.38, 0.62, 0.28), Color(0.25, 0.48, 0.22), Color(0.45, 0.65, 0.3)]
 const LILY := Color(0.3, 0.6, 0.3)
 const BLOSSOM := Color(1.0, 0.75, 0.85)
-const LAMP_GLOW := Color(1.0, 0.75, 0.4)
 const FLOWERS := [Color(0.95, 0.35, 0.4), Color(0.98, 0.8, 0.3), Color(0.75, 0.45, 0.9), Color(1.0, 0.6, 0.75), Color(0.95, 0.95, 0.9)]
 const WATER_SHADER := preload("res://shaders/fountain_water.gdshader")
 
@@ -48,6 +45,7 @@ func _ready() -> void:
 	add_to_group("park")
 	add_to_group("tree_source")
 	_rng.seed = SEED
+	_tree_factory.shader = TreeFactory.TOWN_SHADER
 	_body = StaticBody3D.new()
 	add_child(_body)
 	_paths()
@@ -153,14 +151,7 @@ func _crosses_spoke(at: Vector3, distance: float) -> bool:
 
 
 func _bench(at: Vector3, facing: float) -> void:
-	var bench := Node3D.new()
-	bench.position = at
-	bench.rotation.y = facing
-	add_child(bench)
-	_box(Vector3(2.0, 0.12, 0.6), "wood", Vector3(0, 0.5, 0), bench)
-	_box(Vector3(2.0, 0.5, 0.1), "wood", Vector3(0, 0.85, -0.28), bench)
-	for x in [-0.85, 0.85]:
-		_box(Vector3(0.1, 0.5, 0.55), "iron", Vector3(x, 0.25, 0), bench)
+	DecorProps.model(self, "bench", at, facing)
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(2.0, 1.0, 0.7)
@@ -171,15 +162,8 @@ func _bench(at: Vector3, facing: float) -> void:
 
 
 func _lamp(at: Vector3) -> void:
-	_cylinder(0.08, 0.1, 2.6, "iron", at, 8)
-	_box(Vector3(0.36, 0.42, 0.36), "lamp", at + Vector3.UP * 2.75)
-	_box(Vector3(0.48, 0.08, 0.48), "iron", at + Vector3.UP * 3.0)
-	var light := OmniLight3D.new()
-	light.light_color = LAMP_GLOW
-	light.light_energy = 1.2
-	light.omni_range = 6.0
-	light.position = at + Vector3.UP * 2.6
-	add_child(light)
+	DecorProps.model(self, "lamp_post", at, at.x)
+	DecorProps.lamplight(self, at + Vector3.UP * 2.8)
 
 
 ## Small flower beds dotted beside the paths.
@@ -225,6 +209,8 @@ func _flower_bed(at: Vector3, size: Vector2) -> void:
 ## Trees scattered with density fading toward the edge (no hard boundary),
 ## clear of paths, the open lawn round the pond, the square and the church.
 func _trees() -> void:
+	var grove := Node3D.new()
+	add_child(grove)
 	var placed: Array[Vector3] = []
 	var tries := 0
 	while placed.size() < TREE_COUNT and tries < 4000:
@@ -243,13 +229,20 @@ func _trees() -> void:
 		if crowded:
 			continue
 		placed.append(at)
-		trees.append([to_global(at), _tree_factory.random_tree(self, _body, at, _rng)])
+		trees.append([to_global(at), _tree_factory.random_tree(grove, _body, at, _rng)])
+	MeshMerger.merge(grove, GroundCover.SQUARE)
 
 
 ## World-space test used by the town tree scatter: is `point` in the park?
 func contains(point: Vector3) -> bool:
 	var local := to_local(point)
 	return Vector2(local.x / TREE_AREA.x, local.z / TREE_AREA.y).length() < 1.15
+
+
+## World-space test used by the lawns: is `point` in the pond?
+func in_pond(point: Vector3) -> bool:
+	var local := to_local(point)
+	return Vector2(local.x / (POND_RADII.x + 1.0), local.z / (POND_RADII.y + 1.0)).length() < 1.0
 
 
 ## Open lawn between the pond and the loop path stays clear.
@@ -273,19 +266,9 @@ func _material(key: String) -> StandardMaterial3D:
 	material.roughness = 0.9
 	match key:
 		"stone": material.albedo_color = STONE
-		"wood": material.albedo_color = WOOD
 		"lily": material.albedo_color = LILY
 		"blossom": material.albedo_color = BLOSSOM
 		"soil": material.albedo_color = Color(0.36, 0.25, 0.16)
-		"iron":
-			material.albedo_color = IRON
-			material.metallic = 0.6
-			material.roughness = 0.45
-		"lamp":
-			material.albedo_color = LAMP_GLOW
-			material.emission_enabled = true
-			material.emission = LAMP_GLOW
-			material.emission_energy_multiplier = 3.0
 	_materials[key] = material
 	return material
 

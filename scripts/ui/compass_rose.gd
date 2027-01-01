@@ -1,12 +1,12 @@
 extends Control
 ## Small decorative compass rose (top-right). Eight two-tone star points in a
-## gold ring; N is red. Points line up with the town's directions on screen
+## cream ring; N is red. Points line up with the town's directions on screen
 ## (North = up-left, East = up-right, South = down-right, West = down-left).
 
 const DIAMETER := 104.0
-const GOLD := Color(0.93, 0.76, 0.36)
-const GOLD_DARK := Color(0.55, 0.4, 0.16)
-const FACE := Color(0.14, 0.16, 0.13, 0.78)
+const RIM := Color(0.945, 0.918, 0.843)
+const RIM_DARK := Color(0.1, 0.14, 0.23)
+const FACE := Color(0.07, 0.098, 0.165, 0.85)
 const LIGHT := Color(0.97, 0.94, 0.86)
 const SHADE := Color(0.62, 0.58, 0.5)
 const RED := Color(0.86, 0.22, 0.18)
@@ -34,13 +34,13 @@ func _draw() -> void:
 	var c := size / 2.0
 	var r := DIAMETER / 2.0
 	draw_circle(c, r - 3.0, FACE)
-	draw_arc(c, r - 3.0, 0.0, TAU, 72, GOLD_DARK, 6.0, true)
-	draw_arc(c, r - 3.0, 0.0, TAU, 72, GOLD, 3.0, true)
+	draw_arc(c, r - 3.0, 0.0, TAU, 72, RIM_DARK, 6.0, true)
+	draw_arc(c, r - 3.0, 0.0, TAU, 72, RIM, 3.0, true)
 	# Tick marks every 15°.
 	for i in 24:
 		var a := TAU * i / 24.0
 		var d := Vector2(cos(a), sin(a))
-		draw_line(c + d * (r - 10.0), c + d * (r - (14.0 if i % 6 == 0 else 12.0)), Color(GOLD, 0.7), 1.2, true)
+		draw_line(c + d * (r - 10.0), c + d * (r - (14.0 if i % 6 == 0 else 12.0)), Color(RIM, 0.7), 1.2, true)
 	# Minor (diagonal-between-cardinal) points first, then the cardinals on top.
 	for key in POINTS:
 		var d: Vector2 = POINTS[key]
@@ -49,8 +49,8 @@ func _draw() -> void:
 	for key in POINTS:
 		var north: bool = key == "N"
 		_point(c, POINTS[key], r * 0.66, r * 0.15, RED if north else LIGHT, RED_SHADE if north else SHADE)
-	draw_circle(c, r * 0.09, GOLD_DARK)
-	draw_circle(c, r * 0.06, GOLD)
+	draw_circle(c, r * 0.09, RIM_DARK)
+	draw_circle(c, r * 0.06, RIM)
 	var font := get_theme_default_font()
 	for key in POINTS:
 		var font_size := 15 if key == "N" else 12

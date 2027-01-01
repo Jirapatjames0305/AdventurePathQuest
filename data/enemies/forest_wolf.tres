@@ -6,10 +6,13 @@
 script = ExtResource("1")
 model = "wolf"
 display_name = "Forest Wolf"
-emoji = "🐺"
+level = 4
 power = 30
 max_hp = 40
 speed = 35
 gold_reward = 8
 exp_reward = 40
+drops = {
+"wolf_pelt": 0.35
+}
 description = "A hungry wolf prowling the edge of Blackwood."

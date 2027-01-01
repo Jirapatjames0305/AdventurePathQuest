@@ -45,7 +45,7 @@ static func to_world(lat: float, long: float) -> Vector3:
 
 
 func _ready() -> void:
-	visible = false  # grid starts hidden; press G (or F7) to show it
+	visible = false  # grid starts hidden; press G or see the settings
 	_player = get_node_or_null(player_path)
 	_build_lines()
 	_build_labels()
@@ -66,7 +66,7 @@ func _process(delta: float) -> void:
 		return
 	var at := to_lat_long(_player.global_position)
 	if _readout:
-		_readout.text = "📍 lat %.1f   long %.1f" % [at.x, at.y]
+		_readout.text = "lat %.1f   long %.1f" % [at.x, at.y]
 	_write_timer += delta
 	if _write_timer >= WRITE_INTERVAL:
 		_write_timer = 0.0
@@ -87,7 +87,7 @@ func _mark() -> void:
 		file.seek_end()
 		file.store_line(line)
 	if _readout:
-		_readout.text += "   ✔ mark #%d" % _marks
+		_readout.text += "   mark #%d" % _marks
 
 
 func _build_lines() -> void:

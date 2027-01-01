@@ -10,7 +10,7 @@
 
 **Genre:** Cute Fantasy RPG
 **Platform:** PC First
-**Mode:** Offline Prototype
+**Mode:** ~~Offline Prototype~~ → **Online MMO with zones** (decided 2026-12-28, see [docs/game_design.md](docs/game_design.md))
 **Perspective:** Isometric 2.5D
 **Camera:** Orthographic Camera
 **Engine:** Godot 4.x
@@ -450,7 +450,7 @@ Equipment modifies combat stats.
 Example:
 
 ```text
-Rusty Sword
+Iron Sword
 ATK +10
 
 Reinforced Sword
@@ -532,7 +532,7 @@ Chest state must be saved.
 Initial equipment:
 
 ```text
-Rusty Sword
+Iron Sword
 ATK +10
 Cost: 10 Gold
 ```
@@ -868,7 +868,9 @@ Possible future content:
 
 # 26. Future MMORPG Architecture
 
-Do NOT build online multiplayer during the prototype.
+> 🔀 **Superseded (2026-12-28):** the offline prototype loop works, so online play has started. Plan: [docs/game_design.md → Online](docs/game_design.md).
+
+~~Do NOT build online multiplayer during the prototype.~~
 
 Future architecture:
 

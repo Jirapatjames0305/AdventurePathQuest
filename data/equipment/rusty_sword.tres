@@ -5,9 +5,10 @@
 [resource]
 script = ExtResource("1")
 id = "rusty_sword"
-display_name = "Rusty Sword"
-emoji = "🗡️"
+display_name = "Iron Sword"
 type = "weapon"
-value = 10
+value = 30
+job = "knight"
+kind = "sword"
 price = 10
-description = "Old but trusty. ATK +10."
+description = "Old but trusty."

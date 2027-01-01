@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+model = "crystal_slime"
+display_name = "Crystal Slime"
+level = 11
+power = 85
+max_hp = 100
+speed = 35
+gold_reward = 28
+exp_reward = 145
+drops = {
+"crystal_shard": 0.35
+}
+description = "Fed on glowing water until it began to glow too."

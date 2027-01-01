@@ -47,22 +47,23 @@ static func blocks_along(owner: Node3D, line: PackedVector3Array, height: float)
 
 
 static func make_instance(blocks: Array[Transform3D], seed: int) -> MultiMeshInstance3D:
-	var box := BoxMesh.new()
-	box.size = BLOCK
+	var block := TreeFactory.model_mesh("kerb", "body", "town")
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
 	material.vertex_color_is_srgb = true
 	material.roughness = 0.9
-	box.material = material
+	block.surface_set_material(0, material)
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_colors = true
-	multimesh.mesh = box
+	multimesh.mesh = block
 	multimesh.instance_count = blocks.size()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	for i in blocks.size():
-		multimesh.set_instance_transform(i, blocks[i])
+		# No two stones lie quite level.
+		var settled := Basis.from_euler(Vector3(rng.randf_range(-0.03, 0.03), rng.randf_range(-0.03, 0.03), rng.randf_range(-0.05, 0.05)))
+		multimesh.set_instance_transform(i, Transform3D(blocks[i].basis * settled, blocks[i].origin + Vector3.DOWN * rng.randf() * 0.03))
 		multimesh.set_instance_color(i, COLORS[rng.randi() % COLORS.size()])
 	var instance := MultiMeshInstance3D.new()
 	instance.name = "Kerbs"

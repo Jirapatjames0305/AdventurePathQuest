@@ -7,3 +7,12 @@ export_presets.cfg
 
 # macOS
 .DS_Store
+
+# Server secrets and data: never commit
+*.key
+*.db
+*.db-wal
+*.db-shm
+
+# Python
+__pycache__/

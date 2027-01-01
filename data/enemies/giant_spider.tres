@@ -6,10 +6,13 @@
 script = ExtResource("1")
 model = "spider"
 display_name = "Giant Spider"
-emoji = "🕷️"
+level = 7
 power = 55
 max_hp = 70
 speed = 50
 gold_reward = 15
 exp_reward = 80
+drops = {
+"spider_silk": 0.35
+}
 description = "Lurks where the pines grow thick. Quick and venomous."

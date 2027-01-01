@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+model = "jelly"
+display_name = "Drift Jelly"
+level = 18
+power = 145
+max_hp = 560
+speed = 40
+gold_reward = 36
+exp_reward = 280
+drops = {
+"jelly_drop": 0.35,
+"pearl": 0.1
+}
+description = "Rides the sea wind. Nobody told it that it can't fly."

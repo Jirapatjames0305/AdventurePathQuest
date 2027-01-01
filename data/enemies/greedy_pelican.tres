@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+model = "pelican"
+display_name = "Greedy Pelican"
+level = 22
+power = 175
+max_hp = 800
+speed = 50
+gold_reward = 43
+exp_reward = 320
+drops = {
+"sea_feather": 0.35,
+"pearl": 0.1
+}
+description = "Its pouch holds more than its belly can."

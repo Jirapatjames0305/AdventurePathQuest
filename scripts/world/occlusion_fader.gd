@@ -28,9 +28,13 @@ var _player: Node3D
 var _occluders: Array[Dictionary] = []
 
 
-func _ready() -> void:
+## Each time the hero is back in town, as there is a new hero and camera.
+func _enter_tree() -> void:
 	_camera = get_node(camera_path)
 	_player = get_node(player_path)
+
+
+func _ready() -> void:
 	# Buildings build their meshes in their own _ready; collect after them.
 	_collect.call_deferred()
 
@@ -41,13 +45,27 @@ func _collect() -> void:
 		var parts: Array[Dictionary] = []
 		var bounds := AABB()
 		for child in node.find_children("*", "GeometryInstance3D", true, false):
-			meshes.append(child)
 			if child is MeshInstance3D:
 				var box: AABB = child.global_transform * child.get_aabb()
 				bounds = box if bounds.size == Vector3.ZERO else bounds.merge(box)
 				if box.get_longest_axis_size() >= MIN_PART_SIZE:
-					parts.append(_part(box, child.global_transform * child.mesh.get_faces()))
+					parts.append(_part(box, child.global_transform * _corners(child.mesh)))
+		# The parts are known now, so the pieces themselves can be joined.
+		MeshMerger.merge(node)
+		meshes.assign(node.find_children("*", "GeometryInstance3D", true, false))
 		_occluders.append({"meshes": meshes, "alpha": 0.0, "whole": _part(bounds), "parts": parts})
+
+
+## Every corner of a mesh once: its outline needs no more, and of a detailed
+## model only the hull, as all of them are projected each frame.
+static func _corners(mesh: Mesh) -> PackedVector3Array:
+	if mesh is ArrayMesh:
+		return mesh.create_convex_shape(true, false).points
+	var seen := {}
+	for surface in MeshMerger.surfaces(mesh):
+		for point in surface[Mesh.ARRAY_VERTEX]:
+			seen[point] = true
+	return PackedVector3Array(seen.keys())
 
 
 static func _part(box: AABB, points := PackedVector3Array()) -> Dictionary:

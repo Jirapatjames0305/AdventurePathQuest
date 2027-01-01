@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "boar_tusk"
+display_name = "Boar Tusk"
+type = "material"
+price = 16
+description = "Chipped by many trees."

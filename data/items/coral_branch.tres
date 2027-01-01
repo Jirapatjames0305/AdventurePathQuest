@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/inventory/item_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "coral_branch"
+display_name = "Coral Branch"
+type = "material"
+price = 66
+description = "Grew a finger's width every hundred years."

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="EnemyData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/enemy_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+model = "crystal_beetle"
+display_name = "Crystal Beetle"
+level = 13
+power = 100
+max_hp = 150
+speed = 35
+gold_reward = 36
+exp_reward = 185
+drops = {
+"beetle_shell": 0.35,
+"crystal_shard": 0.2
+}
+description = "Its shell is grown over with violet crystal."
