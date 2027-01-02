@@ -1,0 +1,19 @@
+[Unit]
+Description=THE FRONTIER game server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=frontier
+Environment=HOME=/var/lib/frontier
+ExecStart="/opt/frontier/THE FRONTIER.x86_64" --headless -- --server --bind=0.0.0.0 --port=24565 --data=/var/lib/frontier
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/frontier
+
+[Install]
+WantedBy=multi-user.target

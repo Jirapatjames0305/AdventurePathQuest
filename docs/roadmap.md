@@ -136,6 +136,11 @@ all tests. Not planned: outdoor light shafts, motion blur, realism.
 - ✅ The icon: the winged sword on a compass, chosen by the user from six.
 - Waiting for the user: the three opening pictures ([opening_art.md](opening_art.md)), and where to host the files.
 
+### A server on the internet — 2027-01-01
+- ✅ The game server runs on Linux; `deploy/setup.sh` installs or updates it in one go, starts it again after a crash and backs up the database every night ([server.md](server.md)). Tried on a simulated Debian 12 with a client on the Mac: sign up, log in, wrong password, a false server, crash, update, restoring a backup.
+- ✅ A release carries the server's address and certificate, so players just log in.
+- Waiting for the user: which server to rent.
+
 ### Planned, not started
 
 Nothing here is built. Each item needs the user's go-ahead first. Details and
@@ -153,7 +158,6 @@ Before a public launch:
 - [ ] Playtest on two real computers
 - [ ] Load test with many players
 - [ ] Password reset
-- [ ] Database backups
 - [ ] Chat: mute, report, word filter
 - [ ] Limit on how often a player may send requests
 - [ ] Login limit that suits players sharing one internet address

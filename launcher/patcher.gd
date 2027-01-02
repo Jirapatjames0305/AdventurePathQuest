@@ -3,8 +3,9 @@ extends Node
 ## Keeps the installed game equal to the newest release.
 ##
 ## A release is a list (<system>.json) of files, each cut into pieces named by
-## their SHA-256. Only pieces that aren't on this computer yet are downloaded;
-## tools/build_release.py makes the list and the pieces. The new version is
+## their SHA-256. The pieces lie one after the other in packs, and only those
+## that aren't on this computer yet are downloaded, each as a part of its pack;
+## tools/build_release.py makes the lists and the packs. The new version is
 ## built in a folder of its own beside the old one, so a download that stops
 ## halfway never leaves a broken game.
 
@@ -108,7 +109,7 @@ func _download(finished: Callable) -> void:
 		var piece: Dictionary = _queue.pop_back()
 		var data := PackedByteArray()
 		for i in TRIES:
-			data = (await _get_file("pieces/" + piece.id)).decompress(piece.size, FileAccess.COMPRESSION_GZIP)
+			data = (await _get_file(piece.pack, piece.from, piece.packed)).decompress(piece.size, FileAccess.COMPRESSION_GZIP)
 			if _id(data) == piece.id:
 				break
 			data = []
@@ -182,13 +183,13 @@ func _load(id: String, old: Dictionary) -> PackedByteArray:
 	return data if _id(data) == id else PackedByteArray()
 
 
-## Every different piece of a release: id -> {id, size, packed, path, offset}.
+## Every different piece of a release: id -> {id, size, packed, pack, from, path, offset}.
 func _pieces(list: Dictionary) -> Dictionary:
 	var found := {}
 	for file: Dictionary in list.get("files", []):
 		var offset := 0
 		for piece: Array in file.pieces:
-			found[piece[0]] = {"id": piece[0], "size": int(piece[1]), "packed": int(piece[2]), "path": file.path, "offset": offset}
+			found[piece[0]] = {"id": piece[0], "size": int(piece[1]), "packed": int(piece[2]), "pack": piece[3], "from": int(piece[4]), "path": file.path, "offset": offset}
 			offset += int(piece[1])
 	return found
 
@@ -213,22 +214,27 @@ func _is_sound(list: Dictionary) -> bool:
 		if path.is_absolute_path() or ".." in path.split("/") or "\\" in path or ":" in path:
 			return false
 		for piece: Variant in file.pieces:
-			if not piece is Array or piece.size() != 3 or not piece[0] is String or piece[0].length() != 64 or not piece[0].is_valid_hex_number():
+			if not piece is Array or piece.size() != 5 or not piece[0] is String or piece[0].length() != 64 or not piece[0].is_valid_hex_number() or not piece[3] is String or not piece[3].is_valid_filename():
 				return false
 		paths.append(path)
 	return list.run in paths
 
 
-func _get_file(path: String) -> PackedByteArray:
+## A whole file of the release, or `size` bytes of it.
+func _get_file(path: String, from := 0, size := 0) -> PackedByteArray:
 	var request := HTTPRequest.new()
 	request.use_threads = true
 	request.accept_gzip = false
-	request.timeout = 120.0 if path.begins_with("pieces/") else 15.0
+	request.timeout = 120.0 if size > 0 else 15.0
 	add_child(request)
+	var headers := ["Cache-Control: no-cache"]
+	if size > 0:
+		request.body_size_limit = size  # a server that sends the whole pack instead is cut off
+		headers.append("Range: bytes=%d-%d" % [from, from + size - 1])
 	var body := PackedByteArray()
-	if request.request(url.path_join(path), ["Cache-Control: no-cache"]) == OK:
+	if request.request(url.path_join(path), headers) == OK:
 		var answer: Array = await request.request_completed
-		if answer[0] == HTTPRequest.RESULT_SUCCESS and answer[1] == 200:
+		if answer[0] == HTTPRequest.RESULT_SUCCESS and answer[1] == (206 if size > 0 else 200):
 			body = answer[3]
 	request.queue_free()
 	return body
