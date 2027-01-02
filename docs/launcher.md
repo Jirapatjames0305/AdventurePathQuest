@@ -36,12 +36,12 @@ python tools/test_launcher.py <Godot>
    gh release upload live macos.json windows.json --clobber
    ```
    Never delete a pack that a list still names. The repository must be public, or the launcher can't read the files.
-3. Give players what is in `launcher/` once, zipped per system; on a Mac use `ditto -c -k --keepParent "THE FRONTIER Launcher.app" launcher_mac.zip`, which keeps the signature. The players' guide is [guide/install_th.html](guide/install_th.html), one file with its pictures and fonts inside: put the download link where it says `DOWNLOAD LINK`, then print it from a browser to `install_th.pdf` (A4, background graphics on). The address is built into it, so choose one that can stay.
+3. Give players what is in `launcher/` once, zipped per system; on a Mac use `ditto -c -k --keepParent "THE FRONTIER Launcher.app" launcher_mac.zip`, which keeps the signature. The players' guide is [guide/install_th.html](guide/install_th.html), one file with its pictures and fonts inside: its download links point to `launcher_windows.zip` and `launcher_mac.zip` in the same release; after a change print it from a browser to `install_th.pdf` (A4, background graphics on). The address is built into it, so choose one that can stay.
 4. Keep the `--out` folder between releases, `release/` and `stage/` above all: without them the next patch is bigger.
 
 ## Before players get it
 
-- **Where to host:** GitHub Releases: free, no limit on traffic, up to 1000 files of 2 GB each. Checked on 2027-01-01 with another project's public release; our own isn't published yet. Any other web server must use https and support range requests.
+- **Where to host:** GitHub Releases: free, no limit on traffic, up to 1000 files of 2 GB each. Ours is public since 2027-01-02, version 0.2.1. Any other web server must use https and support range requests.
 - **Signing:** without an Apple Developer ID and notarization, and a Windows certificate, both systems warn players that the program is from an unknown maker.
 - **Windows:** the files are built but have not been run on a Windows computer.
 - The launcher trusts its web address. Signing the lists with a key of our own would also protect players if the host is broken into.
