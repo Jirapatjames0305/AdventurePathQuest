@@ -4,7 +4,7 @@ computer: install, nothing new, patch, broken downloads, no connection.
 
   python tools/test_launcher.py /path/to/Godot
 """
-import functools, http.server, json, os, random, shutil, subprocess, sys, tempfile, threading
+import functools, http.server, json, os, random, re, shutil, subprocess, sys, tempfile, threading
 from build_release import ROOT, publish
 
 GODOT = sys.argv[1]
@@ -14,7 +14,7 @@ pack = os.path.join(source, "Game.app", "game.pck")
 os.makedirs(os.path.dirname(pack))
 os.makedirs(home)
 noise = random.Random(7)
-asked, failed = [], []
+asked, failed, whole_only = [], [], []
 
 
 class Server(http.server.SimpleHTTPRequestHandler):
@@ -23,15 +23,31 @@ class Server(http.server.SimpleHTTPRequestHandler):
 
     def do_GET(self):
         asked.append(self.path)
-        super().do_GET()
+        if self.path.startswith("/there/"):  # GitHub too answers with another address
+            self.send_response(302)
+            self.send_header("Location", self.path[6:])
+            self.end_headers()
+            return
+        part = re.fullmatch(r"bytes=(\d+)-(\d+)", self.headers.get("Range", ""))
+        if not part or whole_only:
+            return super().do_GET()
+        first, last = map(int, part.groups())
+        with open(self.translate_path(self.path), "rb") as file:
+            file.seek(first)
+            data = file.read(last - first + 1)
+        self.send_response(206)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
 
 
 server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Server, directory=release))
+server.handle_error = lambda *_: None  # the launcher hangs up on purpose
 threading.Thread(target=server.serve_forever, daemon=True).start()
 URL = f"http://127.0.0.1:{server.server_port}"
 
 
-def visit(url=URL):
+def visit(url=URL + "/there"):
     asked.clear()
     out = subprocess.run([GODOT, "--headless", "--path", os.path.join(ROOT, "launcher"), "res://tests/patch_test.tscn", "--", url, home],
                          capture_output=True, text=True, timeout=60)
@@ -81,7 +97,7 @@ expect("a first visit installs the game", seen["version"] == "1" and same(), see
 expect("the game may be run", os.access(home + "/game/run.sh", os.X_OK))
 
 seen = visit()
-expect("nothing new: nothing is downloaded", seen["newest"] and asked == ["/test.json"], (seen, asked))
+expect("nothing new: nothing is downloaded", seen["newest"] and asked == ["/there/test.json", "/test.json"], (seen, asked))
 
 two = one[:5 << 20] + noise.randbytes(3000) + one[5 << 20:]
 make("2", two)
@@ -100,12 +116,17 @@ seen = visit()
 expect("a damaged game is repaired", seen["version"] == "2" and same() and 0 < seen["downloaded"] < len(two), seen)
 
 make("3", noise.randbytes(12 << 20))
-bad = os.path.join(release, "pieces", next(f for f in listing()["files"] if f["path"].endswith(".pck"))["pieces"][0][0])
+_, _, size, name, start = next(f for f in listing()["files"] if f["path"].endswith(".pck"))["pieces"][0]
+bad = os.path.join(release, name)
 whole = open(bad, "rb").read()
-open(bad, "wb").write(whole[:-500] + bytes(500))
+open(bad, "wb").write(whole[:start + size - 500] + bytes(500) + whole[start + size:])
 seen = visit()
 expect("a damaged piece never reaches the game", not seen["updated"] and seen["version"] == "2", seen)
 open(bad, "wb").write(whole)
+whole_only.append(True)
+seen = visit()
+expect("a web server that can't send parts is noticed", not seen["updated"] and seen["version"] == "2", seen)
+whole_only.clear()
 seen = visit()
 expect("the next visit carries on from there", seen["version"] == "3" and same() and seen["downloaded"] < 12 << 20, seen)
 

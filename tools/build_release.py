@@ -6,9 +6,10 @@ the systems it also builds the game server, into `out/server` (see deploy/).
   python tools/build_release.py --version 0.1.0 --url https://example.com/frontier \\
       --godot /path/to/Godot --templates /folder/with/macos.zip --out /some/folder
 
-`out/release` is what goes on the web server, always into the same folder as
-the releases before it: pieces it already has are not written again.
-Keep `out/stage` between builds: a fresh one makes the next patch bigger.
+`out/release` is what goes on the web, always to the same place as the releases
+before it: each build adds one pack with the pieces the last one didn't have.
+Keep `out/release` and `out/stage` between builds, or players download more.
+With `macos` it also makes `out/server_mac`, the server to run on a Mac.
 `out/launcher` is what players download by hand, once.
 """
 import argparse, gzip, hashlib, json, os, re, shutil, subprocess, sys
@@ -48,9 +49,15 @@ def cuts(data):
 
 
 def publish(folder, release, system, version, run):
-    """Writes one system's pieces and list. The list goes last, and in one step."""
-    os.makedirs(os.path.join(release, "pieces"), exist_ok=True)
-    files, new, total = [], 0, 0
+    """Writes one system's new pieces as a pack, and its list. The list goes last, and in one step."""
+    os.makedirs(release, exist_ok=True)
+    known = {}  # id -> its piece in the newest lists
+    for name in os.listdir(release):
+        if name.endswith(".json"):
+            for file in json.load(open(os.path.join(release, name)))["files"]:
+                known.update({piece[0]: piece for piece in file["pieces"] if os.path.exists(os.path.join(release, piece[3]))})
+    files, new, total = [], [], 0
+    pack = open(os.path.join(release, "pack.tmp"), "wb")
     for base, folders, names in os.walk(folder):
         folders.sort()
         for name in sorted(names):
@@ -61,21 +68,29 @@ def publish(folder, release, system, version, run):
             for end in cuts(data):
                 part, start = data[start:end], end
                 digest = hashlib.sha256(part).hexdigest()
-                target = os.path.join(release, "pieces", digest)
-                if not os.path.exists(target):
-                    with open(target + ".tmp", "wb") as out:
-                        out.write(gzip.compress(part, 6, mtime=0))
-                    os.replace(target + ".tmp", target)
-                    new += os.path.getsize(target)
-                pieces.append([digest, len(part), os.path.getsize(target)])
-                total += pieces[-1][2]
+                if digest not in known:
+                    packed = gzip.compress(part, 6, mtime=0)
+                    known[digest] = [digest, len(part), len(packed), "", pack.tell()]
+                    new.append(known[digest])
+                    pack.write(packed)
+                pieces.append(known[digest])
+                total += known[digest][2]
             files.append({"path": os.path.relpath(path, folder).replace(os.sep, "/"), "size": len(data),
                           "runs": os.access(path, os.X_OK), "pieces": pieces})
+    size = pack.tell()
+    pack.close()
+    if new:
+        name = f"pack-{hashlib.sha256(open(pack.name, 'rb').read()).hexdigest()[:16]}.bin"
+        os.replace(pack.name, os.path.join(release, name))
+        for piece in new:
+            piece[3] = name
+    else:
+        os.remove(pack.name)
     path = os.path.join(release, system + ".json")
     with open(path + ".tmp", "w") as out:
         json.dump({"format": FORMAT, "version": version, "run": run, "files": files}, out)
     os.replace(path + ".tmp", path)
-    print(f"{system} {version}: {total / 1e6:.1f} MB whole, {new / 1e6:.1f} MB new")
+    print(f"{system} {version}: {total / 1e6:.1f} MB whole, {size / 1e6:.1f} MB new")
 
 
 def preset(number, system, template, version, identifier):
@@ -151,7 +166,13 @@ def main():
         server = os.path.join(args.out, "server")
         shutil.rmtree(server, ignore_errors=True)
         shutil.copytree(os.path.join(built, "linux"), os.path.join(server, "game"))
-        shutil.copytree(os.path.join(ROOT, "deploy"), server, dirs_exist_ok=True)
+        shutil.copytree(os.path.join(ROOT, "deploy"), server, dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.command"))
+    if "macos" in args.systems:
+        server = os.path.join(args.out, "server_mac")
+        shutil.rmtree(server, ignore_errors=True)
+        shutil.copytree(os.path.join(built, "macos"), server)
+        for name in ("start_server.command", "backup.sh"):
+            shutil.copy(os.path.join(ROOT, "deploy", name), server)
     for system in players:
         run = title + (".app/Contents/MacOS/" + title if system == "macos" else ".exe")
         publish(os.path.join(built, system), os.path.join(args.out, "release"), system, args.version, run)
